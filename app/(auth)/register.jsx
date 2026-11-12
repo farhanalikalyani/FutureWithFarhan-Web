@@ -1,3 +1,4 @@
+import { notify } from "../../utils/notify";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from "react-native";
 import { useState } from "react";
 import { useRouter } from "expo-router";
@@ -41,7 +42,7 @@ export default function RegisterScreen() {
         error.code === "auth/email-already-in-use" ? "Email already registered." :
         error.code === "auth/weak-password" ? "Password is too weak." :
         "Registration failed. Try again.";
-      Alert.alert("Sign Up Failed", msg);
+      notify("Sign Up Failed", msg);
     } finally {
       setLoading(false);
     }

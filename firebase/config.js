@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { initializeFirestore, CACHE_SIZE_UNLIMITED } from "firebase/firestore";
+import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { Platform } from "react-native";
 
@@ -15,26 +15,16 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-// ✅ Fix error 1 & 4 — new cache config replaces enableIndexedDbPersistence
-export const db = initializeFirestore(app, {
-  localCache: {
-    kind: "persistent",
-    cacheSizeBytes: CACHE_SIZE_UNLIMITED,
-  },
-});
-
-// Auth setup
 let auth;
 if (Platform.OS === "web") {
   auth = getAuth(app);
 } else {
   const { initializeAuth, getReactNativePersistence } = require("firebase/auth");
   const AsyncStorage = require("@react-native-async-storage/async-storage").default;
-  auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage),
-  });
+  auth = initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
 }
 
 export { auth };
+export const db = getFirestore(app);
 export const storage = getStorage(app);
 export default app;

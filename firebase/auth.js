@@ -22,7 +22,7 @@ function getFriendlyError(code) {
     "auth/invalid-credential": "Incorrect email or password. Please try again.",
     "auth/user-disabled": "This account has been disabled. Please contact support.",
   };
-  return errors[code] || "Something went wrong. Please try again.";
+  return errors[code] || ("Error: " + code);;
 }
 
 export async function registerUser(email, password, name) {

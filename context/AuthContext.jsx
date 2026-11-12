@@ -9,11 +9,30 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      setUser(firebaseUser);
+    // If Firebase never answers, stop waiting after 5 seconds
+    const timer = setTimeout(() => {
+      console.log("AUTH: no response from Firebase after 5s");
       setLoading(false);
-    });
-    return unsubscribe;
+    }, 5000);
+
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (firebaseUser) => {
+        console.log("AUTH: state received, user =", firebaseUser ? firebaseUser.email : "none");
+        clearTimeout(timer);
+        setUser(firebaseUser);
+        setLoading(false);
+      },
+      (error) => {
+        console.log("AUTH ERROR:", error.code, error.message);
+        clearTimeout(timer);
+        setLoading(false);
+      }
+    );
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
   }, []);
 
   return (
