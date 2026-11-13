@@ -1,20 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView, Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { focusRing, webPress } from "../ui/Cards";
 import { NAV_GROUPS, MOBILE_TABS, resolveMobileTab } from "./navItems";
 
 export const DESKTOP_BREAKPOINT = 1024;
-
-const webOnly =
-  Platform.OS === "web"
-    ? { cursor: "pointer", transitionProperty: "background-color", transitionDuration: "150ms" }
-    : null;
+export const LAST_ROUTE_KEY = "fwf_last_route";
+const NOT_RESUMABLE = ["index", "profile", "more", "learn", "practice", "notifications"];
 
 const icon = (base, active) => (active ? base : base + "-outline");
+
+const pillShadow = Platform.select({
+  web: { boxShadow: "0 10px 28px rgba(23,55,70,0.28)" },
+  default: { elevation: 8 },
+});
 
 function SidebarItem({ item, active, collapsed, onPress }) {
   return (
@@ -23,21 +27,20 @@ function SidebarItem({ item, active, collapsed, onPress }) {
       accessibilityRole="button"
       accessibilityLabel={item.label}
       accessibilityState={{ selected: active }}
-      style={({ hovered, pressed }) => [
+      style={({ hovered, pressed, focused }) => [
         s.item,
         collapsed && s.itemCollapsed,
         active && s.itemActive,
         !active && hovered && s.itemHover,
         pressed && { opacity: 0.85 },
-        webOnly,
+        focused && focusRing,
+        webPress,
       ]}
     >
       {active && <View style={s.activeBar} />}
-      <Ionicons name={icon(item.icon, active)} size={20} color={active ? Colors.primary : Colors.textSecondary} />
+      <Ionicons name={icon(item.icon, active)} size={20} color={active ? Colors.orange : Colors.textSecondary} />
       {!collapsed && (
-        <Text numberOfLines={1} style={[s.itemLabel, active && s.itemLabelActive]}>
-          {item.label}
-        </Text>
+        <Text numberOfLines={1} style={[s.itemLabel, active && s.itemLabelActive]}>{item.label}</Text>
       )}
     </Pressable>
   );
@@ -53,11 +56,12 @@ function Sidebar({ activeName, go }) {
       <View style={[s.brandRow, collapsed && { justifyContent: "center", paddingHorizontal: 0 }]}>
         <View style={s.logo}>
           <Text style={s.logoText}>FWF</Text>
+          <View style={s.logoDot} />
         </View>
         {!collapsed && (
           <View style={{ flex: 1 }}>
             <Text style={s.brandName} numberOfLines={1}>Future With Farhan</Text>
-            <Text style={s.brandSub} numberOfLines={1}>Student success platform</Text>
+            <Text style={s.brandSub} numberOfLines={1}>Your learning companion</Text>
           </View>
         )}
       </View>
@@ -84,7 +88,7 @@ function Sidebar({ activeName, go }) {
           onPress={() => go("profile")}
           accessibilityRole="button"
           accessibilityLabel="Open profile"
-          style={({ hovered }) => [s.userRow, hovered && s.itemHover, webOnly]}
+          style={({ hovered, focused }) => [s.userRow, hovered && s.itemHover, focused && focusRing, webPress]}
         >
           <View style={s.avatar}>
             <Text style={s.avatarText}>{name[0].toUpperCase()}</Text>
@@ -100,7 +104,7 @@ function Sidebar({ activeName, go }) {
           onPress={() => setCollapsed(!collapsed)}
           accessibilityRole="button"
           accessibilityLabel={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          style={({ hovered }) => [s.collapseBtn, hovered && s.itemHover, webOnly]}
+          style={({ hovered, focused }) => [s.collapseBtn, hovered && s.itemHover, focused && focusRing, webPress]}
         >
           <Ionicons name={collapsed ? "chevron-forward" : "chevron-back"} size={18} color={Colors.textSecondary} />
         </Pressable>
@@ -112,27 +116,31 @@ function Sidebar({ activeName, go }) {
 function BottomBar({ activeTab, go }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.bottom, { paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
-      {MOBILE_TABS.map((t) => {
-        const active = t.name === activeTab;
-        return (
-          <Pressable
-            key={t.name}
-            onPress={() => go(t.name)}
-            accessibilityRole="tab"
-            accessibilityLabel={t.label}
-            accessibilityState={{ selected: active }}
-            style={s.bottomItem}
-          >
-            <View style={[s.pill, active && s.pillActive]}>
-              <Ionicons name={icon(t.icon, active)} size={22} color={active ? Colors.primary : Colors.textSecondary} />
-            </View>
-            <Text numberOfLines={1} style={[s.bottomLabel, active && s.bottomLabelActive]}>
-              {t.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+    <View style={[s.dock, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <View style={[s.pill, pillShadow]} accessibilityRole="tablist">
+        {MOBILE_TABS.map((t) => {
+          const active = t.name === activeTab;
+          return (
+            <Pressable
+              key={t.name}
+              onPress={() => go(t.name)}
+              accessibilityRole="tab"
+              accessibilityLabel={t.label}
+              accessibilityState={{ selected: active }}
+              style={({ hovered, focused }) => [
+                s.tab,
+                active && s.tabActive,
+                !active && hovered && s.tabHover,
+                focused && focusRing,
+                webPress,
+              ]}
+            >
+              <Ionicons name={icon(t.icon, active)} size={21} color={active ? Colors.white : "rgba(255,255,255,0.72)"} />
+              {active && <Text numberOfLines={1} style={s.tabLabel}>{t.label}</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -142,6 +150,13 @@ export default function AppTabBar({ state, navigation }) {
   const activeName = state.routes[state.index]?.name;
   const go = (name) => navigation.navigate(name);
 
+  // Remember the last learning screen so the dashboard can offer "Resume"
+  useEffect(() => {
+    if (activeName && !NOT_RESUMABLE.includes(activeName)) {
+      AsyncStorage.setItem(LAST_ROUTE_KEY, activeName).catch(() => {});
+    }
+  }, [activeName]);
+
   if (width >= DESKTOP_BREAKPOINT) return <Sidebar activeName={activeName} go={go} />;
   return <BottomBar activeTab={resolveMobileTab(activeName)} go={go} />;
 }
@@ -149,29 +164,30 @@ export default function AppTabBar({ state, navigation }) {
 const s = StyleSheet.create({
   sidebar: { backgroundColor: Colors.white, borderRightWidth: 1, borderRightColor: Colors.border, alignSelf: "stretch" },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, height: 72, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  logo: { width: 40, height: 40, borderRadius: 12, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
-  logoText: { color: Colors.white, fontFamily: Fonts.headingBold, fontSize: 14 },
+  logo: { width: 40, height: 40, borderRadius: 13, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
+  logoText: { color: Colors.white, fontFamily: Fonts.headingBold, fontSize: 13 },
+  logoDot: { position: "absolute", right: 5, top: 5, width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.orange },
   brandName: { fontFamily: Fonts.heading, fontSize: 15, color: Colors.textPrimary },
   brandSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
   groupTitle: { fontFamily: Fonts.semiBold, fontSize: 11, color: Colors.textMuted, letterSpacing: 0.8, marginBottom: 6, paddingLeft: 10 },
-  item: { flexDirection: "row", alignItems: "center", gap: 12, height: 40, paddingHorizontal: 12, borderRadius: 10, marginBottom: 2 },
+  item: { flexDirection: "row", alignItems: "center", gap: 12, height: 40, paddingHorizontal: 12, borderRadius: 12, marginBottom: 2 },
   itemCollapsed: { justifyContent: "center", paddingHorizontal: 0 },
-  itemActive: { backgroundColor: "rgba(23,59,108,0.08)" },
-  itemHover: { backgroundColor: "#F1F5F9" },
-  activeBar: { position: "absolute", left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2, backgroundColor: Colors.primary },
+  itemActive: { backgroundColor: Colors.cream },
+  itemHover: { backgroundColor: "#F3F5F8" },
+  activeBar: { position: "absolute", left: 0, top: 9, bottom: 9, width: 3, borderRadius: 2, backgroundColor: Colors.orange },
   itemLabel: { flex: 1, fontFamily: Fonts.medium, fontSize: 14, color: Colors.textSecondary },
   itemLabelActive: { fontFamily: Fonts.semiBold, color: Colors.primary },
   footer: { borderTopWidth: 1, borderTopColor: Colors.border, padding: 12, gap: 6 },
-  userRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8, borderRadius: 10 },
+  userRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8, borderRadius: 12 },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
   avatarText: { color: Colors.white, fontFamily: Fonts.bold, fontSize: 15 },
   userName: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary },
   userSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
   collapseBtn: { height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  bottom: { flexDirection: "row", backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 6 },
-  bottomItem: { flex: 1, alignItems: "center", gap: 2, minHeight: 48 },
-  pill: { width: 52, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  pillActive: { backgroundColor: "rgba(23,59,108,0.10)" },
-  bottomLabel: { fontFamily: Fonts.medium, fontSize: 10, color: Colors.textSecondary, maxWidth: "100%" },
-  bottomLabelActive: { fontFamily: Fonts.semiBold, color: Colors.primary },
+  dock: { backgroundColor: Colors.background, paddingHorizontal: 16, paddingTop: 8 },
+  pill: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: Colors.primary, borderRadius: 999, padding: 6 },
+  tab: { height: 44, minWidth: 44, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  tabActive: { backgroundColor: Colors.orange, paddingHorizontal: 16 },
+  tabHover: { backgroundColor: "rgba(255,255,255,0.10)" },
+  tabLabel: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.white },
 });

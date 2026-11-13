@@ -1,29 +1,62 @@
-import { TouchableOpacity, Text, ActivityIndicator, StyleSheet } from "react-native";
+﻿import { Pressable, Text, ActivityIndicator, StyleSheet, Platform } from "react-native";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 
-export default function Button({ title, onPress, loading, variant = "primary", style }) {
+export const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
+export const focusRing =
+  Platform.OS === "web"
+    ? { outlineWidth: 2, outlineStyle: "solid", outlineColor: Colors.orange, outlineOffset: 2 }
+    : null;
+
+export default function Button({ title, onPress, loading, variant = "primary", style, icon, disabled }) {
   const isPrimary = variant === "primary";
+  const isOutline = variant === "outline";
+  const isGhost = variant === "ghost";
+  const isDanger = variant === "danger";
+
   return (
-    <TouchableOpacity
-      style={[styles.button, isPrimary ? styles.primary : styles.outline, style]}
+    <Pressable
       onPress={onPress}
-      disabled={loading}
-      activeOpacity={0.85}
+      disabled={loading || disabled}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      style={({ hovered, pressed, focused }) => [
+        styles.button,
+        isPrimary && styles.primary,
+        isOutline && styles.outline,
+        isGhost && styles.ghost,
+        isDanger && styles.danger,
+        hovered && isPrimary && { backgroundColor: Colors.orangeDark },
+        hovered && isOutline && { backgroundColor: Colors.cream },
+        hovered && isDanger && { backgroundColor: "#DC2626" },
+        pressed && { opacity: 0.88 },
+        focused && focusRing,
+        webPress,
+        (loading || disabled) && { opacity: 0.55 },
+        style,
+      ]}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? Colors.white : Colors.primary} />
+        <ActivityIndicator color={isPrimary || isDanger ? Colors.white : Colors.primary} size="small" />
       ) : (
-        <Text style={[styles.text, !isPrimary && styles.outlineText]}>{title}</Text>
+        <Text style={[styles.text, (isOutline || isGhost) && styles.outlineText, isDanger && styles.dangerText]}>
+          {title}
+        </Text>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
-  primary: { backgroundColor: Colors.primary },
+  button: {
+    height: 50, borderRadius: 14, alignItems: "center", justifyContent: "center",
+    paddingHorizontal: 24, flexDirection: "row", gap: 8,
+  },
+  primary: { backgroundColor: Colors.orange },
   outline: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: Colors.primary },
-  text: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.semiBold },
+  ghost: { backgroundColor: "transparent" },
+  danger: { backgroundColor: Colors.error },
+  text: { color: Colors.white, fontSize: 15, fontFamily: Fonts.semiBold, letterSpacing: 0.1 },
   outlineText: { color: Colors.primary },
+  dangerText: { color: Colors.white },
 });

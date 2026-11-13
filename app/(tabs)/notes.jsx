@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Linking, TextInput } from "react-native";
+﻿import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, TextInput, Platform } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
@@ -7,6 +7,8 @@ import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 
 const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FPSC", "General"];
+
+const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function NotesScreen() {
   const [notes, setNotes] = useState([]);
@@ -42,7 +44,7 @@ export default function NotesScreen() {
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Study Notes 📚</Text>
+        <Text style={styles.headerTitle}>Study Notes</Text>
         <Text style={styles.headerSubtitle}>Download notes for all exams</Text>
       </View>
 
@@ -55,18 +57,32 @@ export default function NotesScreen() {
             placeholderTextColor={Colors.textMuted}
             value={search}
             onChangeText={setSearch}
+            accessibilityLabel="Search notes"
           />
+          {search.length > 0 && (
+            <Pressable onPress={() => setSearch("")} accessibilityRole="button" accessibilityLabel="Clear search">
+              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+            </Pressable>
+          )}
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
           {CATEGORIES.map(cat => (
-            <TouchableOpacity
+            <Pressable
               key={cat}
-              style={[styles.catChip, category === cat && styles.catChipActive]}
+              style={({ hovered, pressed }) => [
+                styles.catChip,
+                category === cat && styles.catChipActive,
+                hovered && category !== cat && { backgroundColor: Colors.borderLight },
+                pressed && { opacity: 0.85 },
+                webPress,
+              ]}
               onPress={() => setCategory(cat)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: category === cat }}
             >
               <Text style={[styles.catText, category === cat && styles.catTextActive]}>{cat}</Text>
-            </TouchableOpacity>
+            </Pressable>
           ))}
         </ScrollView>
 
@@ -74,17 +90,26 @@ export default function NotesScreen() {
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
         ) : filtered.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Ionicons name="document-outline" size={56} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>No Notes Yet</Text>
+            <View style={styles.emptyIconWrap}>
+              <Ionicons name="document-outline" size={36} color={Colors.orange} />
+            </View>
+            <Text style={styles.emptyTitle}>No Notes Found</Text>
             <Text style={styles.emptySubtitle}>Check back soon or try a different category</Text>
           </View>
         ) : (
           filtered.map(note => (
-            <TouchableOpacity
+            <Pressable
               key={note.id}
-              style={styles.noteCard}
+              style={({ hovered, pressed, focused }) => [
+                styles.noteCard,
+                hovered && { shadowOpacity: 0.12, transform: [{ translateY: -1 }] },
+                pressed && { opacity: 0.9 },
+                focused && { outlineWidth: 2, outlineStyle: "solid", outlineColor: Colors.orange, outlineOffset: 2 },
+                webPress,
+              ]}
               onPress={() => note.fileURL && Linking.openURL(note.fileURL)}
-              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={"Download " + note.title}
             >
               <View style={styles.noteLeft}>
                 <View style={styles.noteIcon}>
@@ -92,7 +117,7 @@ export default function NotesScreen() {
                 </View>
                 <View style={styles.noteInfo}>
                   <Text style={styles.noteTitle}>{note.title}</Text>
-                  <Text style={styles.noteMeta}>{note.subject} • {note.category}</Text>
+                  <Text style={styles.noteMeta}>{note.subject} {note.category ? "• " + note.category : ""}</Text>
                   {note.description ? <Text style={styles.noteDesc} numberOfLines={2}>{note.description}</Text> : null}
                   <View style={styles.noteTags}>
                     {note.pages ? <Text style={styles.noteTag}>📄 {note.pages} pages</Text> : null}
@@ -103,7 +128,7 @@ export default function NotesScreen() {
               <View style={styles.downloadBtn}>
                 <Ionicons name="download-outline" size={20} color={Colors.white} />
               </View>
-            </TouchableOpacity>
+            </Pressable>
           ))
         )}
       </View>
@@ -114,27 +139,49 @@ export default function NotesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 28, paddingHorizontal: 20 },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
-  headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
+  headerTitle: { color: Colors.white, fontSize: 26, fontFamily: Fonts.headingBold },
+  headerSubtitle: { color: "rgba(255,255,255,0.75)", fontSize: 14, fontFamily: Fonts.regular, marginTop: 4 },
   body: { padding: 16 },
-  searchRow: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, height: 48, marginBottom: 14, gap: 8 },
-  searchInput: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textPrimary },
+  searchRow: {
+    flexDirection: "row", alignItems: "center", backgroundColor: Colors.white,
+    borderRadius: 14, borderWidth: 1.5, borderColor: Colors.border,
+    paddingHorizontal: 14, height: 50, marginBottom: 14, gap: 10,
+  },
+  searchInput: { flex: 1, fontSize: 15, fontFamily: Fonts.regular, color: Colors.textPrimary },
   catScroll: { marginBottom: 16 },
-  catChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
+  catChip: {
+    paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
+    backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8,
+  },
   catChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  catText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
+  catText: { fontSize: 13, fontFamily: Fonts.medium, color: Colors.textSecondary },
   catTextActive: { color: Colors.white },
   emptyBox: { alignItems: "center", paddingVertical: 60 },
-  emptyTitle: { fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, color: Colors.textPrimary, marginTop: 16 },
-  emptySubtitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 8, textAlign: "center" },
-  noteCard: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 16, padding: 14, marginBottom: 12, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
+  emptyIconWrap: {
+    width: 72, height: 72, borderRadius: 20, backgroundColor: Colors.orangeSoft,
+    alignItems: "center", justifyContent: "center", marginBottom: 16,
+  },
+  emptyTitle: { fontSize: 18, fontFamily: Fonts.headingBold, color: Colors.textPrimary },
+  emptySubtitle: { fontSize: 14, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 6, textAlign: "center" },
+  noteCard: {
+    flexDirection: "row", alignItems: "center", backgroundColor: Colors.white,
+    borderRadius: 18, padding: 14, marginBottom: 12,
+    borderWidth: 1, borderColor: Colors.border,
+    shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3,
+  },
   noteLeft: { flex: 1, flexDirection: "row", alignItems: "flex-start" },
-  noteIcon: { width: 48, height: 48, borderRadius: 12, backgroundColor: Colors.primary + "18", alignItems: "center", justifyContent: "center", marginRight: 12 },
+  noteIcon: {
+    width: 50, height: 50, borderRadius: 14, backgroundColor: Colors.primary + "18",
+    alignItems: "center", justifyContent: "center", marginRight: 12,
+  },
   noteInfo: { flex: 1 },
-  noteTitle: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: Colors.textPrimary },
-  noteMeta: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 2 },
-  noteDesc: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 4, lineHeight: 16 },
+  noteTitle: { fontSize: 15, fontFamily: Fonts.semiBold, color: Colors.textPrimary },
+  noteMeta: { fontSize: 12, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 3 },
+  noteDesc: { fontSize: 12, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 4, lineHeight: 17 },
   noteTags: { flexDirection: "row", gap: 8, marginTop: 6 },
-  noteTag: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textMuted },
-  downloadBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginLeft: 8 },
+  noteTag: { fontSize: 11, fontFamily: Fonts.regular, color: Colors.textMuted },
+  downloadBtn: {
+    width: 42, height: 42, borderRadius: 13, backgroundColor: Colors.orange,
+    alignItems: "center", justifyContent: "center", marginLeft: 10,
+  },
 });
