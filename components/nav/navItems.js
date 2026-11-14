@@ -1,15 +1,13 @@
-// Single source of truth for every destination in the app.
-// Every route here is a file inside app/(tabs).
 export const NAV_GROUPS = [
   {
-    id: "overview", title: "Overview", color: "#173B6C",
+    id: "overview", title: "Overview", color: "#173746",
     items: [
       { name: "index", label: "Home", icon: "home", desc: "Your dashboard" },
       { name: "notifications", label: "Alerts", icon: "notifications", desc: "Announcements and updates" },
     ],
   },
   {
-    id: "learn", title: "Learn", color: "#10B981",
+    id: "learn", title: "Learn", color: "#20A779",
     items: [
       { name: "notes", label: "Notes", icon: "document-text", desc: "Study notes by exam and subject" },
       { name: "papers", label: "Past Papers", icon: "archive", desc: "Previous exam papers by year" },
@@ -21,33 +19,33 @@ export const NAV_GROUPS = [
     id: "practice", title: "Practice", color: "#8B5CF6",
     items: [
       { name: "mcqs", label: "MCQs", icon: "help-circle", desc: "Practice questions with explanations" },
-      { name: "mocktests", label: "Mock Tests", icon: "clipboard", desc: "Timed tests from the question bank" },
-      { name: "results", label: "My Results", icon: "stats-chart", desc: "Track your test performance" },
-      { name: "merit", label: "Merit Calculator", icon: "calculator", desc: "Aggregate by university formula" },
+      { name: "mocktests", label: "Tests", icon: "clipboard", desc: "Timed mock tests from the question bank" },
     ],
   },
   {
-    id: "discover", title: "Discover", color: "#3B82F6",
+    id: "explore", title: "Explore", color: "#3B82F6",
     items: [
       { name: "universities", label: "Universities", icon: "business", desc: "Explore, compare and plan admissions" },
+      { name: "merit", label: "Merit Calculator", icon: "calculator", desc: "Aggregate by university formula" },
       { name: "scholarships", label: "Scholarships", icon: "ribbon", desc: "Funding opportunities" },
-      { name: "career", label: "Career", icon: "briefcase", desc: "Roadmaps and interview prep" },
       { name: "opportunities", label: "Opportunities", icon: "star", desc: "Competitions and workshops" },
     ],
   },
   {
-    id: "tools", title: "Tools", color: "#F97316",
+    id: "growth", title: "Growth", color: "#F7652A",
     items: [
-      { name: "planner", label: "Planner", icon: "calendar", desc: "Tasks, timer, GPA and timetable" },
-      { name: "locker", label: "Locker", icon: "lock-closed", desc: "Your academic documents" },
-      { name: "bookmarks", label: "Saved", icon: "bookmark", desc: "Items you saved" },
+      { name: "career", label: "Career Guidance", icon: "briefcase", desc: "Roadmaps and interview prep" },
       { name: "mentor", label: "AI Mentor", icon: "sparkles", desc: "Ask for guidance and study plans" },
       { name: "community", label: "Community", icon: "people", desc: "Discussions with other students" },
     ],
   },
   {
-    id: "account", title: "Account", color: "#64748B",
+    id: "personal", title: "Personal", color: "#64748B",
     items: [
+      { name: "planner", label: "Planner", icon: "calendar", desc: "Tasks, timer, GPA and timetable" },
+      { name: "results", label: "Results", icon: "stats-chart", desc: "Track your test performance" },
+      { name: "bookmarks", label: "Saved Resources", icon: "bookmark", desc: "Items you saved" },
+      { name: "locker", label: "Locker", icon: "lock-closed", desc: "Your academic documents" },
       { name: "profile", label: "Profile", icon: "person", desc: "Your details and settings" },
     ],
   },
@@ -61,19 +59,32 @@ export const MOBILE_TABS = [
   { name: "profile", label: "Profile", icon: "person" },
 ];
 
+// Screens that count as "learning" for Continue Learning
+export const LEARNING_ROUTES = [
+  "notes", "papers", "videos", "exams", "mcqs", "mocktests",
+  "mentor", "universities", "merit", "scholarships", "career",
+];
+
 const GROUP_TO_TAB = {
   overview: "index",
   learn: "learn",
   practice: "practice",
-  discover: "universities",
-  account: "profile",
+  explore: "universities",
+  personal: "profile",
 };
 
-// Which bottom tab should look active for the current route
 export function resolveMobileTab(routeName) {
   if (MOBILE_TABS.some((t) => t.name === routeName)) return routeName;
   const group = NAV_GROUPS.find((g) => g.items.some((i) => i.name === routeName));
   return group ? GROUP_TO_TAB[group.id] || null : null;
+}
+
+export function findItem(name) {
+  for (const g of NAV_GROUPS) {
+    const hit = g.items.find((i) => i.name === name);
+    if (hit) return { ...hit, color: g.color, group: g.title };
+  }
+  return null;
 }
 
 export function routeFor(name) {
