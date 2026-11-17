@@ -1,6 +1,8 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Modal } from "react-native";
 import { useState, useEffect, useRef } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { logTest, subjectBreakdown } from "../../utils/activityLog";
+import { confirmAlert } from "../../utils/dialogs";
 import { collection, getDocs, query, where, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { useAuth } from "../../context/AuthContext";
@@ -30,6 +32,10 @@ export default function MockTestsScreen() {
   const [pastResults, setPastResults] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
   const timerRef = useRef(null);
+  const answersRef = useRef({});
+  const questionsRef = useRef([]);
+  answersRef.current = answers;
+  questionsRef.current = questions;
 
   useEffect(() => {
     if (testStarted && timeLeft > 0) {
@@ -73,6 +79,8 @@ export default function MockTestsScreen() {
   }
 
   async function submitTest() {
+    const answers = answersRef.current;
+    const questions = questionsRef.current;
     clearInterval(timerRef.current);
     setTestStarted(false);
 
@@ -96,8 +104,10 @@ export default function MockTestsScreen() {
       total: questions.length,
       correct, wrong, skipped, score,
       date: new Date().toLocaleDateString(),
+      subjects: subjectBreakdown(questions, answers),
     };
 
+    logTest(user ? user.uid : null, questions, answers);
     setResult(resultData);
     setShowResult(true);
 
@@ -251,7 +261,7 @@ export default function MockTestsScreen() {
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={[styles.navBtn, styles.submitTestBtn]} onPress={() => {
-              Alert.alert("Submit Test", `You've answered ${answered}/${questions.length} questions. Submit?`, [
+              confirmAlert("Submit Test", `You've answered ${answered}/${questions.length} questions. Submit?`, [
                 { text: "Cancel" },
                 { text: "Submit", onPress: submitTest },
               ]);

@@ -1,6 +1,8 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Linking } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../../context/AuthContext";
+import { logOpen } from "../../utils/activityLog";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { Colors } from "../../constants/colors";
@@ -9,6 +11,7 @@ import { Fonts } from "../../constants/fonts";
 const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "General"];
 
 export default function VideosScreen() {
+  const { user } = useAuth();
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("All");
@@ -66,7 +69,7 @@ export default function VideosScreen() {
             <TouchableOpacity
               key={video.id}
               style={styles.videoCard}
-              onPress={() => video.url && Linking.openURL(video.url)}
+              onPress={() => { if (video.url) { logOpen(user ? user.uid : null, { route: "videos", title: video.title, subject: video.subject, url: video.url }); Linking.openURL(video.url); } }}
               activeOpacity={0.8}
             >
               <View style={styles.thumbnail}>

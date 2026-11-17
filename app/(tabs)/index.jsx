@@ -18,6 +18,8 @@ import Performance from "../../components/dashboard/Performance";
 import GoalModal from "../../components/dashboard/GoalModal";
 import ContinueLearning from "../../components/dashboard/ContinueLearning";
 import Upcoming from "../../components/dashboard/Upcoming";
+import SubjectPerformance from "../../components/dashboard/SubjectPerformance";
+import { todayQuestions, computeStreakFrom } from "../../components/dashboard/activityStats";
 import { getVisits } from "../../components/dashboard/activity";
 import {
   DASH, toDate, greeting, daysUntil, computeStreak, formatLong, todayAnswered,
@@ -156,14 +158,14 @@ export default function Dashboard() {
 
   // ---- numbers, all from real activity ----
   const goal = Number.isInteger(profile?.dailyGoal) && profile.dailyGoal > 0 ? profile.dailyGoal : 20;
-  const todayDone = useMemo(() => todayAnswered(results), [results]);
+  const todayDone = useMemo(() => todayQuestions(profile ? profile.activity : null, results), [profile, results]);
   const percent = Math.min(100, Math.round((todayDone / goal) * 100));
-  const streak = useMemo(() => computeStreak(results), [results]);
+  const streak = useMemo(() => computeStreakFrom(profile ? profile.activity : null, results), [profile, results]);
   const avg = results.length ? Math.round(results.reduce((a, r) => a + (Number(r.score) || 0), 0) / results.length) : null;
   const schedule = useMemo(() => (profile?.schedule || []).map(normalizeItem), [profile]);
 
   const lastVisit = visits.find((v) => LEARNING_ROUTES.includes(v.route));
-  const hasActivity = results.length > 0 || !!lastVisit;
+  const hasActivity = results.length > 0 || !!lastVisit || !!(profile && profile.lastResource);
 
   const lastResult = useMemo(() => {
     let best = null;
@@ -177,7 +179,7 @@ export default function Dashboard() {
 
   let cta;
   if (percent >= 100) cta = { label: "Review today's progress", route: "/results" };
-  else if (hasActivity) cta = { label: "Continue learning", route: lastVisit ? routeFor(lastVisit.route) : "/mocktests" };
+  else if (hasActivity) cta = { label: "Continue learning", route: profile && profile.lastResource && profile.lastResource.route ? routeFor(profile.lastResource.route) : lastVisit ? routeFor(lastVisit.route) : "/mocktests" };
   else cta = { label: "Start today's practice", route: "/mcqs" };
 
   const quote = useMemo(() => {
@@ -266,7 +268,7 @@ export default function Dashboard() {
           <>
             <Text style={s.goalTarget}>Answered today: {todayDone} of {goal} questions</Text>
             <Text style={s.goalMsg}>{goalMessage(todayDone, goal, streak)}</Text>
-            <Text style={s.goalNote}>Counts questions answered in mock tests.</Text>
+            <Text style={s.goalNote}>Counts questions answered in MCQs and mock tests.</Text>
           </>
         )}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14, alignItems: "center" }}>
@@ -319,7 +321,7 @@ export default function Dashboard() {
 
   const continueEl = (
     <View style={s.section}>
-      <ContinueLearning visits={visits} lastResult={lastResult} loading={loading} onOpen={(r) => router.push(r)} />
+      <ContinueLearning visits={visits} lastResult={lastResult} lastResource={profile ? profile.lastResource : null} loading={loading} onOpen={(r) => router.push(r)} />
     </View>
   );
 
@@ -351,7 +353,7 @@ export default function Dashboard() {
 
   const performanceEl = (
     <View style={s.section}>
-      <Performance results={results} schedule={schedule} loading={loading} />
+      <><Performance results={results} schedule={schedule} loading={loading} /><View style={{ height: 12 }} /><SubjectPerformance activity={profile ? profile.activity : null} /></>
     </View>
   );
 

@@ -1,6 +1,8 @@
-﻿import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, Platform } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../../context/AuthContext";
+import { logOpen } from "../../utils/activityLog";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { Colors } from "../../constants/colors";
@@ -11,6 +13,7 @@ const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FPSC"];
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function PastPapersScreen() {
+  const { user } = useAuth();
   const [papers, setPapers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("All");
@@ -97,7 +100,7 @@ export default function PastPapersScreen() {
                     focused && { outlineWidth: 2, outlineStyle: "solid", outlineColor: Colors.orange, outlineOffset: 2 },
                     webPress,
                   ]}
-                  onPress={() => paper.fileURL && Linking.openURL(paper.fileURL)}
+                  onPress={() => { if (paper.fileURL) { logOpen(user ? user.uid : null, { route: "papers", title: paper.title, subject: paper.category, url: paper.fileURL }); Linking.openURL(paper.fileURL); } }}
                   accessibilityRole="button"
                   accessibilityLabel={"Download " + paper.title}
                 >

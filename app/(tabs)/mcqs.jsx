@@ -1,6 +1,8 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../../context/AuthContext";
+import { logQuestion } from "../../utils/activityLog";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { Colors } from "../../constants/colors";
@@ -9,6 +11,7 @@ import { Fonts } from "../../constants/fonts";
 const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "PPSC", "General"];
 
 export default function MCQsScreen() {
+  const { user } = useAuth();
   const [mcqs, setMcqs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("All");
@@ -42,6 +45,8 @@ export default function MCQsScreen() {
     if (revealed[id]) return;
     setSelected(p => ({ ...p, [id]: i }));
     setRevealed(p => ({ ...p, [id]: true }));
+    const picked = mcqs.find(x => x.id === id);
+    if (picked) logQuestion(user ? user.uid : null, picked.subject, i === picked.correctAnswer);
   }
 
   const filtered = mcqs.filter(m =>

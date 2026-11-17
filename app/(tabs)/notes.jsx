@@ -1,6 +1,8 @@
-﻿import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, TextInput, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, TextInput, Platform } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../../context/AuthContext";
+import { logOpen } from "../../utils/activityLog";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { Colors } from "../../constants/colors";
@@ -11,6 +13,7 @@ const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FPSC", "Gener
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function NotesScreen() {
+  const { user } = useAuth();
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("All");
@@ -107,7 +110,7 @@ export default function NotesScreen() {
                 focused && { outlineWidth: 2, outlineStyle: "solid", outlineColor: Colors.orange, outlineOffset: 2 },
                 webPress,
               ]}
-              onPress={() => note.fileURL && Linking.openURL(note.fileURL)}
+              onPress={() => { if (note.fileURL) { logOpen(user ? user.uid : null, { route: "notes", title: note.title, subject: note.subject, url: note.fileURL }); Linking.openURL(note.fileURL); } }}
               accessibilityRole="button"
               accessibilityLabel={"Download " + note.title}
             >
