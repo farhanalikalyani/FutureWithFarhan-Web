@@ -1,4 +1,4 @@
-﻿import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
@@ -76,6 +76,6 @@ const styles = StyleSheet.create({
   btnText: {
     fontFamily: Fonts.semiBold,
     fontSize: 14,
-    color: Colors.white,
+    color: "#FFFFFF",
   },
 });

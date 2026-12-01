@@ -131,7 +131,7 @@ export default function OpportunitiesScreen() {
             <Text style={styles.oppDesc}>{opp.desc}</Text>
             <TouchableOpacity style={[styles.applyBtn, { backgroundColor: opp.color }]} onPress={() => Linking.openURL(opp.link)}>
               <Text style={styles.applyBtnText}>Learn More & Apply</Text>
-              <Ionicons name="arrow-forward" size={16} color={Colors.white} />
+              <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         ))}
@@ -143,11 +143,11 @@ export default function OpportunitiesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 28, paddingHorizontal: 20 },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
   headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
   statsRow: { flexDirection: "row", gap: 10, marginTop: 16 },
   statBox: { flex: 1, backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 12, padding: 12, alignItems: "center", gap: 4 },
-  statValue: { color: Colors.white, fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold },
+  statValue: { color: "#FFFFFF", fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold },
   statLabel: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular },
   body: { padding: 16 },
   searchRow: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, height: 48, marginBottom: 14, gap: 8 },
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   typeChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   typeChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   typeText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  typeTextActive: { color: Colors.white },
+  typeTextActive: { color: "#FFFFFF" },
   resultsText: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, marginBottom: 14 },
   oppCard: { backgroundColor: Colors.white, borderRadius: 20, padding: 16, marginBottom: 14, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
   oppHeader: { flexDirection: "row", alignItems: "flex-start", marginBottom: 10 },
@@ -171,5 +171,5 @@ const styles = StyleSheet.create({
   oppTitle: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6 },
   oppDesc: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, lineHeight: 20, marginBottom: 14 },
   applyBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, paddingVertical: 12 },
-  applyBtnText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  applyBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
 });

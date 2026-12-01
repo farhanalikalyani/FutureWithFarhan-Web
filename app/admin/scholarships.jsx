@@ -1,10 +1,11 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { getAllScholarships, addScholarship, deleteScholarship, updateScholarship } from "../../firebase/admin";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { notify, confirmAction } from "../../utils/notify";
 
 const TYPES = ["Need Based", "Merit Based", "International", "Government", "Private"];
 const emptyForm = { name: "", organization: "", description: "", eligibility: "", deadline: "", applyLink: "", amount: "", type: "Merit Based" };
@@ -28,32 +29,32 @@ export default function AdminScholarships() {
   }
 
   async function handleSave() {
-    if (!form.name) { Alert.alert("Error", "Name is required"); return; }
+    if (!form.name) { notify("Error", "Name is required"); return; }
     setSaving(true);
     try {
-      if (editingId) { await updateScholarship(editingId, form); Alert.alert("Success", "Updated!"); }
-      else { await addScholarship(form); Alert.alert("Success", "Added!"); }
+      if (editingId) { await updateScholarship(editingId, form); notify("Success", "Updated!"); }
+      else { await addScholarship(form); notify("Success", "Added!"); }
       setShowModal(false); setForm(emptyForm); setEditingId(null); load();
-    } catch (e) { Alert.alert("Error", "Failed"); }
+    } catch (e) { notify("Error", "Failed"); }
     finally { setSaving(false); }
   }
 
   async function handleDelete(id) {
-    Alert.alert("Delete", "Are you sure?", [
-      { text: "Cancel" },
-      { text: "Delete", style: "destructive", onPress: async () => { await deleteScholarship(id); load(); } },
-    ]);
+    confirmAction("Delete", "Are you sure?", async () => {
+      await deleteScholarship(id);
+      load();
+    }, "Delete");
   }
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color={Colors.white} />
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/admin"))}>
+          <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Scholarships</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyForm); setEditingId(null); setShowModal(true); }}>
-          <Ionicons name="add" size={22} color={Colors.white} />
+          <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -119,7 +120,7 @@ export default function AdminScholarships() {
               </ScrollView>
 
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
-                {saving ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.saveBtnText}>{editingId ? "Update" : "Add Scholarship"}</Text>}
+                {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>{editingId ? "Update" : "Add Scholarship"}</Text>}
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -132,7 +133,7 @@ export default function AdminScholarships() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 16, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, flex: 1, textAlign: "center" },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, flex: 1, textAlign: "center" },
   addBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
   list: { flex: 1 },
   emptyBox: { alignItems: "center", paddingVertical: 60 },
@@ -154,7 +155,7 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: Colors.background, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   chipText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  chipTextActive: { color: Colors.white },
+  chipTextActive: { color: "#FFFFFF" },
   saveBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 20 },
-  saveBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  saveBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
 });

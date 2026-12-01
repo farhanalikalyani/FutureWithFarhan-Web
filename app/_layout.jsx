@@ -13,8 +13,16 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
 import { AuthProvider } from "../context/AuthContext";
+import { Platform } from "react-native";
+import { Colors } from "../constants/colors";
+import { isDarkMode } from "../constants/theme";
 
 SplashScreen.preventAutoHideAsync();
+
+if (Platform.OS === "web" && typeof document !== "undefined") {
+  document.documentElement.style.backgroundColor = Colors.background;
+  document.documentElement.style.colorScheme = isDarkMode() ? "dark" : "light";
+}
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({

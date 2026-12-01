@@ -95,3 +95,12 @@ export async function getAllUniversities() {
   const snap = await getDocs(query(collection(db, "universities"), orderBy("ranking"), limit(100)));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
+export async function addUniversity(data) {
+  return await addDoc(collection(db, "universities"), { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+}
+export async function updateUniversity(id, data) {
+  await updateDoc(doc(db, "universities", id), { ...data, updatedAt: serverTimestamp() });
+}
+export async function deleteUniversity(id) {
+  await deleteDoc(doc(db, "universities", id));
+}

@@ -161,7 +161,7 @@ function BottomBar({ activeTab, go }) {
   );
 }
 
-export default function AppTabBar({ state, navigation }) {
+export default function AppTabBar({ state, navigation, descriptors }) {
   const { width } = useWindowDimensions();
   const { user } = useAuth();
   const activeName = state.routes[state.index]?.name;
@@ -172,6 +172,9 @@ export default function AppTabBar({ state, navigation }) {
     if (user?.uid && LEARNING_ROUTES.includes(activeName)) recordVisit(user.uid, activeName);
   }, [activeName, user?.uid]);
 
+  const current = descriptors ? descriptors[state.routes[state.index].key] : null;
+  const tabStyle = current && current.options ? current.options.tabBarStyle : null;
+  if (tabStyle && tabStyle.display === "none") return null;
   if (width >= DESKTOP_BREAKPOINT) return <Sidebar activeName={activeName} go={go} />;
   return <BottomBar activeTab={resolveMobileTab(activeName)} go={go} />;
 }
@@ -180,7 +183,7 @@ const s = StyleSheet.create({
   sidebar: { backgroundColor: Colors.white, borderRightWidth: 1, borderRightColor: Colors.border, alignSelf: "stretch" },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, height: 72, borderBottomWidth: 1, borderBottomColor: Colors.border },
   logo: { width: 40, height: 40, borderRadius: 13, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
-  logoText: { color: Colors.white, fontFamily: Fonts.headingBold, fontSize: 13 },
+  logoText: { color: "#FFFFFF", fontFamily: Fonts.headingBold, fontSize: 13 },
   logoDot: { position: "absolute", right: 5, top: 5, width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.orange },
   brandName: { fontFamily: Fonts.heading, fontSize: 15, color: Colors.textPrimary },
   brandSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
@@ -189,14 +192,14 @@ const s = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", gap: 12, height: 40, paddingHorizontal: 12, borderRadius: 12, marginBottom: 2 },
   itemCollapsed: { justifyContent: "center", paddingHorizontal: 0 },
   itemActive: { backgroundColor: Colors.cream },
-  itemHover: { backgroundColor: "#F3F5F8" },
+  itemHover: { backgroundColor: Colors.hover },
   activeBar: { position: "absolute", left: 0, top: 9, bottom: 9, width: 3, borderRadius: 2, backgroundColor: Colors.orange },
   itemLabel: { flex: 1, fontFamily: Fonts.medium, fontSize: 14, color: Colors.textSecondary },
   itemLabelActive: { fontFamily: Fonts.semiBold, color: Colors.primary },
   footer: { borderTopWidth: 1, borderTopColor: Colors.border, padding: 12, gap: 6 },
   userRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8 },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
-  avatarText: { color: Colors.white, fontFamily: Fonts.bold, fontSize: 15 },
+  avatarText: { color: "#FFFFFF", fontFamily: Fonts.bold, fontSize: 15 },
   userName: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary },
   userSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
   collapseBtn: { height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
@@ -205,5 +208,5 @@ const s = StyleSheet.create({
   tab: { height: 44, minWidth: 44, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   tabActive: { backgroundColor: Colors.orange, paddingHorizontal: 16 },
   tabHover: { backgroundColor: "rgba(255,255,255,0.10)" },
-  tabLabel: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.white },
+  tabLabel: { fontFamily: Fonts.semiBold, fontSize: 13, color: "#FFFFFF" },
 });

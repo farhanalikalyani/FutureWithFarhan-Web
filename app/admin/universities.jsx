@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal, Switch } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, Switch } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -6,15 +6,16 @@ import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
 import { db } from "../../firebase/config";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { notify, confirmAction } from "../../utils/notify";
 
 const CITIES = ["Islamabad", "Lahore", "Karachi", "Peshawar", "Quetta", "Faisalabad", "Multan", "Rawalpindi", "Hyderabad", "Sialkot"];
 const SECTORS = ["Public", "Private", "Semi-Government"];
-const COLORS = ["#1A3C6E", "#EF4444", "#10B981", "#8B5CF6", "#F5A623", "#EC4899", "#14B8A6", "#6366F1", "#0EA5E9", "#F59E0B"];
+const COLORS = ["#173746", "#EF4444", "#10B981", "#8B5CF6", "#F5A623", "#EC4899", "#14B8A6", "#6366F1", "#0EA5E9", "#F59E0B"];
 
 const emptyForm = {
   name: "", city: "Islamabad", sector: "Public", ranking: "",
   description: "", fee: "", merit: "", deadline: "", website: "",
-  hostel: true, admissionOpen: true, color: "#1A3C6E",
+  hostel: true, admissionOpen: true, color: "#173746",
   programs: "BS, MS, PhD", faculties: "Sciences, Arts, Engineering",
 };
 
@@ -40,7 +41,7 @@ export default function AdminUniversities() {
   }
 
   async function handleSave() {
-    if (!form.name || !form.city) { Alert.alert("Error", "Name and city are required"); return; }
+    if (!form.name || !form.city) { notify("Error", "Name and city are required"); return; }
     setSaving(true);
     try {
       const data = {
@@ -52,24 +53,24 @@ export default function AdminUniversities() {
       };
       if (editingId) {
         await updateDoc(doc(db, "universities", editingId), data);
-        Alert.alert("Success", "University updated!");
+        notify("Success", "University updated!");
       } else {
         await addDoc(collection(db, "universities"), { ...data, createdAt: serverTimestamp() });
-        Alert.alert("Success", "University added!");
+        notify("Success", "University added!");
       }
       setShowModal(false);
       setForm(emptyForm);
       setEditingId(null);
       load();
-    } catch (e) { Alert.alert("Error", "Failed to save"); console.log(e); }
+    } catch (e) { notify("Error", "Failed to save"); console.log(e); }
     finally { setSaving(false); }
   }
 
   async function handleDelete(id) {
-    Alert.alert("Delete University", "Are you sure?", [
-      { text: "Cancel" },
-      { text: "Delete", style: "destructive", onPress: async () => { await deleteDoc(doc(db, "universities", id)); load(); } },
-    ]);
+    confirmAction("Delete University", "Are you sure?", async () => {
+      await deleteDoc(doc(db, "universities", id));
+      load();
+    }, "Delete");
   }
 
   function openEdit(item) {
@@ -85,7 +86,7 @@ export default function AdminUniversities() {
       website: item.website || "",
       hostel: item.hostel !== false,
       admissionOpen: item.admissionOpen !== false,
-      color: item.color || "#1A3C6E",
+      color: item.color || "#173746",
       programs: Array.isArray(item.programs) ? item.programs.join(", ") : item.programs || "",
       faculties: Array.isArray(item.faculties) ? item.faculties.join(", ") : item.faculties || "",
     });
@@ -98,12 +99,12 @@ export default function AdminUniversities() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color={Colors.white} />
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/admin"))}>
+          <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Universities ({items.length})</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyForm); setEditingId(null); setShowModal(true); }}>
-          <Ionicons name="add" size={22} color={Colors.white} />
+          <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -220,7 +221,7 @@ export default function AdminUniversities() {
               </View>
 
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
-                {saving ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.saveBtnText}>{editingId ? "Update University" : "Add University"}</Text>}
+                {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>{editingId ? "Update University" : "Add University"}</Text>}
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -233,7 +234,7 @@ export default function AdminUniversities() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 16, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, flex: 1, textAlign: "center" },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, flex: 1, textAlign: "center" },
   addBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
   searchRow: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, margin: 16, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, height: 46, gap: 8 },
   searchInput: { flex: 1, fontSize: Fonts.sizes.sm, color: Colors.textPrimary },
@@ -260,10 +261,10 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: Colors.background, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   chipText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  chipTextActive: { color: Colors.white },
+  chipTextActive: { color: "#FFFFFF" },
   colorDot: { width: 32, height: 32, borderRadius: 16 },
   colorDotActive: { borderWidth: 3, borderColor: Colors.textPrimary },
   switchRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
   saveBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 20 },
-  saveBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  saveBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
 });

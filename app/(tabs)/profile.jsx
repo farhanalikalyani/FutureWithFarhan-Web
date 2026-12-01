@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Alert, Modal, TextInput, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Modal, TextInput, ActivityIndicator } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -10,11 +10,13 @@ import { logoutUser } from "../../firebase/auth";
 import { isUserAdmin } from "../../firebase/admin-check";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { isDarkMode, setThemeMode } from "../../constants/theme";
+import { notify, confirmAction } from "../../utils/notify";
 
 export default function ProfileScreen() {
   const { user } = useAuth();
   const router = useRouter();
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(isDarkMode());
   const [notifications, setNotifications] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
@@ -71,7 +73,7 @@ export default function ProfileScreen() {
   }
 
   async function handleSaveProfile() {
-    if (!editName.trim()) { Alert.alert("Error", "Name is required"); return; }
+    if (!editName.trim()) { notify("Error", "Name is required"); return; }
     setSavingProfile(true);
     try {
       await updateProfile(auth.currentUser, { displayName: editName.trim() });
@@ -84,9 +86,9 @@ export default function ProfileScreen() {
       });
       setShowEditProfile(false);
       loadProfile();
-      Alert.alert("Success", "Profile updated successfully!");
+      notify("Success", "Profile updated successfully!");
     } catch (e) {
-      Alert.alert("Error", "Failed to update profile");
+      notify("Error", "Failed to update profile");
     } finally {
       setSavingProfile(false);
     }
@@ -94,15 +96,15 @@ export default function ProfileScreen() {
 
   async function handleChangePassword() {
     if (!currentPassword || !newPassword || !confirmNewPassword) {
-      Alert.alert("Error", "All fields are required");
+      notify("Error", "All fields are required");
       return;
     }
     if (newPassword !== confirmNewPassword) {
-      Alert.alert("Error", "New passwords do not match");
+      notify("Error", "New passwords do not match");
       return;
     }
     if (newPassword.length < 6) {
-      Alert.alert("Error", "Password must be at least 6 characters");
+      notify("Error", "Password must be at least 6 characters");
       return;
     }
     setSavingPassword(true);
@@ -114,12 +116,12 @@ export default function ProfileScreen() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmNewPassword("");
-      Alert.alert("Success", "Password changed successfully!");
+      notify("Success", "Password changed successfully!");
     } catch (e) {
       if (e.code === "auth/wrong-password") {
-        Alert.alert("Error", "Current password is incorrect");
+        notify("Error", "Current password is incorrect");
       } else {
-        Alert.alert("Error", "Failed to change password");
+        notify("Error", "Failed to change password");
       }
     } finally {
       setSavingPassword(false);
@@ -149,16 +151,16 @@ export default function ProfileScreen() {
         },
         {
           icon: "moon-outline", label: "Dark Mode", color: "#6366F1",
-          toggle: true, value: darkMode, onToggle: setDarkMode,
+          toggle: true, value: darkMode, onToggle: (v) => { setDarkMode(v); if (!setThemeMode(v ? "dark" : "light")) { notify("Dark mode", "On phones, FWF follows the dark mode setting of your phone."); } },
         },
       ],
     },
     {
       title: "Support",
       items: [
-        { icon: "help-circle-outline", label: "Help & Support", color: "#EC4899", action: () => Alert.alert("Help & Support", "Email us at: support@futurewithfarhan.com\n\nWhatsApp: +92-XXX-XXXXXXX") },
+        { icon: "help-circle-outline", label: "Help & Support", color: "#EC4899", action: () => notify("Help & Support", "Email us at: support@futurewithfarhan.com") },
         { icon: "information-circle-outline", label: "About FWF", color: "#14B8A6", action: () => setShowAbout(true) },
-        { icon: "shield-outline", label: "Privacy Policy", color: "#10B981", action: () => Alert.alert("Privacy Policy", "Your data is secure and never shared with third parties.") },
+        { icon: "shield-outline", label: "Privacy Policy", color: "#20A779", action: () => notify("Privacy Policy", "Your data is secure and never shared with third parties.") },
       ],
     },
   ];
@@ -173,7 +175,7 @@ export default function ProfileScreen() {
           </Text>
           {isAdmin && (
             <View style={styles.adminBadge}>
-              <Ionicons name="shield-checkmark" size={12} color={Colors.white} />
+              <Ionicons name="shield-checkmark" size={12} color="#FFFFFF" />
             </View>
           )}
         </View>
@@ -198,13 +200,13 @@ export default function ProfileScreen() {
         {isAdmin && (
           <TouchableOpacity style={styles.adminPanelBtn} onPress={() => router.push("/admin")}>
             <View style={styles.adminPanelIcon}>
-              <Ionicons name="shield-checkmark-outline" size={22} color={Colors.white} />
+              <Ionicons name="shield-checkmark-outline" size={22} color="#FFFFFF" />
             </View>
             <View style={styles.adminPanelInfo}>
               <Text style={styles.adminPanelTitle}>Admin Panel</Text>
               <Text style={styles.adminPanelSubtitle}>Manage content, users & settings</Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={Colors.white} />
+            <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
           </TouchableOpacity>
         )}
 
@@ -243,10 +245,7 @@ export default function ProfileScreen() {
         {/* Logout */}
         <TouchableOpacity
           style={styles.logoutBtn}
-          onPress={() => Alert.alert("Logout", "Are you sure you want to logout?", [
-            { text: "Cancel" },
-            { text: "Logout", style: "destructive", onPress: async () => { await logoutUser(); router.replace("/(auth)/login"); } },
-          ])}
+          onPress={() => confirmAction("Logout", "Are you sure you want to logout?", async () => { await logoutUser(); router.replace("/(auth)/login"); }, "Logout")}
         >
           <Ionicons name="log-out-outline" size={20} color={Colors.error} />
           <Text style={styles.logoutText}>Logout</Text>
@@ -284,7 +283,7 @@ export default function ProfileScreen() {
                 </View>
               ))}
               <TouchableOpacity style={styles.saveBtn} onPress={handleSaveProfile} disabled={savingProfile}>
-                {savingProfile ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.saveBtnText}>Save Profile</Text>}
+                {savingProfile ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>Save Profile</Text>}
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -320,7 +319,7 @@ export default function ProfileScreen() {
                 </View>
               ))}
               <TouchableOpacity style={styles.saveBtn} onPress={handleChangePassword} disabled={savingPassword}>
-                {savingPassword ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.saveBtnText}>Change Password</Text>}
+                {savingPassword ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>Change Password</Text>}
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -372,22 +371,22 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 32, alignItems: "center", paddingHorizontal: 20 },
   avatarCircle: { width: 90, height: 90, borderRadius: 45, backgroundColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center", marginBottom: 12, position: "relative" },
-  avatarText: { color: Colors.white, fontSize: 36, fontFamily: Fonts.bold },
+  avatarText: { color: "#FFFFFF", fontSize: 36, fontFamily: Fonts.bold },
   adminBadge: { position: "absolute", bottom: 0, right: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: Colors.gold, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: Colors.primary },
-  name: { color: Colors.white, fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
+  name: { color: "#FFFFFF", fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
   adminLabel: { color: Colors.gold, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, marginTop: 2 },
   email: { color: "rgba(255,255,255,0.7)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
   city: { color: "rgba(255,255,255,0.7)", fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, marginTop: 2 },
   dream: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, marginTop: 2 },
   statsRow: { flexDirection: "row", gap: 24, marginTop: 20, backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 16, paddingVertical: 14, paddingHorizontal: 24 },
   stat: { alignItems: "center" },
-  statValue: { color: Colors.white, fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold },
+  statValue: { color: "#FFFFFF", fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold },
   statLabel: { color: "rgba(255,255,255,0.7)", fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, marginTop: 2 },
-  body: { padding: 16 },
+  body: { padding: 16, maxWidth: 920, width: "100%", alignSelf: "center" },
   adminPanelBtn: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.primaryDark, borderRadius: 16, padding: 16, marginBottom: 20, gap: 14 },
   adminPanelIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center" },
   adminPanelInfo: { flex: 1 },
-  adminPanelTitle: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  adminPanelTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   adminPanelSubtitle: { color: "rgba(255,255,255,0.7)", fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, marginTop: 2 },
   section: { marginBottom: 20 },
   sectionTitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, color: Colors.textSecondary, marginBottom: 8, paddingLeft: 4, textTransform: "uppercase", letterSpacing: 0.5 },
@@ -406,10 +405,10 @@ const styles = StyleSheet.create({
   inputLabel: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textPrimary, marginBottom: 6 },
   input: { backgroundColor: Colors.background, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 14, paddingVertical: 10, fontSize: Fonts.sizes.sm, color: Colors.textPrimary, marginBottom: 14 },
   saveBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 20 },
-  saveBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  saveBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   aboutContent: { alignItems: "center", paddingBottom: 20 },
   aboutLogo: { width: 80, height: 80, borderRadius: 20, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginBottom: 16 },
-  aboutLogoText: { color: Colors.white, fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
+  aboutLogoText: { color: "#FFFFFF", fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
   aboutTitle: { fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold, color: Colors.textPrimary },
   aboutVersion: { fontSize: Fonts.sizes.sm, color: Colors.textMuted, marginTop: 4 },
   aboutDesc: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, textAlign: "center", lineHeight: 22, marginTop: 12, marginBottom: 20 },

@@ -81,7 +81,7 @@ export default function AIMentorScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.avatarBox}>
-            <Ionicons name="sparkles" size={22} color={Colors.white} />
+            <Ionicons name="sparkles" size={22} color="#FFFFFF" />
           </View>
           <View>
             <Text style={styles.headerTitle}>FWF AI Mentor</Text>
@@ -139,7 +139,7 @@ export default function AIMentorScreen() {
           >
             {msg.role === "assistant" && (
               <View style={styles.aiBubbleAvatar}>
-                <Ionicons name="sparkles" size={14} color={Colors.white} />
+                <Ionicons name="sparkles" size={14} color="#FFFFFF" />
               </View>
             )}
             <View style={[
@@ -160,7 +160,7 @@ export default function AIMentorScreen() {
         {loading && (
           <View style={[styles.bubbleRow, styles.bubbleRowAI]}>
             <View style={styles.aiBubbleAvatar}>
-              <Ionicons name="sparkles" size={14} color={Colors.white} />
+              <Ionicons name="sparkles" size={14} color="#FFFFFF" />
             </View>
             <View style={[styles.bubble, styles.bubbleAI, styles.loadingBubble]}>
               <ActivityIndicator size="small" color={Colors.primary} />
@@ -189,7 +189,7 @@ export default function AIMentorScreen() {
           onPress={() => sendMessage()}
           disabled={!input.trim() || loading}
         >
-          <Ionicons name="send" size={20} color={Colors.white} />
+          <Ionicons name="send" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
   },
   bubbleText: { fontSize: Fonts.sizes.sm, lineHeight: 22 },
-  bubbleTextUser: { color: Colors.white, fontFamily: Fonts.regular },
+  bubbleTextUser: { color: "#FFFFFF", fontFamily: Fonts.regular },
   bubbleTextAI: { color: Colors.textPrimary, fontFamily: Fonts.regular },
   loadingBubble: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 14 },
   loadingText: {

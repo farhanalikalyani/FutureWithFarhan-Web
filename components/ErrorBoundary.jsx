@@ -58,5 +58,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary, borderRadius: 12,
     paddingHorizontal: 32, paddingVertical: 14,
   },
-  btnText: { color: Colors.white, fontSize: 16, fontFamily: Fonts.bold },
+  btnText: { color: "#FFFFFF", fontSize: 16, fontFamily: Fonts.bold },
 });

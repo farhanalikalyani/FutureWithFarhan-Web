@@ -179,7 +179,7 @@ export default function CareerScreen() {
                 </View>
                 <TouchableOpacity style={styles.applyBtn} onPress={() => Linking.openURL(intern.link)}>
                   <Text style={styles.applyBtnText}>Apply Now</Text>
-                  <Ionicons name="arrow-forward" size={14} color={Colors.white} />
+                  <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
             ))}
@@ -274,10 +274,10 @@ export default function CareerScreen() {
           <View style={styles.detailContainer}>
             <View style={[styles.detailHeader, { backgroundColor: selected.color }]}>
               <TouchableOpacity onPress={() => setShowDetail(false)} style={styles.backBtn}>
-                <Ionicons name="arrow-back" size={24} color={Colors.white} />
+                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
               </TouchableOpacity>
               <View style={styles.detailIcon}>
-                <Ionicons name={selected.icon} size={40} color={Colors.white} />
+                <Ionicons name={selected.icon} size={40} color="#FFFFFF" />
               </View>
               <Text style={styles.detailTitle}>{selected.title}</Text>
               <Text style={styles.detailSalary}>💰 {selected.salary}</Text>
@@ -336,13 +336,13 @@ export default function CareerScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 20, paddingHorizontal: 20 },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
   headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
   tabsScroll: { backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border, maxHeight: 60 },
   tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, marginRight: 8, backgroundColor: Colors.background },
   tabActive: { backgroundColor: Colors.primary },
   tabText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  tabTextActive: { color: Colors.white },
+  tabTextActive: { color: "#FFFFFF" },
   content: { flex: 1 },
   sectionTitle: { fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 14, marginTop: 8 },
   careerCard: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 16, padding: 16, marginBottom: 12, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
   internCard: { backgroundColor: Colors.white, borderRadius: 16, padding: 16, marginBottom: 12, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
   internHeader: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
   companyInitials: { width: 44, height: 44, borderRadius: 12, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  companyInitialsText: { color: Colors.white, fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold },
+  companyInitialsText: { color: "#FFFFFF", fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold },
   internInfo: { flex: 1 },
   companyName: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: Colors.textPrimary },
   internRole: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 2 },
@@ -365,13 +365,13 @@ const styles = StyleSheet.create({
   metaItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   metaText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textSecondary },
   applyBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: Colors.primary, borderRadius: 10, paddingVertical: 10 },
-  applyBtnText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
+  applyBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   earningCard: { backgroundColor: Colors.gold + "15", borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: Colors.gold + "40" },
   earningTitle: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6 },
   earningDesc: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, lineHeight: 20 },
   stepCard: { flexDirection: "row", backgroundColor: Colors.white, borderRadius: 14, padding: 14, marginBottom: 10, shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 2 },
   stepNum: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", marginRight: 14, flexShrink: 0 },
-  stepNumText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  stepNumText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   stepContent: { flex: 1 },
   stepHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
   stepTitle: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: Colors.textPrimary },
@@ -386,22 +386,22 @@ const styles = StyleSheet.create({
   tipCardText: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textPrimary, lineHeight: 20 },
   questionCard: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 14, padding: 14, marginBottom: 10 },
   questionNum: { width: 32, height: 32, borderRadius: 8, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  questionNumText: { color: Colors.white, fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
+  questionNumText: { color: "#FFFFFF", fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
   questionText: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textPrimary },
   detailContainer: { flex: 1, backgroundColor: Colors.background },
   detailHeader: { paddingTop: 56, paddingBottom: 24, paddingHorizontal: 20, alignItems: "center" },
   backBtn: { alignSelf: "flex-start", marginBottom: 12 },
   detailIcon: { width: 80, height: 80, borderRadius: 24, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center", marginBottom: 12 },
-  detailTitle: { color: Colors.white, fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold, textAlign: "center" },
+  detailTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold, textAlign: "center" },
   detailSalary: { color: "rgba(255,255,255,0.9)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 6 },
   detailGrowthBadge: { marginTop: 8, backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 4 },
-  detailGrowthText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
+  detailGrowthText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   detailBody: { flex: 1 },
   aboutText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, lineHeight: 22, marginBottom: 16 },
   detailSectionTitle: { fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 12, marginTop: 8 },
   roadmapStep: { flexDirection: "row", alignItems: "flex-start", marginBottom: 16, position: "relative" },
   roadmapNum: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", marginRight: 14, flexShrink: 0, zIndex: 1 },
-  roadmapNumText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  roadmapNumText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
   roadmapLine: { position: "absolute", left: 15, top: 32, width: 2, height: 24 },
   roadmapText: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textPrimary, paddingTop: 6 },
   skillsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },

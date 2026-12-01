@@ -37,7 +37,7 @@ export default function Upcoming({ items, loading, onOpen }) {
               onPress={() => onOpen(u.route)}
               accessibilityRole="button"
               accessibilityLabel={u.title + ", " + u.category + ", " + label}
-              style={({ hovered, focused }) => [s.row, shadowSm, hovered && { backgroundColor: "#FCFCFD" }, focused && focusRing, webPress]}
+              style={({ hovered, focused }) => [s.row, shadowSm, hovered && { backgroundColor: Colors.hover }, focused && focusRing, webPress]}
             >
               <View style={[s.dot, { backgroundColor: color }]} />
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -59,7 +59,7 @@ const s = StyleSheet.create({
   title: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary },
   meta: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary, marginTop: 1 },
   pill: { backgroundColor: Colors.primary, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  pillText: { fontFamily: Fonts.semiBold, fontSize: 11, color: Colors.white },
+  pillText: { fontFamily: Fonts.semiBold, fontSize: 11, color: "#FFFFFF" },
   empty: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: Colors.white, borderRadius: 14, borderWidth: 1, borderColor: Colors.border, padding: 12 },
   emptyText: { flex: 1, fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, lineHeight: 17 },
   emptyLink: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.orange },

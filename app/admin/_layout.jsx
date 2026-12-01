@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { useRouter } from "expo-router";
-import { Stack } from "expo-router";
+import { useRouter, Stack } from "expo-router";
 import { View, ActivityIndicator, Text, StyleSheet } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
 import { isUserAdmin } from "../../firebase/admin-check";
 import { Colors } from "../../constants/colors";
@@ -15,61 +15,56 @@ export default function AdminLayout() {
   const [denied, setDenied] = useState(false);
 
   useEffect(() => {
+    let active = true;
     async function checkAccess() {
-      // Wait for auth to finish loading
       if (authLoading) return;
-
-      // Not logged in — go to login
       if (!user) {
         router.replace("/(auth)/login");
         return;
       }
-
-      // Check admin status from Firestore
       try {
         const adminStatus = await isUserAdmin(user.uid);
+        if (!active) return;
         if (adminStatus) {
           setIsAdmin(true);
           setChecking(false);
         } else {
-          // Not admin — show denied then redirect
           setDenied(true);
           setChecking(false);
-          setTimeout(() => router.replace("/(tabs)"), 2000);
+          setTimeout(() => router.replace("/(tabs)"), 1800);
         }
       } catch (e) {
         console.log("Admin check error:", e);
-        router.replace("/(tabs)");
+        if (active) router.replace("/(tabs)");
       }
     }
-
     checkAccess();
+    return () => { active = false; };
   }, [user, authLoading]);
 
-  // Show loading while checking
   if (checking) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={styles.checkingText}>Verifying access...</Text>
+        <Text style={styles.checkingText}>Verifying administrator access...</Text>
       </View>
     );
   }
 
-  // Access denied screen
   if (denied) {
     return (
       <View style={styles.center}>
-        <Text style={styles.deniedIcon}>🚫</Text>
+        <View style={styles.deniedBox}>
+          <Ionicons name="shield-outline" size={38} color={Colors.error} />
+        </View>
         <Text style={styles.deniedTitle}>Access Denied</Text>
         <Text style={styles.deniedText}>
-          You don't have admin permissions.{"\n"}Redirecting you back...
+          You don't have administrator permissions.{"\n"}Redirecting back to the app...
         </Text>
       </View>
     );
   }
 
-  // Admin confirmed — render admin screens
   if (isAdmin) {
     return <Stack screenOptions={{ headerShown: false }} />;
   }
@@ -83,21 +78,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.background,
-    padding: 20,
+    padding: 24,
   },
   checkingText: {
     marginTop: 16,
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: Fonts.medium,
     color: Colors.textSecondary,
   },
-  deniedIcon: {
-    fontSize: 64,
+  deniedBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 20,
+    backgroundColor: Colors.error + "15",
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 16,
   },
   deniedTitle: {
-    fontSize: 24,
-    fontFamily: Fonts.bold,
+    fontSize: 22,
+    fontFamily: Fonts.headingBold,
     color: Colors.error,
     marginBottom: 8,
   },

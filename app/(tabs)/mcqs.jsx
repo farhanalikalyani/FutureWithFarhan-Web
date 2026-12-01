@@ -1,30 +1,39 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput } from "react-native";
-import { useState, useEffect } from "react";
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Platform } from "react-native";
+import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { logQuestion } from "../../utils/activityLog";
+import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { focusRing, shadowSm } from "../../components/ui/Cards";
+import { notify } from "../../utils/notify";
 
 const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "PPSC", "General"];
+const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function MCQsScreen() {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const [mcqs, setMcqs] = useState([]);
+  const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("All");
+  const [subject, setSubject] = useState("All");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState({});
   const [revealed, setRevealed] = useState({});
 
-  useEffect(() => { loadMCQs(); }, [category]);
+  useEffect(() => { loadMCQs(); }, [category, user]);
 
   async function loadMCQs() {
     setLoading(true);
     setSelected({});
     setRevealed({});
+    setSubject("All");
     try {
       let q;
       if (category === "All") {
@@ -33,7 +42,11 @@ export default function MCQsScreen() {
         q = query(collection(db, "mcqs"), where("category", "==", category));
       }
       const snapshot = await getDocs(q);
-      setMcqs(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+      setMcqs(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+      if (user) {
+        const bms = await getUserBookmarks(user.uid, "mcq").catch(() => []);
+        setSavedIds(new Set(bms.map((b) => b.itemId)));
+      }
     } catch (e) {
       console.log("MCQs error:", e);
     } finally {
@@ -41,21 +54,45 @@ export default function MCQsScreen() {
     }
   }
 
+  async function toggleBookmark(mcq) {
+    if (!user) { notify("Sign in required", "Please sign in to save MCQs."); return; }
+    const isSaved = savedIds.has(mcq.id);
+    const next = new Set(savedIds);
+    if (isSaved) next.delete(mcq.id);
+    else next.add(mcq.id);
+    setSavedIds(next);
+    try {
+      if (isSaved) await removeBookmark(user.uid, mcq.id);
+      else await addBookmark(user.uid, { id: mcq.id, type: "mcq", title: mcq.question?.slice(0, 80) || "MCQ", category: mcq.category || mcq.subject || "" });
+    } catch (e) {
+      setSavedIds(savedIds);
+    }
+  }
+
   function handleAnswer(id, i) {
     if (revealed[id]) return;
-    setSelected(p => ({ ...p, [id]: i }));
-    setRevealed(p => ({ ...p, [id]: true }));
-    const picked = mcqs.find(x => x.id === id);
+    setSelected((p) => ({ ...p, [id]: i }));
+    setRevealed((p) => ({ ...p, [id]: true }));
+    const picked = mcqs.find((x) => x.id === id);
     if (picked) logQuestion(user ? user.uid : null, picked.subject, i === picked.correctAnswer);
   }
 
-  const filtered = mcqs.filter(m =>
-    m.question?.toLowerCase().includes(search.toLowerCase()) ||
-    m.subject?.toLowerCase().includes(search.toLowerCase())
-  );
+  const subjects = useMemo(() => {
+    const s = new Set(mcqs.map((m) => m.subject).filter(Boolean));
+    return ["All", ...Array.from(s)];
+  }, [mcqs]);
 
-  const score = Object.keys(revealed).filter(id => {
-    const m = mcqs.find(x => x.id === id);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return mcqs.filter((m) => {
+      const matchSub = subject === "All" || m.subject === subject;
+      const matchQ = !q || m.question?.toLowerCase().includes(q) || m.subject?.toLowerCase().includes(q);
+      return matchSub && matchQ;
+    });
+  }, [mcqs, subject, search]);
+
+  const score = Object.keys(revealed).filter((id) => {
+    const m = mcqs.find((x) => x.id === id);
     return m && selected[id] === m.correctAnswer;
   }).length;
 
@@ -63,14 +100,27 @@ export default function MCQsScreen() {
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Practice MCQs 🎯</Text>
-        <Text style={styles.headerSubtitle}>Test your knowledge</Text>
-        {total > 0 && (
-          <View style={styles.scoreBox}>
-            <Text style={styles.scoreText}>Score: {score}/{total} correct</Text>
-          </View>
-        )}
+      <View style={[styles.header, { paddingTop: insets.top + 28 }]}>
+        <View style={styles.inner}>
+          <Text style={styles.headerTitle} accessibilityRole="header">Practice MCQs</Text>
+          <Text style={styles.headerSubtitle}>Test your understanding with instant feedback and explanations</Text>
+          {total > 0 && (
+            <View style={styles.scoreRow}>
+              <View style={styles.scoreBox}>
+                <Text style={styles.scoreText}>Session Score: {score}/{total} ({Math.round((score / total) * 100)}%)</Text>
+              </View>
+              <Pressable
+                onPress={() => { setSelected({}); setRevealed({}); }}
+                accessibilityRole="button"
+                accessibilityLabel="Reset session answers"
+                style={({ focused }) => [styles.resetBtn, focused && focusRing, webPress]}
+              >
+                <Ionicons name="refresh-outline" size={14} color="#FFFFFF" />
+                <Text style={styles.resetText}>Reset</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
       </View>
 
       <View style={styles.body}>
@@ -78,95 +128,157 @@ export default function MCQsScreen() {
           <Ionicons name="search-outline" size={18} color={Colors.textMuted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search MCQs..."
+            placeholder="Search questions or subjects..."
             placeholderTextColor={Colors.textMuted}
             value={search}
             onChangeText={setSearch}
+            accessibilityLabel="Search MCQs"
           />
+          {search.length > 0 && (
+            <Pressable onPress={() => setSearch("")} accessibilityRole="button" accessibilityLabel="Clear search" style={webPress}>
+              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+            </Pressable>
+          )}
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
-          {CATEGORIES.map(cat => (
-            <TouchableOpacity
+          {CATEGORIES.map((cat) => (
+            <Pressable
               key={cat}
-              style={[styles.catChip, category === cat && styles.catChipActive]}
+              style={({ hovered, focused }) => [
+                styles.catChip,
+                category === cat && styles.catChipActive,
+                hovered && category !== cat && { backgroundColor: Colors.hover },
+                focused && focusRing,
+                webPress,
+              ]}
               onPress={() => setCategory(cat)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: category === cat }}
             >
               <Text style={[styles.catText, category === cat && styles.catTextActive]}>{cat}</Text>
-            </TouchableOpacity>
+            </Pressable>
           ))}
         </ScrollView>
+
+        {subjects.length > 2 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.subScroll}>
+            {subjects.map((sub) => (
+              <Pressable
+                key={sub}
+                style={({ hovered, focused }) => [
+                  styles.subChip,
+                  subject === sub && styles.subChipActive,
+                  hovered && subject !== sub && { backgroundColor: Colors.hover },
+                  focused && focusRing,
+                  webPress,
+                ]}
+                onPress={() => setSubject(sub)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: subject === sub }}
+              >
+                <Text style={[styles.subText, subject === sub && styles.subTextActive]}>{sub}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
 
         {loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
         ) : filtered.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Ionicons name="help-circle-outline" size={56} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>No MCQs Yet</Text>
-            <Text style={styles.emptySubtitle}>Admin will add MCQs soon</Text>
+            <View style={styles.emptyIconWrap}>
+              <Ionicons name="help-circle-outline" size={38} color={Colors.orange} />
+            </View>
+            <Text style={styles.emptyTitle}>No MCQs Found</Text>
+            <Text style={styles.emptySubtitle}>Questions added to this category will appear here</Text>
           </View>
         ) : (
-          filtered.map((mcq, index) => (
-            <View key={mcq.id} style={styles.mcqCard}>
-              <View style={styles.mcqTop}>
-                <View style={styles.qNumBadge}>
-                  <Text style={styles.qNum}>Q{index + 1}</Text>
-                </View>
-                <View style={styles.mcqMeta}>
-                  <Text style={styles.mcqMetaText}>{mcq.subject} • {mcq.category}</Text>
-                  {mcq.difficulty && (
-                    <Text style={[styles.diffText, {
-                      color: mcq.difficulty === "Easy" ? Colors.success :
-                             mcq.difficulty === "Hard" ? Colors.error : Colors.warning
-                    }]}>{mcq.difficulty}</Text>
-                  )}
-                </View>
-              </View>
-
-              <Text style={styles.question}>{mcq.question}</Text>
-
-              {mcq.options?.map((opt, i) => {
-                const isSelected = selected[mcq.id] === i;
-                const isCorrect = mcq.correctAnswer === i;
-                const isRevealed = revealed[mcq.id];
-                let bg = Colors.background;
-                let border = Colors.border;
-                let color = Colors.textPrimary;
-
-                if (isRevealed) {
-                  if (isCorrect) { bg = Colors.success + "15"; border = Colors.success; color = Colors.success; }
-                  else if (isSelected) { bg = Colors.error + "15"; border = Colors.error; color = Colors.error; }
-                } else if (isSelected) {
-                  bg = Colors.primary + "15"; border = Colors.primary; color = Colors.primary;
-                }
-
-                return (
-                  <TouchableOpacity
-                    key={i}
-                    style={[styles.option, { backgroundColor: bg, borderColor: border }]}
-                    onPress={() => handleAnswer(mcq.id, i)}
-                    disabled={!!revealed[mcq.id]}
-                  >
-                    <View style={[styles.optLetter, { borderColor: border, backgroundColor: (isSelected || (isRevealed && isCorrect)) ? border : "transparent" }]}>
-                      <Text style={[styles.optLetterText, { color: (isSelected || (isRevealed && isCorrect)) ? Colors.white : color }]}>
-                        {String.fromCharCode(65 + i)}
-                      </Text>
+          filtered.map((mcq, index) => {
+            const isSaved = savedIds.has(mcq.id);
+            return (
+              <View key={mcq.id} style={[styles.mcqCard, shadowSm]}>
+                <View style={styles.mcqTop}>
+                  <View style={styles.qNumBadge}>
+                    <Text style={styles.qNum}>Q{index + 1}</Text>
+                  </View>
+                  <View style={styles.mcqMeta}>
+                    <Text style={styles.mcqMetaText}>{mcq.subject} • {mcq.category}</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      {mcq.difficulty && (
+                        <Text style={[styles.diffText, {
+                          color: mcq.difficulty === "Easy" ? Colors.success : mcq.difficulty === "Hard" ? Colors.error : Colors.warning,
+                        }]}>
+                          {mcq.difficulty}
+                        </Text>
+                      )}
+                      <Pressable
+                        onPress={() => toggleBookmark(mcq)}
+                        accessibilityRole="button"
+                        accessibilityLabel={isSaved ? "Remove bookmark" : "Save MCQ"}
+                        style={({ focused }) => [styles.bmBtn, focused && focusRing, webPress]}
+                      >
+                        <Ionicons name={isSaved ? "bookmark" : "bookmark-outline"} size={18} color={isSaved ? Colors.orange : Colors.textMuted} />
+                      </Pressable>
                     </View>
-                    <Text style={[styles.optText, { color }]}>{opt}</Text>
-                    {isRevealed && isCorrect && <Ionicons name="checkmark-circle" size={18} color={Colors.success} />}
-                    {isRevealed && isSelected && !isCorrect && <Ionicons name="close-circle" size={18} color={Colors.error} />}
-                  </TouchableOpacity>
-                );
-              })}
-
-              {revealed[mcq.id] && mcq.explanation ? (
-                <View style={styles.explanationBox}>
-                  <Text style={styles.explanationTitle}>💡 Explanation</Text>
-                  <Text style={styles.explanationText}>{mcq.explanation}</Text>
+                  </View>
                 </View>
-              ) : null}
-            </View>
-          ))
+
+                <Text style={styles.question}>{mcq.question}</Text>
+
+                {(mcq.options || []).map((opt, i) => {
+                  const isSelected = selected[mcq.id] === i;
+                  const isRevealed = !!revealed[mcq.id];
+                  const isCorrect = i === mcq.correctAnswer;
+
+                  let bg = Colors.background;
+                  let border = Colors.border;
+                  let color = Colors.textPrimary;
+
+                  if (isRevealed) {
+                    if (isCorrect) { bg = Colors.success + "15"; border = Colors.success; color = Colors.success; }
+                    else if (isSelected) { bg = Colors.error + "15"; border = Colors.error; color = Colors.error; }
+                  }
+
+                  return (
+                    <Pressable
+                      key={i}
+                      style={({ hovered, focused }) => [
+                        styles.option,
+                        { backgroundColor: bg, borderColor: border },
+                        !isRevealed && hovered && { borderColor: Colors.orange },
+                        focused && focusRing,
+                        webPress,
+                      ]}
+                      onPress={() => handleAnswer(mcq.id, i)}
+                      disabled={isRevealed}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Option ${String.fromCharCode(65 + i)}: ${opt}`}
+                    >
+                      <View style={[styles.optLetter, { borderColor: border, backgroundColor: (isSelected || (isRevealed && isCorrect)) ? border : "transparent" }]}>
+                        <Text style={[styles.optLetterText, { color: (isSelected || (isRevealed && isCorrect)) ? "#FFFFFF" : color }]}>
+                          {String.fromCharCode(65 + i)}
+                        </Text>
+                      </View>
+                      <Text style={[styles.optText, { color }]}>{opt}</Text>
+                      {isRevealed && isCorrect && <Ionicons name="checkmark-circle" size={18} color={Colors.success} />}
+                      {isRevealed && isSelected && !isCorrect && <Ionicons name="close-circle" size={18} color={Colors.error} />}
+                    </Pressable>
+                  );
+                })}
+
+                {revealed[mcq.id] && mcq.explanation ? (
+                  <View style={styles.explanationBox}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                      <Ionicons name="bulb-outline" size={16} color={Colors.info} />
+                      <Text style={styles.explanationTitle}>Explanation</Text>
+                    </View>
+                    <Text style={styles.explanationText}>{mcq.explanation}</Text>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })
         )}
       </View>
     </ScrollView>
@@ -175,35 +287,62 @@ export default function MCQsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 28, paddingHorizontal: 20 },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
-  headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
-  scoreBox: { marginTop: 12, backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6, alignSelf: "flex-start" },
-  scoreText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
-  body: { padding: 16 },
-  searchRow: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, height: 48, marginBottom: 14, gap: 8 },
-  searchInput: { flex: 1, fontSize: Fonts.sizes.sm, color: Colors.textPrimary },
-  catScroll: { marginBottom: 16 },
-  catChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
+  header: { backgroundColor: Colors.primary, paddingBottom: 24, paddingHorizontal: 20 },
+  inner: { maxWidth: 1120, width: "100%", alignSelf: "center" },
+  headerTitle: { color: "#FFFFFF", fontSize: 26, fontFamily: Fonts.headingBold },
+  headerSubtitle: { color: "rgba(255,255,255,0.78)", fontSize: 14, fontFamily: Fonts.regular, marginTop: 4 },
+  scoreRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" },
+  scoreBox: { backgroundColor: "rgba(255,255,255,0.18)", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 },
+  scoreText: { color: "#FFFFFF", fontSize: 13, fontFamily: Fonts.bold },
+  resetBtn: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: Colors.orange, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
+  resetText: { color: "#FFFFFF", fontSize: 12, fontFamily: Fonts.semiBold },
+  body: { maxWidth: 1120, width: "100%", alignSelf: "center", padding: 16, paddingBottom: 32 },
+  searchRow: {
+    flexDirection: "row", alignItems: "center", backgroundColor: Colors.white,
+    borderRadius: 14, borderWidth: 1.5, borderColor: Colors.border,
+    paddingHorizontal: 14, height: 48, marginBottom: 14, gap: 8,
+  },
+  searchInput: { flex: 1, fontSize: 14, fontFamily: Fonts.regular, color: Colors.textPrimary },
+  catScroll: { marginBottom: 10 },
+  catChip: {
+    paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
+    backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8,
+  },
   catChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  catText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  catTextActive: { color: Colors.white },
+  catText: { fontSize: 13, fontFamily: Fonts.medium, color: Colors.textSecondary },
+  catTextActive: { color: "#FFFFFF" },
+  subScroll: { marginBottom: 16 },
+  subChip: {
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14,
+    backgroundColor: Colors.cream, borderWidth: 1, borderColor: Colors.creamBorder, marginRight: 8,
+  },
+  subChipActive: { backgroundColor: Colors.orange, borderColor: Colors.orange },
+  subText: { fontSize: 12, fontFamily: Fonts.medium, color: Colors.primary },
+  subTextActive: { color: "#FFFFFF" },
   emptyBox: { alignItems: "center", paddingVertical: 60 },
-  emptyTitle: { fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, color: Colors.textPrimary, marginTop: 16 },
-  emptySubtitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 8, textAlign: "center" },
-  mcqCard: { backgroundColor: Colors.white, borderRadius: 16, padding: 16, marginBottom: 16, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
+  emptyIconWrap: {
+    width: 72, height: 72, borderRadius: 20, backgroundColor: Colors.orangeSoft,
+    alignItems: "center", justifyContent: "center", marginBottom: 16,
+  },
+  emptyTitle: { fontSize: 18, fontFamily: Fonts.headingBold, color: Colors.textPrimary },
+  emptySubtitle: { fontSize: 14, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 6, textAlign: "center" },
+  mcqCard: {
+    backgroundColor: Colors.white, borderRadius: 18, padding: 16, marginBottom: 14,
+    borderWidth: 1, borderColor: Colors.border,
+  },
   mcqTop: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
-  qNumBadge: { width: 32, height: 32, borderRadius: 8, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginRight: 10 },
-  qNum: { color: Colors.white, fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
-  mcqMeta: { flex: 1, flexDirection: "row", justifyContent: "space-between" },
-  mcqMetaText: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary },
-  diffText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.semiBold },
-  question: { fontSize: Fonts.sizes.md, fontFamily: Fonts.semiBold, color: Colors.textPrimary, marginBottom: 14, lineHeight: 22 },
+  qNumBadge: { width: 32, height: 32, borderRadius: 9, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginRight: 10 },
+  qNum: { color: "#FFFFFF", fontSize: 12, fontFamily: Fonts.bold },
+  mcqMeta: { flex: 1, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  mcqMetaText: { fontSize: 12, fontFamily: Fonts.regular, color: Colors.textSecondary },
+  diffText: { fontSize: 12, fontFamily: Fonts.semiBold },
+  bmBtn: { padding: 4, borderRadius: 6 },
+  question: { fontSize: 15, fontFamily: Fonts.semiBold, color: Colors.textPrimary, marginBottom: 14, lineHeight: 22 },
   option: { flexDirection: "row", alignItems: "center", padding: 12, borderRadius: 12, borderWidth: 1.5, gap: 10, marginBottom: 8 },
   optLetter: { width: 28, height: 28, borderRadius: 8, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  optLetterText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
-  optText: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular },
-  explanationBox: { marginTop: 12, backgroundColor: Colors.info + "10", borderRadius: 10, padding: 12, borderWidth: 1, borderColor: Colors.info + "30" },
-  explanationTitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, color: Colors.info, marginBottom: 4 },
-  explanationText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textPrimary, lineHeight: 20 },
+  optLetterText: { fontSize: 13, fontFamily: Fonts.bold },
+  optText: { flex: 1, fontSize: 14, fontFamily: Fonts.regular },
+  explanationBox: { marginTop: 12, backgroundColor: Colors.info + "10", borderRadius: 12, padding: 12, borderWidth: 1, borderColor: Colors.info + "30" },
+  explanationTitle: { fontSize: 13, fontFamily: Fonts.semiBold, color: Colors.info },
+  explanationText: { fontSize: 13, fontFamily: Fonts.regular, color: Colors.textPrimary, lineHeight: 20 },
 });

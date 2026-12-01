@@ -1,0 +1,96 @@
+warning: in the working copy of '_backup/index.jsx.bak', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(auth)/login.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(auth)/register.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/bookmarks.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/exams.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/index.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/mcqs.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/merit.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/mocktests.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/notes.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/papers.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/profile.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/scholarships.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/universities.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/(tabs)/videos.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/_layout.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/admin/_layout.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/admin/index.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/careers.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/exam-detail.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/index.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/mock-tests.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/universities.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/dashboard/ContinueLearning.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/dashboard/GoalModal.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/dashboard/Performance.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/dashboard/ScheduleSection.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/dashboard/SubjectPerformance.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/dashboard/Upcoming.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/nav/AppTabBar.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/ui/Button.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/ui/EmptyState.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'constants/colors.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'firestore.rules', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'utils/notify.js', LF will be replaced by CRLF the next time Git touches it
+ _backup/index.jsx.bak                       |  32 [32m+[m[31m-[m
+ app.json                                    |  14 [32m+[m[31m-[m
+ app/(auth)/forgot-password.jsx              |   7 [32m+[m[31m-[m
+ app/(auth)/login.jsx                        |  10 [32m+[m[31m-[m
+ app/(auth)/register.jsx                     |   4 [32m+[m[31m-[m
+ app/(tabs)/bookmarks.jsx                    | 222 [32m++++[m[31m---[m
+ app/(tabs)/career.jsx                       |  24 [32m+[m[31m-[m
+ app/(tabs)/community.jsx                    |  25 [32m+[m[31m-[m
+ app/(tabs)/exams.jsx                        | 189 [32m+++[m[31m---[m
+ app/(tabs)/index.jsx                        |  18 [32m+[m[31m-[m
+ app/(tabs)/locker.jsx                       |  37 [32m+[m[31m-[m
+ app/(tabs)/mcqs.jsx                         | 365 [32m+++++++[m[31m----[m
+ app/(tabs)/mentor.jsx                       |  10 [32m+[m[31m-[m
+ app/(tabs)/merit.jsx                        | 583 [32m+++++[m[31m------------[m
+ app/(tabs)/mocktests.jsx                    | 978 [32m+++++++++++++++++++[m[31m---------[m
+ app/(tabs)/notes.jsx                        | 174 [32m+++[m[31m--[m
+ app/(tabs)/notifications.jsx                |   4 [32m+[m[31m-[m
+ app/(tabs)/opportunities.jsx                |  10 [32m+[m[31m-[m
+ app/(tabs)/papers.jsx                       | 183 [32m++++[m[31m--[m
+ app/(tabs)/planner.jsx                      |  33 [32m+[m[31m-[m
+ app/(tabs)/profile.jsx                      |  59 [32m+[m[31m-[m
+ app/(tabs)/results.jsx                      |   4 [32m+[m[31m-[m
+ app/(tabs)/scholarships.jsx                 | 365 [32m+++++++++[m[31m--[m
+ app/(tabs)/universities.jsx                 |  75 [32m+[m[31m--[m
+ app/(tabs)/videos.jsx                       | 220 [32m+++++[m[31m--[m
+ app/_layout.jsx                             |   8 [32m+[m
+ app/admin/_layout.jsx                       |  46 [32m+[m[31m-[m
+ app/admin/index.jsx                         | 177 [32m++[m[31m---[m
+ app/admin/mcqs.jsx                          |  33 [32m+[m[31m-[m
+ app/admin/mocktests.jsx                     |  39 [32m+[m[31m-[m
+ app/admin/notes.jsx                         |  36 [32m+[m[31m-[m
+ app/admin/notifications.jsx                 |  33 [32m+[m[31m-[m
+ app/admin/papers.jsx                        |  33 [32m+[m[31m-[m
+ app/admin/scholarships.jsx                  |  33 [32m+[m[31m-[m
+ app/admin/universities.jsx                  |  39 [32m+[m[31m-[m
+ app/admin/users.jsx                         |  27 [32m+[m[31m-[m
+ app/admin/videos.jsx                        |  33 [32m+[m[31m-[m
+ app/careers.jsx                             |  77 [32m+[m[31m--[m
+ app/exam-detail.jsx                         | 353 [32m++++++[m[31m----[m
+ app/index.jsx                               |   7 [32m+[m[31m-[m
+ app/mock-tests.jsx                          |  79 [32m+[m[31m--[m
+ app/motivation.jsx                          |   4 [32m+[m[31m-[m
+ app/onboarding.jsx                          |   2 [32m+[m[31m-[m
+ app/universities.jsx                        |  77 [32m+[m[31m--[m
+ components/ErrorBoundary.jsx                |   2 [32m+[m[31m-[m
+ components/dashboard/ContinueLearning.jsx   |   6 [32m+[m[31m-[m
+ components/dashboard/GoalModal.jsx          |   4 [32m+[m[31m-[m
+ components/dashboard/Performance.jsx        |   2 [32m+[m[31m-[m
+ components/dashboard/ScheduleSection.jsx    |  14 [32m+[m[31m-[m
+ components/dashboard/SubjectPerformance.jsx |   2 [32m+[m[31m-[m
+ components/dashboard/Upcoming.jsx           |   4 [32m+[m[31m-[m
+ components/nav/AppTabBar.jsx                |  13 [32m+[m[31m-[m
+ components/ui/Button.jsx                    |   6 [32m+[m[31m-[m
+ components/ui/EmptyState.jsx                |   4 [32m+[m[31m-[m
+ components/ui/Toast.jsx                     |   4 [32m+[m[31m-[m
+ constants/colors.js                         |  68 [32m+[m[31m-[m
+ firebase/admin.js                           |   9 [32m+[m
+ firestore.rules                             |  20 [32m+[m[31m-[m
+ utils/notify.js                             |  22 [32m+[m[31m-[m
+ 59 files changed, 2937 insertions(+), 2024 deletions(-)

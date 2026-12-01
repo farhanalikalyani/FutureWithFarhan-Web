@@ -1,24 +1,30 @@
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, Platform } from "react-native";
-import { useState, useEffect } from "react";
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, TextInput, Platform } from "react-native";
+import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { logOpen } from "../../utils/activityLog";
+import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { focusRing, shadowSm } from "../../components/ui/Cards";
+import { notify } from "../../utils/notify";
 
 const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FPSC"];
-
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function PastPapersScreen() {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const [papers, setPapers] = useState([]);
+  const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("All");
+  const [search, setSearch] = useState("");
 
-  useEffect(() => { loadPapers(); }, [category]);
+  useEffect(() => { loadPapers(); }, [category, user]);
 
   async function loadPapers() {
     setLoading(true);
@@ -30,7 +36,11 @@ export default function PastPapersScreen() {
         q = query(collection(db, "pastPapers"), where("category", "==", category));
       }
       const snapshot = await getDocs(q);
-      setPapers(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+      setPapers(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+      if (user) {
+        const bms = await getUserBookmarks(user.uid, "paper").catch(() => []);
+        setSavedIds(new Set(bms.map((b) => b.itemId)));
+      }
     } catch (e) {
       console.log("Papers error:", e);
     } finally {
@@ -38,8 +48,33 @@ export default function PastPapersScreen() {
     }
   }
 
-  const grouped = papers.reduce((acc, paper) => {
-    const key = paper.year || "Unknown";
+  async function toggleBookmark(paper) {
+    if (!user) { notify("Sign in required", "Please sign in to save past papers."); return; }
+    const isSaved = savedIds.has(paper.id);
+    const next = new Set(savedIds);
+    if (isSaved) next.delete(paper.id);
+    else next.add(paper.id);
+    setSavedIds(next);
+    try {
+      if (isSaved) await removeBookmark(user.uid, paper.id);
+      else await addBookmark(user.uid, { id: paper.id, type: "paper", title: paper.title, category: `${paper.category || ""}${paper.year ? " " + paper.year : ""}`.trim() });
+    } catch (e) {
+      setSavedIds(savedIds);
+    }
+  }
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return papers.filter((p) =>
+      !q ||
+      p.title?.toLowerCase().includes(q) ||
+      p.category?.toLowerCase().includes(q) ||
+      String(p.year || "").includes(q)
+    );
+  }, [papers, search]);
+
+  const grouped = filtered.reduce((acc, paper) => {
+    const key = paper.year || "General";
     if (!acc[key]) acc[key] = [];
     acc[key].push(paper);
     return acc;
@@ -47,21 +82,41 @@ export default function PastPapersScreen() {
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Past Papers</Text>
-        <Text style={styles.headerSubtitle}>Practice with previous exam papers</Text>
+      <View style={[styles.header, { paddingTop: insets.top + 28 }]}>
+        <View style={styles.inner}>
+          <Text style={styles.headerTitle} accessibilityRole="header">Past Papers</Text>
+          <Text style={styles.headerSubtitle}>Practice with previous exam papers organized by year</Text>
+        </View>
       </View>
 
       <View style={styles.body}>
+        <View style={styles.searchRow}>
+          <Ionicons name="search-outline" size={18} color={Colors.textMuted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search by title, exam, or year..."
+            placeholderTextColor={Colors.textMuted}
+            value={search}
+            onChangeText={setSearch}
+            accessibilityLabel="Search past papers"
+          />
+          {search.length > 0 && (
+            <Pressable onPress={() => setSearch("")} accessibilityRole="button" accessibilityLabel="Clear search" style={webPress}>
+              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+            </Pressable>
+          )}
+        </View>
+
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
-          {CATEGORIES.map(cat => (
+          {CATEGORIES.map((cat) => (
             <Pressable
               key={cat}
-              style={({ hovered, pressed }) => [
+              style={({ hovered, pressed, focused }) => [
                 styles.catChip,
                 category === cat && styles.catChipActive,
-                hovered && category !== cat && { backgroundColor: Colors.borderLight },
+                hovered && category !== cat && { backgroundColor: Colors.hover },
                 pressed && { opacity: 0.85 },
+                focused && focusRing,
                 webPress,
               ]}
               onPress={() => setCategory(cat)}
@@ -75,48 +130,67 @@ export default function PastPapersScreen() {
 
         {loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
-        ) : papers.length === 0 ? (
+        ) : filtered.length === 0 ? (
           <View style={styles.emptyBox}>
             <View style={styles.emptyIconWrap}>
               <Ionicons name="archive-outline" size={36} color={Colors.orange} />
             </View>
-            <Text style={styles.emptyTitle}>No Past Papers Yet</Text>
-            <Text style={styles.emptySubtitle}>Admin will upload papers soon</Text>
+            <Text style={styles.emptyTitle}>No Past Papers Found</Text>
+            <Text style={styles.emptySubtitle}>Check back soon or try another exam filter</Text>
           </View>
         ) : (
-          Object.keys(grouped).sort((a, b) => b - a).map(year => (
+          Object.keys(grouped).sort((a, b) => String(b).localeCompare(String(a))).map((year) => (
             <View key={year} style={styles.yearSection}>
               <View style={styles.yearHeader}>
                 <Text style={styles.yearTitle}>{year}</Text>
                 <Text style={styles.yearCount}>{grouped[year].length} paper{grouped[year].length !== 1 ? "s" : ""}</Text>
               </View>
-              {grouped[year].map(paper => (
-                <Pressable
-                  key={paper.id}
-                  style={({ hovered, pressed, focused }) => [
-                    styles.paperCard,
-                    hovered && { shadowOpacity: 0.1, transform: [{ translateY: -1 }] },
-                    pressed && { opacity: 0.9 },
-                    focused && { outlineWidth: 2, outlineStyle: "solid", outlineColor: Colors.orange, outlineOffset: 2 },
-                    webPress,
-                  ]}
-                  onPress={() => { if (paper.fileURL) { logOpen(user ? user.uid : null, { route: "papers", title: paper.title, subject: paper.category, url: paper.fileURL }); Linking.openURL(paper.fileURL); } }}
-                  accessibilityRole="button"
-                  accessibilityLabel={"Download " + paper.title}
-                >
-                  <View style={styles.paperIcon}>
-                    <Ionicons name="document-text-outline" size={22} color={Colors.error} />
-                  </View>
-                  <View style={styles.paperInfo}>
-                    <Text style={styles.paperTitle}>{paper.title}</Text>
-                    <Text style={styles.paperMeta}>{paper.category}{paper.year ? " • " + paper.year : ""}</Text>
-                    {paper.description ? <Text style={styles.paperDesc} numberOfLines={2}>{paper.description}</Text> : null}
-                  </View>
-                  <View style={styles.downloadBtn}>
-                    <Ionicons name="download-outline" size={18} color={Colors.white} />
-                  </View>
-                </Pressable>
-              ))}
+              {grouped[year].map((paper) => {
+                const isSaved = savedIds.has(paper.id);
+                return (
+                  <Pressable
+                    key={paper.id}
+                    style={({ hovered, pressed, focused }) => [
+                      styles.paperCard,
+                      shadowSm,
+                      hovered && { borderColor: Colors.orange + "66", transform: [{ translateY: -1 }] },
+                      pressed && { opacity: 0.9 },
+                      focused && focusRing,
+                      webPress,
+                    ]}
+                    onPress={() => {
+                      if (paper.fileURL) {
+                        logOpen(user ? user.uid : null, { route: "papers", title: paper.title, subject: paper.category, url: paper.fileURL });
+                        Linking.openURL(paper.fileURL);
+                      }
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={"Download " + paper.title}
+                  >
+                    <View style={styles.paperIcon}>
+                      <Ionicons name="document-text-outline" size={22} color={Colors.error} />
+                    </View>
+                    <View style={styles.paperInfo}>
+                      <Text style={styles.paperTitle}>{paper.title}</Text>
+                      <Text style={styles.paperMeta}>{paper.category}{paper.year ? " • " + paper.year : ""}</Text>
+                      {paper.description ? <Text style={styles.paperDesc} numberOfLines={2}>{paper.description}</Text> : null}
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <Pressable
+                        onPress={(e) => { e?.stopPropagation?.(); toggleBookmark(paper); }}
+                        accessibilityRole="button"
+                        accessibilityLabel={isSaved ? "Remove bookmark" : "Save past paper"}
+                        style={({ focused }) => [styles.bmBtn, focused && focusRing, webPress]}
+                      >
+                        <Ionicons name={isSaved ? "bookmark" : "bookmark-outline"} size={19} color={isSaved ? Colors.orange : Colors.textMuted} />
+                      </Pressable>
+                      <View style={styles.downloadBtn}>
+                        <Ionicons name="download-outline" size={18} color="#FFFFFF" />
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })}
             </View>
           ))
         )}
@@ -127,10 +201,17 @@ export default function PastPapersScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 28, paddingHorizontal: 20 },
-  headerTitle: { color: Colors.white, fontSize: 26, fontFamily: Fonts.headingBold },
-  headerSubtitle: { color: "rgba(255,255,255,0.75)", fontSize: 14, fontFamily: Fonts.regular, marginTop: 4 },
-  body: { padding: 16 },
+  header: { backgroundColor: Colors.primary, paddingBottom: 26, paddingHorizontal: 20 },
+  inner: { maxWidth: 1120, width: "100%", alignSelf: "center" },
+  headerTitle: { color: "#FFFFFF", fontSize: 26, fontFamily: Fonts.headingBold },
+  headerSubtitle: { color: "rgba(255,255,255,0.78)", fontSize: 14, fontFamily: Fonts.regular, marginTop: 4 },
+  body: { maxWidth: 1120, width: "100%", alignSelf: "center", padding: 16, paddingBottom: 32 },
+  searchRow: {
+    flexDirection: "row", alignItems: "center", backgroundColor: Colors.white,
+    borderRadius: 14, borderWidth: 1.5, borderColor: Colors.border,
+    paddingHorizontal: 14, height: 48, marginBottom: 14, gap: 8,
+  },
+  searchInput: { flex: 1, fontSize: 14, fontFamily: Fonts.regular, color: Colors.textPrimary },
   catScroll: { marginBottom: 16 },
   catChip: {
     paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
@@ -138,7 +219,7 @@ const styles = StyleSheet.create({
   },
   catChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   catText: { fontSize: 13, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  catTextActive: { color: Colors.white },
+  catTextActive: { color: "#FFFFFF" },
   emptyBox: { alignItems: "center", paddingVertical: 60 },
   emptyIconWrap: {
     width: 72, height: 72, borderRadius: 20, backgroundColor: Colors.orangeSoft,
@@ -154,7 +235,6 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", backgroundColor: Colors.white,
     borderRadius: 16, padding: 14, marginBottom: 10,
     borderWidth: 1, borderColor: Colors.border,
-    shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 2,
   },
   paperIcon: {
     width: 46, height: 46, borderRadius: 13, backgroundColor: Colors.error + "15",
@@ -164,8 +244,9 @@ const styles = StyleSheet.create({
   paperTitle: { fontSize: 14, fontFamily: Fonts.semiBold, color: Colors.textPrimary },
   paperMeta: { fontSize: 12, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 3 },
   paperDesc: { fontSize: 12, fontFamily: Fonts.regular, color: Colors.textMuted, marginTop: 3, lineHeight: 17 },
+  bmBtn: { padding: 8, borderRadius: 10 },
   downloadBtn: {
     width: 38, height: 38, borderRadius: 11, backgroundColor: Colors.orange,
-    alignItems: "center", justifyContent: "center", marginLeft: 8,
+    alignItems: "center", justifyContent: "center",
   },
 });

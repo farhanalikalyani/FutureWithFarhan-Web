@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal, Switch } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, Switch } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -6,6 +6,7 @@ import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
 import { db } from "../../firebase/config";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { notify, confirmAction } from "../../utils/notify";
 
 const EXAM_CATEGORIES = ["MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FAST", "NUST", "General"];
 const DIFFICULTIES = ["Easy", "Medium", "Hard"];
@@ -45,31 +46,31 @@ export default function AdminMockTests() {
 
   async function handleSave() {
     if (!form.question.trim() || form.options.some(o => !o.trim())) {
-      Alert.alert("Error", "Fill question and all 4 options");
+      notify("Error", "Fill question and all 4 options");
       return;
     }
     setSaving(true);
     try {
       if (editingId) {
         await updateDoc(doc(db, "mcqs", editingId), { ...form, updatedAt: serverTimestamp() });
-        Alert.alert("Success", "MCQ updated!");
+        notify("Success", "MCQ updated!");
       } else {
         await addDoc(collection(db, "mcqs"), { ...form, createdAt: serverTimestamp() });
-        Alert.alert("Success", "MCQ added!");
+        notify("Success", "MCQ added!");
       }
       setShowModal(false);
       setForm(emptyMCQ);
       setEditingId(null);
       loadMCQs();
-    } catch (e) { Alert.alert("Error", "Failed to save MCQ"); }
+    } catch (e) { notify("Error", "Failed to save MCQ"); }
     finally { setSaving(false); }
   }
 
   async function handleDelete(id) {
-    Alert.alert("Delete MCQ", "Are you sure?", [
-      { text: "Cancel" },
-      { text: "Delete", style: "destructive", onPress: async () => { await deleteDoc(doc(db, "mcqs", id)); loadMCQs(); } },
-    ]);
+    confirmAction("Delete MCQ", "Are you sure?", async () => {
+      await deleteDoc(doc(db, "mcqs", id));
+      loadMCQs();
+    }, "Delete");
   }
 
   function openEdit(mcq) {
@@ -100,12 +101,12 @@ export default function AdminMockTests() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color={Colors.white} />
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/admin"))}>
+          <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Mock Tests & MCQs ({mcqs.length})</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyMCQ); setEditingId(null); setShowModal(true); }}>
-          <Ionicons name="add" size={22} color={Colors.white} />
+          <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -197,7 +198,7 @@ export default function AdminMockTests() {
                     {form.correctAnswer === i && <View style={styles.radioDot} />}
                   </TouchableOpacity>
                   <View style={[styles.optionLabel, form.correctAnswer === i && { backgroundColor: Colors.success }]}>
-                    <Text style={[styles.optionLabelText, form.correctAnswer === i && { color: Colors.white }]}>
+                    <Text style={[styles.optionLabelText, form.correctAnswer === i && { color: "#FFFFFF" }]}>
                       {String.fromCharCode(65 + i)}
                     </Text>
                   </View>
@@ -261,7 +262,7 @@ export default function AdminMockTests() {
               </View>
 
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
-                {saving ? <ActivityIndicator color={Colors.white} /> : (
+                {saving ? <ActivityIndicator color="#FFFFFF" /> : (
                   <Text style={styles.saveBtnText}>{editingId ? "Update MCQ" : "Add MCQ"}</Text>
                 )}
               </TouchableOpacity>
@@ -276,13 +277,13 @@ export default function AdminMockTests() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 16, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, flex: 1, textAlign: "center" },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, flex: 1, textAlign: "center" },
   addBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
   statsScroll: { backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border, maxHeight: 56 },
   statChip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: Colors.background, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   statChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   statChipText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  statChipTextActive: { color: Colors.white },
+  statChipTextActive: { color: "#FFFFFF" },
   searchRow: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, margin: 16, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, height: 46, gap: 8 },
   searchInput: { flex: 1, fontSize: Fonts.sizes.sm, color: Colors.textPrimary },
   list: { flex: 1, paddingHorizontal: 16 },
@@ -292,7 +293,7 @@ const styles = StyleSheet.create({
   mcqHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
   mcqBadgeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   qNumBadge: { width: 28, height: 28, borderRadius: 8, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
-  qNumText: { color: Colors.white, fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
+  qNumText: { color: "#FFFFFF", fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
   mcqCat: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.semiBold, color: Colors.primary, backgroundColor: Colors.primary + "15", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   mcqDiff: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.semiBold, color: Colors.warning, backgroundColor: Colors.warning + "15", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   mcqActions: { flexDirection: "row", gap: 8 },
@@ -317,9 +318,9 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: Colors.background, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   chipText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  chipTextActive: { color: Colors.white },
+  chipTextActive: { color: "#FFFFFF" },
   correctAnswerPreview: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.success + "10", borderRadius: 10, padding: 12, marginBottom: 14 },
   correctAnswerText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.success },
   saveBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 20 },
-  saveBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  saveBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
 });

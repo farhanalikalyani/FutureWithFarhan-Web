@@ -1,24 +1,63 @@
-﻿export const Colors = {
+import { isDarkMode } from "./theme";
+
+const LIGHT = {
   primary: "#173746",
-  primaryLight: "#1D4A5F",
+  primaryLight: "#245066",
   primaryDark: "#0F2630",
   orange: "#F7652A",
   orangeDark: "#E0531A",
-  orangeSoft: "#FDEADA",
+  orangeSoft: "#FDE8DC",
   cream: "#FFF4E8",
+  creamBorder: "#FBE3CC",
+  gold: "#F7652A",
+  goldLight: "#FB8C5A",
   white: "#FFFFFF",
   black: "#000000",
-  background: "#F7F8FA",
+  background: "#F8F9FB",
   surface: "#FFFFFF",
-  textPrimary: "#253238",
-  textSecondary: "#637381",
-  textMuted: "#919EAB",
+  textPrimary: "#172B36",
+  textSecondary: "#718096",
+  textMuted: "#A0AEC0",
   success: "#20A779",
   error: "#EF4444",
   warning: "#F59E0B",
   info: "#3B82F6",
-  border: "#E8ECF0",
-  borderLight: "#F2F4F7",
+  border: "#E9EDF1",
+  hover: "#F3F5F8",
+  track: "#EEF1F5",
+  tint: "#F3F7F9",
+};
+
+// In the dark palette "white" means "card surface". Text that must stay white
+// on colored buttons is written as "#FFFFFF" in the screens.
+const DARK = {
+  ...LIGHT,
+  primary: "#4A87A4",
+  primaryLight: "#5E98B3",
+  primaryDark: "#0B1A22",
+  orangeSoft: "#3A2A20",
+  cream: "#2A2119",
+  creamBorder: "#4A3626",
+  white: "#14262F",
+  surface: "#14262F",
+  background: "#0C181F",
+  textPrimary: "#EAF0F3",
+  textSecondary: "#A3B4BE",
+  textMuted: "#6F8793",
+  success: "#2BC28F",
+  error: "#F06A6A",
+  warning: "#F2A93B",
+  info: "#5B9DF5",
+  border: "#243845",
+  hover: "#1B3340",
+  track: "#223743",
+  tint: "#18303A",
+};
+
+const PALETTE = isDarkMode() ? DARK : LIGHT;
+
+export const Colors = {
+  ...PALETTE,
   accents: {
     blue: "#3B82F6",
     green: "#20A779",
@@ -26,9 +65,8 @@
     orange: "#F7652A",
     purple: "#8B5CF6",
     red: "#EF4444",
-    teal: "#14B8A6",
+    gold: "#F7652A",
     pink: "#EC4899",
-    gold: "#F59E0B",
   },
   dark: {
     background: "#0A0F1E",
@@ -39,7 +77,7 @@
     textMuted: "#64748B",
     border: "#1E2A44",
   },
-  gradientNavy: ["#173746", "#1D4A5F"],
-  gradientOrange: ["#F7652A", "#FF8A5C"],
-  gradientDark: ["#0F2630", "#173746"],
+  gradientBlue: ["#173746", "#245066"],
+  gradientGold: ["#F7652A", "#FB8C5A"],
+  gradientDarkHeader: ["#0F2630", "#173746"],
 };

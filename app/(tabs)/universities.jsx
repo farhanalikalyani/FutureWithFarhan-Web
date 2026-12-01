@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { db } from "../../firebase/config";
+import { router } from "expo-router";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 
@@ -167,7 +168,7 @@ function MeritCalculator({ universities }) {
       </ScrollView>
 
       <TouchableOpacity style={styles.calcBtn} onPress={calculate}>
-        <Ionicons name="calculator-outline" size={18} color={Colors.white} />
+        <Ionicons name="calculator-outline" size={18} color="#FFFFFF" />
         <Text style={styles.calcBtnText}>Calculate My Merit</Text>
       </TouchableOpacity>
 
@@ -229,7 +230,7 @@ function UniversityComparison({ universities }) {
             style={[styles.selectUniBtn, selected.find(u => u.id === uni.id) && { backgroundColor: uni.color, borderColor: uni.color }]}
             onPress={() => toggleSelect(uni)}
           >
-            <Text style={[styles.selectUniBtnText, selected.find(u => u.id === uni.id) && { color: Colors.white }]}>{uni.name}</Text>
+            <Text style={[styles.selectUniBtnText, selected.find(u => u.id === uni.id) && { color: "#FFFFFF" }]}>{uni.name}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -387,7 +388,7 @@ function MeritLists({ universities }) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
         {universities.map(uni => (
           <TouchableOpacity key={uni.id} style={[styles.uniSelectBtn, selectedUni?.id === uni.id && { backgroundColor: uni.color, borderColor: uni.color }]} onPress={() => setSelectedUni(uni)}>
-            <Text style={[styles.uniSelectBtnText, selectedUni?.id === uni.id && { color: Colors.white }]}>{uni.name}</Text>
+            <Text style={[styles.uniSelectBtnText, selectedUni?.id === uni.id && { color: "#FFFFFF" }]}>{uni.name}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -514,7 +515,7 @@ function FeeCalculator({ universities }) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
         {universities.map(uni => (
           <TouchableOpacity key={uni.id} style={[styles.uniSelectBtn, selectedUni?.id === uni.id && { backgroundColor: uni.color, borderColor: uni.color }]} onPress={() => setSelectedUni(uni)}>
-            <Text style={[styles.uniSelectBtnText, selectedUni?.id === uni.id && { color: Colors.white }]}>{uni.name}</Text>
+            <Text style={[styles.uniSelectBtnText, selectedUni?.id === uni.id && { color: "#FFFFFF" }]}>{uni.name}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -530,7 +531,7 @@ function FeeCalculator({ universities }) {
 
       <TouchableOpacity style={styles.hostelToggle} onPress={() => setIncludeHostel(!includeHostel)}>
         <View style={[styles.toggleBox, includeHostel && styles.toggleBoxActive]}>
-          {includeHostel && <Ionicons name="checkmark" size={14} color={Colors.white} />}
+          {includeHostel && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
         </View>
         <Text style={styles.hostelToggleText}>Include Hostel Fee</Text>
       </TouchableOpacity>
@@ -580,7 +581,7 @@ function StudentReviews({ universities }) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
         {universities.map(uni => (
           <TouchableOpacity key={uni.id} style={[styles.uniSelectBtn, selectedUni?.id === uni.id && { backgroundColor: uni.color, borderColor: uni.color }]} onPress={() => setSelectedUni(uni)}>
-            <Text style={[styles.uniSelectBtnText, selectedUni?.id === uni.id && { color: Colors.white }]}>{uni.name}</Text>
+            <Text style={[styles.uniSelectBtnText, selectedUni?.id === uni.id && { color: "#FFFFFF" }]}>{uni.name}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -684,7 +685,7 @@ function AIAdmissionCounselor() {
         <View style={styles.chatInputRow}>
           <TextInput style={styles.chatInput} placeholder="Ask about admissions..." value={input} onChangeText={setInput} placeholderTextColor={Colors.textMuted} />
           <TouchableOpacity style={[styles.chatSendBtn, (!input.trim() || loading) && styles.chatSendBtnDisabled]} onPress={() => sendMessage()} disabled={!input.trim() || loading}>
-            <Ionicons name="send" size={18} color={Colors.white} />
+            <Ionicons name="send" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </View>
@@ -752,7 +753,7 @@ export default function UniversitiesScreen() {
             onPress={() => setActiveSection(section.id)}
           >
             <Ionicons name={section.icon} size={16} color={activeSection === section.id ? Colors.white : section.color} />
-            <Text style={[styles.sectionBtnText, activeSection === section.id && { color: Colors.white }]}>{section.label}</Text>
+            <Text style={[styles.sectionBtnText, activeSection === section.id && { color: "#FFFFFF" }]}>{section.label}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -811,7 +812,7 @@ export default function UniversitiesScreen() {
                     </View>
                     <TouchableOpacity style={[styles.viewDetailBtn, { backgroundColor: uni.color || Colors.primary }]} onPress={() => { setSelected(uni); setShowDetail(true); }}>
                       <Text style={styles.viewDetailBtnText}>View Full Profile</Text>
-                      <Ionicons name="arrow-forward" size={14} color={Colors.white} />
+                      <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
                     </TouchableOpacity>
                   </View>
                 </TouchableOpacity>
@@ -820,7 +821,7 @@ export default function UniversitiesScreen() {
           </View>
         )}
 
-        {activeSection === "merit" && <MeritCalculator universities={universities} />}
+        {activeSection === "merit" && (<View style={styles.sectionCard}><Text style={styles.sectionCardTitle}>Merit calculator</Text><Text style={styles.sectionCardSubtitle}>Each university has its own formula. Use the full calculator for NUST, UET, FAST, GIKI, NED and MDCAT.</Text><TouchableOpacity style={styles.calcBtn} onPress={() => router.push("/merit")}><Text style={styles.calcBtnText}>Open merit calculator</Text></TouchableOpacity></View>)}
         {activeSection === "compare" && <UniversityComparison universities={universities} />}
         {activeSection === "calendar" && <AdmissionCalendar universities={universities} />}
         {activeSection === "programs" && <ProgramFinder universities={universities} />}
@@ -838,7 +839,7 @@ export default function UniversitiesScreen() {
           <View style={styles.detailContainer}>
             <View style={[styles.detailHeader, { backgroundColor: selected.color || Colors.primary }]}>
               <TouchableOpacity onPress={() => setShowDetail(false)} style={styles.backBtn}>
-                <Ionicons name="arrow-back" size={24} color={Colors.white} />
+                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
               </TouchableOpacity>
               <View style={styles.detailInitials}>
                 <Text style={styles.detailInitialsText}>{selected.name?.split(" ").map(w => w[0]).join("").slice(0, 2) || "U"}</Text>
@@ -995,7 +996,7 @@ export default function UniversitiesScreen() {
 
               {selected.website && (
                 <TouchableOpacity style={[styles.websiteBtn, { backgroundColor: selected.color || Colors.primary }]} onPress={() => Linking.openURL(selected.website)}>
-                  <Ionicons name="globe-outline" size={18} color={Colors.white} />
+                  <Ionicons name="globe-outline" size={18} color="#FFFFFF" />
                   <Text style={styles.websiteBtnText}>Visit Official Website</Text>
                 </TouchableOpacity>
               )}
@@ -1010,11 +1011,11 @@ export default function UniversitiesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 20, paddingHorizontal: 20 },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
   headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
   headerStats: { flexDirection: "row", gap: 16, marginTop: 16 },
   headerStat: { flex: 1, backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 12, padding: 10, alignItems: "center" },
-  headerStatValue: { color: Colors.white, fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
+  headerStatValue: { color: "#FFFFFF", fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
   headerStatLabel: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.xs, marginTop: 2 },
   sectionsScroll: { backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border, maxHeight: 60 },
   sectionBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, backgroundColor: Colors.background, marginRight: 8, borderWidth: 1, borderColor: Colors.border },
@@ -1025,17 +1026,17 @@ const styles = StyleSheet.create({
   filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   filterChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   filterText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  filterTextActive: { color: Colors.white },
+  filterTextActive: { color: "#FFFFFF" },
   uniCard: { backgroundColor: Colors.white, borderRadius: 20, marginBottom: 16, shadowColor: "#000", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 4, overflow: "hidden" },
   uniCardHeader: { padding: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   uniCardLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
   uniInitials: { width: 46, height: 46, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center", marginRight: 10 },
-  uniInitialsText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  uniInitialsText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   uniCardInfo: { flex: 1 },
-  uniCardName: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  uniCardName: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   uniCardCity: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.xs, marginTop: 2 },
   rankBadge: { backgroundColor: "rgba(255,255,255,0.25)", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
-  rankText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  rankText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
   uniCardBody: { padding: 14 },
   uniCardRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 },
   openBadge: { backgroundColor: Colors.success + "15", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
@@ -1047,7 +1048,7 @@ const styles = StyleSheet.create({
   uniCardStats: { flexDirection: "row", gap: 16, marginBottom: 12 },
   uniCardStat: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary },
   viewDetailBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, paddingVertical: 10 },
-  viewDetailBtnText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  viewDetailBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
   sectionCard: { backgroundColor: Colors.white, borderRadius: 20, padding: 18, marginBottom: 16, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
   sectionCardTitle: { fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6 },
   sectionCardSubtitle: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, marginBottom: 16 },
@@ -1059,9 +1060,9 @@ const styles = StyleSheet.create({
   programChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: Colors.background, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   programChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   programChipText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  programChipTextActive: { color: Colors.white },
+  programChipTextActive: { color: "#FFFFFF" },
   calcBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: Colors.primary, borderRadius: 12, paddingVertical: 12, marginBottom: 16 },
-  calcBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  calcBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   resultBox: { backgroundColor: Colors.background, borderRadius: 14, padding: 14 },
   meritScore: { alignItems: "center", paddingVertical: 16 },
   meritScoreNum: { fontSize: 40, fontFamily: Fonts.bold, color: Colors.primary },
@@ -1078,7 +1079,7 @@ const styles = StyleSheet.create({
   compareHeaderRow: { flexDirection: "row" },
   compareFieldCol: { width: 120, padding: 10, justifyContent: "center" },
   compareUniCol: { width: 130, padding: 10, alignItems: "center", justifyContent: "center" },
-  compareUniName: { color: Colors.white, fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold, textAlign: "center" },
+  compareUniName: { color: "#FFFFFF", fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold, textAlign: "center" },
   compareFieldLabel: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold, color: Colors.textPrimary },
   compareRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: Colors.border },
   compareFieldText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
@@ -1104,11 +1105,11 @@ const styles = StyleSheet.create({
   interestBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: Colors.background, borderWidth: 1.5, borderColor: Colors.border },
   interestBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   interestBtnText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  interestBtnTextActive: { color: Colors.white },
+  interestBtnTextActive: { color: "#FFFFFF" },
   matchTitle: { fontSize: Fonts.sizes.md, fontFamily: Fonts.semiBold, color: Colors.textPrimary, marginBottom: 12 },
   matchCard: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.background, borderRadius: 12, padding: 12, marginBottom: 8, borderLeftWidth: 4 },
   matchInitials: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  matchInitialsText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  matchInitialsText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   matchInfo: { flex: 1 },
   matchName: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold, color: Colors.textPrimary },
   matchPrograms: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary, marginTop: 2 },
@@ -1120,10 +1121,10 @@ const styles = StyleSheet.create({
   yearBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: Colors.background, borderWidth: 1.5, borderColor: Colors.border, alignItems: "center" },
   yearBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   yearBtnText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  yearBtnTextActive: { color: Colors.white },
+  yearBtnTextActive: { color: "#FFFFFF" },
   meritTable: { borderRadius: 12, overflow: "hidden", borderWidth: 1, borderColor: Colors.border },
   meritTableHeader: { flexDirection: "row", backgroundColor: Colors.primary, padding: 10 },
-  meritTableHeaderText: { flex: 1, color: Colors.white, fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold, textAlign: "center" },
+  meritTableHeaderText: { flex: 1, color: "#FFFFFF", fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold, textAlign: "center" },
   meritTableRow: { flexDirection: "row", padding: 10, borderTopWidth: 1, borderTopColor: Colors.border },
   meritTableProgram: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, color: Colors.textPrimary, textAlign: "center" },
   meritTableMerit: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold, color: Colors.primary, textAlign: "center" },
@@ -1131,7 +1132,7 @@ const styles = StyleSheet.create({
   meritStatusText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.semiBold },
   scholarshipUniCard: { borderRadius: 14, overflow: "hidden", marginBottom: 12 },
   scholarshipUniHeader: { padding: 12, flexDirection: "row", justifyContent: "space-between" },
-  scholarshipUniName: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  scholarshipUniName: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   scholarshipUniCount: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.xs },
   scholarshipList: { backgroundColor: Colors.background, padding: 12 },
   scholarshipItem: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
@@ -1139,7 +1140,7 @@ const styles = StyleSheet.create({
   hostelCard: { backgroundColor: Colors.background, borderRadius: 14, padding: 14, marginBottom: 10 },
   hostelHeader: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
   hostelInitials: { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  hostelInitialsText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  hostelInitialsText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   hostelInfo: { flex: 1 },
   hostelUniName: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold, color: Colors.textPrimary },
   hostelCity: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary },
@@ -1153,7 +1154,7 @@ const styles = StyleSheet.create({
   semesterBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: Colors.background, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   semesterBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   semesterBtnText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  semesterBtnTextActive: { color: Colors.white },
+  semesterBtnTextActive: { color: "#FFFFFF" },
   hostelToggle: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 16 },
   toggleBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
   toggleBoxActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
@@ -1169,7 +1170,7 @@ const styles = StyleSheet.create({
   reviewCard: { backgroundColor: Colors.background, borderRadius: 14, padding: 14, marginBottom: 10 },
   reviewHeader: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
   reviewAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginRight: 10 },
-  reviewAvatarText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  reviewAvatarText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   reviewInfo: { flex: 1 },
   reviewName: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold, color: Colors.textPrimary },
   reviewYear: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary },
@@ -1181,7 +1182,7 @@ const styles = StyleSheet.create({
   chatBubbleUser: { backgroundColor: Colors.primary, alignSelf: "flex-end" },
   chatBubbleAI: { backgroundColor: Colors.white, alignSelf: "flex-start", borderRadius: 14, padding: 10, marginBottom: 8 },
   chatBubbleText: { fontSize: Fonts.sizes.sm, color: Colors.textPrimary, lineHeight: 18 },
-  chatBubbleTextUser: { color: Colors.white },
+  chatBubbleTextUser: { color: "#FFFFFF" },
   quickQuestions: { paddingVertical: 8, paddingHorizontal: 10, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.border },
   quickQ: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: Colors.primary + "15", marginRight: 8 },
   quickQText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.primary },
@@ -1193,13 +1194,13 @@ const styles = StyleSheet.create({
   detailHeader: { paddingTop: 56, paddingBottom: 24, paddingHorizontal: 20, alignItems: "center" },
   backBtn: { alignSelf: "flex-start", marginBottom: 12 },
   detailInitials: { width: 70, height: 70, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center", marginBottom: 10 },
-  detailInitialsText: { color: Colors.white, fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
-  detailName: { color: Colors.white, fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, textAlign: "center" },
+  detailInitialsText: { color: "#FFFFFF", fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
+  detailName: { color: "#FFFFFF", fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, textAlign: "center" },
   detailCity: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, marginTop: 4 },
   openBadgeLg: { marginTop: 10, backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 5 },
-  openBadgeLgText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
+  openBadgeLgText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   closedBadgeLg: { marginTop: 10, backgroundColor: "rgba(0,0,0,0.2)", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 5 },
-  closedBadgeLgText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
+  closedBadgeLgText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   detailTabs: { flexDirection: "row", backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border },
   detailTab: { flex: 1, paddingVertical: 12, alignItems: "center" },
   detailTabActive: { borderBottomWidth: 2, borderBottomColor: Colors.primary },
@@ -1223,7 +1224,7 @@ const styles = StyleSheet.create({
   admissionDeadline: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, marginTop: 4 },
   stepItem: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
   stepNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  stepNumText: { color: Colors.white, fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
+  stepNumText: { color: "#FFFFFF", fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
   stepText: { flex: 1, fontSize: Fonts.sizes.sm, color: Colors.textPrimary },
   scholarItem: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
   scholarText: { fontSize: Fonts.sizes.sm, color: Colors.textPrimary },
@@ -1231,5 +1232,5 @@ const styles = StyleSheet.create({
   facilityText: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textPrimary },
   stars: { flexDirection: "row" },
   websiteBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 14, paddingVertical: 14, marginTop: 16, marginBottom: 32 },
-  websiteBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  websiteBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
 });

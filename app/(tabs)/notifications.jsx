@@ -117,12 +117,12 @@ const styles = StyleSheet.create({
     paddingBottom: 20, paddingHorizontal: 20,
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
   },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
   unreadBadge: {
     backgroundColor: Colors.gold, borderRadius: 12,
     paddingHorizontal: 12, paddingVertical: 4,
   },
-  unreadText: { color: Colors.white, fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
+  unreadText: { color: "#FFFFFF", fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
   notifCard: {
     flexDirection: "row", backgroundColor: Colors.white,
     borderRadius: 16, padding: 14, marginBottom: 10,

@@ -1,103 +1,142 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput } from "react-native";
 import { useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useTheme } from "../../context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { focusRing, shadowSm, webPress } from "../../components/ui/Cards";
 
-const exams = [
-  { name: "MDCAT", icon: "medical-outline", color: "#EF4444", desc: "Medical & Dental College Admission Test — national-level entrance exam for admission to medical and dental colleges across Pakistan.", hours: "3.5 Hours", subjects: "4 subjects" },
-  { name: "ECAT", icon: "construct-outline", color: "#3B82F6", desc: "Entrance exam for engineering universities in Pakistan, especially UET Lahore.", hours: "2 Hours", subjects: "4 subjects" },
-  { name: "NTS", icon: "document-text-outline", color: "#10B981", desc: "Standardized testing service for university admissions, scholarships, and recruitment.", hours: "2 Hours", subjects: "4 subjects" },
-  { name: "PPSC", icon: "briefcase-outline", color: "#8B5CF6", desc: "Provincial commission conducting exams for government jobs in Punjab.", hours: "3 Hours", subjects: "5 subjects" },
-  { name: "FPSC", icon: "shield-outline", color: "#F5A623", desc: "Federal agency responsible for recruiting civil servants for the Government of Pakistan.", hours: "3 Hours", subjects: "5 subjects" },
-  { name: "CSS", icon: "ribbon-outline", color: "#EC4899", desc: "The most prestigious competitive exam in Pakistan for civil service recruitment.", hours: "3 Hours per paper", subjects: "6 subjects" },
-  { name: "ISSB", icon: "star-outline", color: "#14B8A6", desc: "Selection process for Pakistan Armed Forces officer cadets.", hours: "4-5 Days", subjects: "5 subjects" },
-  { name: "Army Tests", icon: "fitness-outline", color: "#6366F1", desc: "Various tests for joining Pakistan Army in different capacities.", hours: "2-3 Hours", subjects: "5 subjects" },
-  { name: "Police Tests", icon: "car-outline", color: "#0EA5E9", desc: "Recruitment tests for provincial police services.", hours: "2 Hours", subjects: "3 subjects" },
-  { name: "University Entry", icon: "school-outline", color: "#F59E0B", desc: "General admission tests used by public and private universities.", hours: "2 Hours", subjects: "4 subjects" },
+const EXAMS = [
+  { name: "MDCAT", icon: "medical-outline", color: "#EF4444", desc: "Medical & Dental College Admission Test — national entrance exam for medical and dental colleges across Pakistan.", hours: "3.5 Hours", subjects: "4 subjects" },
+  { name: "ECAT", icon: "construct-outline", color: "#3B82F6", desc: "Engineering Colleges Admission Test for engineering universities in Pakistan, especially UET Lahore.", hours: "2 Hours", subjects: "4 subjects" },
+  { name: "NTS", icon: "document-text-outline", color: "#20A779", desc: "National Testing Service (NAT / GAT) for university admissions, scholarships, and recruitment.", hours: "2 Hours", subjects: "4 subjects" },
+  { name: "University Entry", icon: "school-outline", color: "#F7652A", desc: "NUST NET, FAST, GIKI, LUMS, and general entry tests for leading public and private universities.", hours: "2–3 Hours", subjects: "3–4 subjects" },
+  { name: "CSS", icon: "ribbon-outline", color: "#EC4899", desc: "Central Superior Services — Pakistan's premier competitive examination for federal civil services.", hours: "3 Hours / paper", subjects: "12 papers" },
+  { name: "PPSC", icon: "briefcase-outline", color: "#8B5CF6", desc: "Punjab Public Service Commission examinations for provincial administrative and specialist posts.", hours: "1.5–3 Hours", subjects: "General + Subject" },
+  { name: "FPSC", icon: "shield-outline", color: "#F59E0B", desc: "Federal Public Service Commission recruitment examinations for federal government positions.", hours: "2–3 Hours", subjects: "General + Subject" },
+  { name: "ISSB", icon: "star-outline", color: "#14B8A6", desc: "Inter Services Selection Board assessment for Pakistan Armed Forces officer cadets.", hours: "4–5 Days", subjects: "5 stages" },
+  { name: "Army Tests", icon: "fitness-outline", color: "#6366F1", desc: "PMA Long Course, TCC, and initial academic/intelligence tests for joining Pakistan Army.", hours: "2 Hours", subjects: "Verbal, Non-Verbal, Academic" },
+  { name: "Police Tests", icon: "car-outline", color: "#0EA5E9", desc: "Recruitment tests for provincial police services including ASI and Sub-Inspector cadres.", hours: "2 Hours", subjects: "3 subjects" },
 ];
 
 export default function ExamsScreen() {
-  const { colors } = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
-  const styles = getStyles(colors);
 
   const filtered = useMemo(
-    () => exams.filter((e) => e.name.toLowerCase().includes(query.toLowerCase())),
+    () =>
+      EXAMS.filter(
+        (e) =>
+          e.name.toLowerCase().includes(query.toLowerCase()) ||
+          e.desc.toLowerCase().includes(query.toLowerCase())
+      ),
     [query]
   );
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Competitive Exams</Text>
-        <Text style={styles.headerSubtitle}>Prepare for Pakistan's top exams</Text>
+      <View style={[styles.header, { paddingTop: insets.top + 28 }]}>
+        <View style={styles.inner}>
+          <Text style={styles.headerTitle} accessibilityRole="header">Competitive Exams</Text>
+          <Text style={styles.headerSubtitle}>Explore syllabi, paper patterns, and preparation roadmaps</Text>
+        </View>
       </View>
 
-      <View style={styles.searchWrap}>
-        <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search exams..."
-          placeholderTextColor={colors.textMuted}
-          value={query}
-          onChangeText={setQuery}
-        />
-      </View>
+      <View style={styles.body}>
+        <View style={styles.searchWrap}>
+          <Ionicons name="search-outline" size={18} color={Colors.textMuted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search exams (e.g. MDCAT, ECAT, NET, CSS)..."
+            placeholderTextColor={Colors.textMuted}
+            value={query}
+            onChangeText={setQuery}
+            accessibilityLabel="Search competitive exams"
+          />
+          {query.length > 0 && (
+            <Pressable onPress={() => setQuery("")} accessibilityRole="button" accessibilityLabel="Clear search" style={webPress}>
+              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+            </Pressable>
+          )}
+        </View>
 
-      <View style={styles.list}>
-        {filtered.map((exam) => (
-          <TouchableOpacity
-            key={exam.name}
-            style={styles.card}
-            activeOpacity={0.8}
-            onPress={() => router.push({ pathname: "/exam-detail", params: { name: exam.name } })}
-          >
-            <View style={styles.cardTop}>
-              <View style={[styles.iconBox, { backgroundColor: exam.color + "20" }]}>
-                <Ionicons name={exam.icon} size={26} color={exam.color} />
+        <View style={styles.list}>
+          {filtered.map((exam) => (
+            <Pressable
+              key={exam.name}
+              onPress={() => router.push({ pathname: "/exam-detail", params: { name: exam.name } })}
+              accessibilityRole="button"
+              accessibilityLabel={`${exam.name}: ${exam.desc}`}
+              style={({ hovered, pressed, focused }) => [
+                styles.card,
+                shadowSm,
+                hovered && { borderColor: Colors.orange + "66", transform: [{ translateY: -1 }] },
+                pressed && { opacity: 0.9 },
+                focused && focusRing,
+                webPress,
+              ]}
+            >
+              <View style={styles.cardTop}>
+                <View style={[styles.iconBox, { backgroundColor: exam.color + "1A" }]}>
+                  <Ionicons name={exam.icon} size={24} color={exam.color} />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.examName}>{exam.name}</Text>
+                  <View style={styles.badgeRow}>
+                    <View style={styles.badge}>
+                      <Ionicons name="time-outline" size={12} color={Colors.textSecondary} />
+                      <Text style={styles.badgeText}>{exam.hours}</Text>
+                    </View>
+                    <View style={styles.badge}>
+                      <Ionicons name="layers-outline" size={12} color={Colors.textSecondary} />
+                      <Text style={styles.badgeText}>{exam.subjects}</Text>
+                    </View>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
               </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+              <Text style={styles.examDesc}>{exam.desc}</Text>
+            </Pressable>
+          ))}
+          {filtered.length === 0 && (
+            <View style={styles.emptyBox}>
+              <Ionicons name="search-outline" size={40} color={Colors.textMuted} />
+              <Text style={styles.emptyText}>No exams match "{query}"</Text>
             </View>
-            <Text style={styles.examName}>{exam.name}</Text>
-            <Text style={styles.examDesc}>{exam.desc}</Text>
-            <View style={styles.badgeRow}>
-              <View style={styles.badge}>
-                <Ionicons name="time-outline" size={12} color={colors.textSecondary} />
-                <Text style={styles.badgeText}>{exam.hours}</Text>
-              </View>
-              <View style={styles.badge}>
-                <Ionicons name="layers-outline" size={12} color={colors.textSecondary} />
-                <Text style={styles.badgeText}>{exam.subjects}</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-        ))}
-        {filtered.length === 0 && (
-          <Text style={styles.emptyText}>No exams match "{query}"</Text>
-        )}
+          )}
+        </View>
       </View>
     </ScrollView>
   );
 }
 
-const getStyles = (colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: 20, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: colors.border },
-  headerTitle: { color: colors.textPrimary, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
-  headerSubtitle: { color: colors.textSecondary, fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
-  searchWrap: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, marginHorizontal: 16, marginTop: 16, paddingHorizontal: 14, height: 46 },
-  searchInput: { flex: 1, color: colors.textPrimary, fontFamily: Fonts.regular, fontSize: Fonts.sizes.sm },
-  list: { padding: 16, gap: 12 },
-  card: { backgroundColor: colors.surface, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
-  cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  iconBox: { width: 50, height: 50, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  examName: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: colors.textPrimary, marginBottom: 4 },
-  examDesc: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: colors.textSecondary, lineHeight: 17, marginBottom: 12 },
-  badgeRow: { flexDirection: "row", gap: 8 },
-  badge: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.surfaceAlt, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  badgeText: { fontSize: 11, fontFamily: Fonts.medium, color: colors.textSecondary },
-  emptyText: { textAlign: "center", color: colors.textMuted, fontFamily: Fonts.regular, marginTop: 20 },
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: Colors.background },
+  header: { backgroundColor: Colors.primary, paddingBottom: 26, paddingHorizontal: 20 },
+  inner: { maxWidth: 1120, width: "100%", alignSelf: "center" },
+  headerTitle: { color: "#FFFFFF", fontSize: 26, fontFamily: Fonts.headingBold },
+  headerSubtitle: { color: "rgba(255,255,255,0.78)", fontSize: 14, fontFamily: Fonts.regular, marginTop: 4 },
+  body: { maxWidth: 1120, width: "100%", alignSelf: "center", padding: 16, paddingBottom: 32 },
+  searchWrap: {
+    flexDirection: "row", alignItems: "center", gap: 8,
+    backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border,
+    borderRadius: 14, paddingHorizontal: 14, height: 48, marginBottom: 16,
+  },
+  searchInput: { flex: 1, color: Colors.textPrimary, fontFamily: Fonts.regular, fontSize: 14 },
+  list: { gap: 12 },
+  card: {
+    backgroundColor: Colors.white, borderRadius: 18, padding: 16,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  cardTop: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
+  iconBox: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  examName: { fontSize: 16, fontFamily: Fonts.heading, color: Colors.textPrimary, marginBottom: 5 },
+  examDesc: { fontSize: 13, fontFamily: Fonts.regular, color: Colors.textSecondary, lineHeight: 19 },
+  badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  badge: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: Colors.background, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  badgeText: { fontSize: 11, fontFamily: Fonts.medium, color: Colors.textSecondary },
+  emptyBox: { alignItems: "center", paddingVertical: 48, gap: 10 },
+  emptyText: { textAlign: "center", color: Colors.textMuted, fontFamily: Fonts.medium, fontSize: 14 },
 });

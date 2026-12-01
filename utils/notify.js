@@ -7,3 +7,23 @@ export function notify(title, message) {
     Alert.alert(title, message);
   }
 }
+
+export function confirmAction(title, message, onConfirm, confirmLabel = "Confirm") {
+  if (Platform.OS === "web") {
+    const prompt = message ? title + "\n\n" + message : title;
+    if (window.confirm(prompt)) {
+      Promise.resolve(onConfirm?.()).catch((e) => console.log("Action error:", e));
+    }
+  } else {
+    Alert.alert(title, message, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: confirmLabel,
+        style: "destructive",
+        onPress: () => {
+          Promise.resolve(onConfirm?.()).catch((e) => console.log("Action error:", e));
+        },
+      },
+    ]);
+  }
+}

@@ -18,6 +18,8 @@ import Performance from "../../components/dashboard/Performance";
 import GoalModal from "../../components/dashboard/GoalModal";
 import ContinueLearning from "../../components/dashboard/ContinueLearning";
 import Upcoming from "../../components/dashboard/Upcoming";
+import SubjectPerformance from "../../components/dashboard/SubjectPerformance";
+import { todayQuestions, computeStreakFrom } from "../../components/dashboard/activityStats";
 import { getVisits } from "../../components/dashboard/activity";
 import {
   DASH, toDate, greeting, daysUntil, computeStreak, formatLong, todayAnswered,
@@ -156,14 +158,14 @@ export default function Dashboard() {
 
   // ---- numbers, all from real activity ----
   const goal = Number.isInteger(profile?.dailyGoal) && profile.dailyGoal > 0 ? profile.dailyGoal : 20;
-  const todayDone = useMemo(() => todayAnswered(results), [results]);
+  const todayDone = useMemo(() => todayQuestions(profile ? profile.activity : null, results), [profile, results]);
   const percent = Math.min(100, Math.round((todayDone / goal) * 100));
-  const streak = useMemo(() => computeStreak(results), [results]);
+  const streak = useMemo(() => computeStreakFrom(profile ? profile.activity : null, results), [profile, results]);
   const avg = results.length ? Math.round(results.reduce((a, r) => a + (Number(r.score) || 0), 0) / results.length) : null;
   const schedule = useMemo(() => (profile?.schedule || []).map(normalizeItem), [profile]);
 
   const lastVisit = visits.find((v) => LEARNING_ROUTES.includes(v.route));
-  const hasActivity = results.length > 0 || !!lastVisit;
+  const hasActivity = results.length > 0 || !!lastVisit || !!(profile && profile.lastResource);
 
   const lastResult = useMemo(() => {
     let best = null;
@@ -177,7 +179,7 @@ export default function Dashboard() {
 
   let cta;
   if (percent >= 100) cta = { label: "Review today's progress", route: "/results" };
-  else if (hasActivity) cta = { label: "Continue learning", route: lastVisit ? routeFor(lastVisit.route) : "/mocktests" };
+  else if (hasActivity) cta = { label: "Continue learning", route: profile && profile.lastResource && profile.lastResource.route ? routeFor(profile.lastResource.route) : lastVisit ? routeFor(lastVisit.route) : "/mocktests" };
   else cta = { label: "Start today's practice", route: "/mcqs" };
 
   const quote = useMemo(() => {
@@ -241,7 +243,7 @@ export default function Dashboard() {
             onPress={() => setMode(m.id)}
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === m.id }}
-            style={({ hovered, focused }) => [s.modeBtn, mode === m.id && s.modeBtnActive, hovered && mode !== m.id && { backgroundColor: "#EEF1F5" }, focused && focusRing, webPress]}
+            style={({ hovered, focused }) => [s.modeBtn, mode === m.id && s.modeBtnActive, hovered && mode !== m.id && { backgroundColor: Colors.track }, focused && focusRing, webPress]}
           >
             <Text style={[s.modeText, mode === m.id && s.modeTextActive]}>{m.label}</Text>
           </Pressable>
@@ -266,7 +268,7 @@ export default function Dashboard() {
           <>
             <Text style={s.goalTarget}>Answered today: {todayDone} of {goal} questions</Text>
             <Text style={s.goalMsg}>{goalMessage(todayDone, goal, streak)}</Text>
-            <Text style={s.goalNote}>Counts questions answered in mock tests.</Text>
+            <Text style={s.goalNote}>Counts questions answered in MCQs and mock tests.</Text>
           </>
         )}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14, alignItems: "center" }}>
@@ -276,7 +278,7 @@ export default function Dashboard() {
             style={({ hovered, focused }) => [s.resumeBtn, hovered && { backgroundColor: Colors.orangeDark }, focused && focusRing, webPress]}
           >
             <Text style={s.resumeText} numberOfLines={1}>{cta.label}</Text>
-            <Ionicons name="arrow-forward" size={16} color={Colors.white} />
+            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
           </Pressable>
           <Pressable onPress={() => setGoalOpen(true)} accessibilityRole="button" accessibilityLabel={"Change daily target, currently " + goal + " questions"} style={({ focused }) => [focused && focusRing, webPress]}>
             <Text style={s.goalChange}>Change target</Text>
@@ -319,7 +321,7 @@ export default function Dashboard() {
 
   const continueEl = (
     <View style={s.section}>
-      <ContinueLearning visits={visits} lastResult={lastResult} loading={loading} onOpen={(r) => router.push(r)} />
+      <ContinueLearning visits={visits} lastResult={lastResult} lastResource={profile ? profile.lastResource : null} loading={loading} onOpen={(r) => router.push(r)} />
     </View>
   );
 
@@ -351,7 +353,7 @@ export default function Dashboard() {
 
   const performanceEl = (
     <View style={s.section}>
-      <Performance results={results} schedule={schedule} loading={loading} />
+      <><Performance results={results} schedule={schedule} loading={loading} /><View style={{ height: 12 }} /><SubjectPerformance activity={profile ? profile.activity : null} /></>
     </View>
   );
 
@@ -438,7 +440,7 @@ const s = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
   avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
   avatarImg: { width: 46, height: 46, borderRadius: 23 },
-  avatarText: { color: Colors.white, fontFamily: Fonts.heading, fontSize: 18 },
+  avatarText: { color: "#FFFFFF", fontFamily: Fonts.heading, fontSize: 18 },
   hello: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary },
   name: { fontFamily: Fonts.headingBold, fontSize: 22, color: Colors.orange },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
@@ -447,16 +449,16 @@ const s = StyleSheet.create({
   modeBtn: { paddingHorizontal: 18, height: 36, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   modeBtnActive: { backgroundColor: Colors.orange },
   modeText: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textSecondary },
-  modeTextActive: { color: Colors.white, fontFamily: Fonts.semiBold },
+  modeTextActive: { color: "#FFFFFF", fontFamily: Fonts.semiBold },
   modeHint: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 8 },
   saveError: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.error, marginTop: 10 },
-  goal: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: Colors.cream, borderRadius: 22, borderWidth: 1, borderColor: "#FBE3CC", padding: 18 },
+  goal: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: Colors.cream, borderRadius: 22, borderWidth: 1, borderColor: Colors.creamBorder, padding: 18 },
   goalTitle: { fontFamily: Fonts.heading, fontSize: 18, color: Colors.primary, flexShrink: 1 },
   goalTarget: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.primary, marginTop: 10 },
   goalMsg: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textSecondary, marginTop: 4, lineHeight: 19 },
   goalNote: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textMuted, marginTop: 4 },
   resumeBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.orange, borderRadius: 12, height: 42, paddingHorizontal: 16, maxWidth: 260 },
-  resumeText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.white, flexShrink: 1 },
+  resumeText: { fontFamily: Fonts.semiBold, fontSize: 13, color: "#FFFFFF", flexShrink: 1 },
   goalChange: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.orange },
   statsRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 },
   stat: { flexGrow: 1, minWidth: 0, backgroundColor: Colors.white, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, padding: 12 },
@@ -469,14 +471,14 @@ const s = StyleSheet.create({
   section: { marginTop: 24 },
   badge: { alignSelf: "flex-start", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { fontFamily: Fonts.semiBold, fontSize: 11 },
-  quote: { backgroundColor: Colors.cream, borderRadius: 22, borderWidth: 1, borderColor: "#FBE3CC", padding: 18, overflow: "hidden" },
+  quote: { backgroundColor: Colors.cream, borderRadius: 22, borderWidth: 1, borderColor: Colors.creamBorder, padding: 18, overflow: "hidden" },
   quoteDeco: { position: "absolute", right: -8, bottom: -10, opacity: 0.12 },
   quoteKicker: { fontFamily: Fonts.semiBold, fontSize: 11, color: Colors.orange, letterSpacing: 0.8, marginBottom: 6 },
   quoteText: { fontFamily: Fonts.heading, fontSize: 16, color: Colors.primary, lineHeight: 24 },
   quoteAuthor: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textSecondary, marginTop: 8 },
   quoteNote: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 10, lineHeight: 18, paddingRight: 40 },
   update: { flexDirection: "row", gap: 12, backgroundColor: Colors.white, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, padding: 12, marginBottom: 10 },
-  updateFeatured: { backgroundColor: "#F3F7F9", borderColor: "#D9E4EA" },
+  updateFeatured: { backgroundColor: Colors.tint, borderColor: Colors.border },
   updateIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   updateDate: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textMuted },
   updateTitle: { fontFamily: Fonts.semiBold, fontSize: 14, color: Colors.textPrimary },

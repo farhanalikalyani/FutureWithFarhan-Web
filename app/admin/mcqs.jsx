@@ -1,10 +1,11 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { getAllMCQs, addMCQAdmin, deleteMCQAdmin } from "../../firebase/admin";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { notify, confirmAction } from "../../utils/notify";
 
 const CATEGORIES = ["MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FPSC", "General"];
 const SUBJECTS = ["Biology", "Chemistry", "Physics", "Mathematics", "English", "General Knowledge"];
@@ -30,23 +31,23 @@ export default function AdminMCQs() {
   }
 
   async function handleSave() {
-    if (!form.question || form.options.some(o => !o)) { Alert.alert("Error", "Fill all fields"); return; }
+    if (!form.question || form.options.some(o => !o)) { notify("Error", "Fill all fields"); return; }
     setSaving(true);
     try {
       await addMCQAdmin(form);
-      Alert.alert("Success", "MCQ added!");
+      notify("Success", "MCQ added!");
       setShowModal(false);
       setForm(emptyForm);
       loadMCQs();
-    } catch (e) { Alert.alert("Error", "Failed"); }
+    } catch (e) { notify("Error", "Failed"); }
     finally { setSaving(false); }
   }
 
   async function handleDelete(id) {
-    Alert.alert("Delete MCQ", "Are you sure?", [
-      { text: "Cancel" },
-      { text: "Delete", style: "destructive", onPress: async () => { await deleteMCQAdmin(id); loadMCQs(); } },
-    ]);
+    confirmAction("Delete MCQ", "Are you sure?", async () => {
+      await deleteMCQAdmin(id);
+      loadMCQs();
+    }, "Delete");
   }
 
   const filtered = mcqs.filter(m => m.question?.toLowerCase().includes(search.toLowerCase()));
@@ -54,12 +55,12 @@ export default function AdminMCQs() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color={Colors.white} />
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/admin"))}>
+          <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>MCQ Management</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyForm); setShowModal(true); }}>
-          <Ionicons name="add" size={22} color={Colors.white} />
+          <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -153,7 +154,7 @@ export default function AdminMCQs() {
               <TextInput style={[styles.input, { height: 70 }]} multiline placeholder="Explain the answer..." value={form.explanation} onChangeText={v => setForm(p => ({ ...p, explanation: v }))} />
 
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
-                {saving ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.saveBtnText}>Add MCQ</Text>}
+                {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>Add MCQ</Text>}
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -166,7 +167,7 @@ export default function AdminMCQs() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 16, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, flex: 1, textAlign: "center" },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, flex: 1, textAlign: "center" },
   addBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
   searchRow: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, margin: 16, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, height: 46, gap: 8 },
   searchInput: { flex: 1, fontSize: Fonts.sizes.sm, color: Colors.textPrimary },
@@ -176,7 +177,7 @@ const styles = StyleSheet.create({
   itemCard: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 14, padding: 14, marginBottom: 10, shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 2 },
   itemLeft: { flex: 1, flexDirection: "row", alignItems: "center" },
   itemIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  itemNum: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  itemNum: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
   itemInfo: { flex: 1 },
   itemTitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, color: Colors.textPrimary },
   itemMeta: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary, marginTop: 2 },
@@ -194,7 +195,7 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: Colors.background, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   chipText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  chipTextActive: { color: Colors.white },
+  chipTextActive: { color: "#FFFFFF" },
   saveBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 20 },
-  saveBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  saveBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
 });

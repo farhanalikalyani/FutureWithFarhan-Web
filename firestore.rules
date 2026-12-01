@@ -15,12 +15,13 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Users — can read own, update own (but NOT change isAdmin), admin can delete
+    // Users — students read/update own profile (cannot elevate isAdmin); admins can manage users
     match /users/{userId} {
-      allow read: if isAuthenticated();
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin']);
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) &&
+        (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false);
+      allow update: if (isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin'])) || isAdmin();
       allow delete: if isAdmin();
     }
 
@@ -58,6 +59,13 @@ service cloud.firestore {
     match /notifications/{docId} {
       allow read: if isAuthenticated();
       allow write: if isAdmin();
+    }
+
+    // Bookmarks — students only access their own saved items
+    match /bookmarks/{docId} {
+      allow read, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
     }
 
     // Community — authenticated can create/read, owner or admin can delete

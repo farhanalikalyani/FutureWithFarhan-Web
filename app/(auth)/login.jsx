@@ -111,7 +111,7 @@ export default function LoginScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity style={[styles.btn, loading && { opacity: 0.8 }]} onPress={handleLogin} disabled={loading}>
-          {loading ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.btnText}>Log In</Text>}
+          {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.btnText}>Log In</Text>}
         </TouchableOpacity>
 
         <View style={styles.signupRow}>
@@ -127,10 +127,10 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  scroll: { flexGrow: 1, padding: 24 },
+  scroll: { flexGrow: 1, padding: 24, maxWidth: 460, width: "100%", alignSelf: "center", justifyContent: "center" },
   header: { alignItems: "center", paddingTop: 60, paddingBottom: 32 },
   logoBox: { width: 80, height: 80, borderRadius: 22, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginBottom: 20 },
-  logoText: { color: Colors.white, fontSize: 24, fontFamily: Fonts.bold },
+  logoText: { color: "#FFFFFF", fontSize: 24, fontFamily: Fonts.bold },
   title: { fontSize: 26, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6 },
   subtitle: { fontSize: 14, fontFamily: Fonts.regular, color: Colors.textSecondary },
   banner: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: Colors.warning + "15", borderRadius: 12, padding: 14, marginBottom: 16 },
@@ -143,8 +143,8 @@ const styles = StyleSheet.create({
   error: { fontSize: 12, color: Colors.error, marginBottom: 10, marginLeft: 4 },
   forgot: { alignItems: "flex-end", marginBottom: 24, marginTop: 4 },
   forgotText: { fontSize: 14, fontFamily: Fonts.medium, color: Colors.primary },
-  btn: { backgroundColor: Colors.primary, borderRadius: 14, height: 54, alignItems: "center", justifyContent: "center", marginBottom: 20 },
-  btnText: { color: Colors.white, fontSize: 16, fontFamily: Fonts.bold },
+  btn: { backgroundColor: Colors.orange, borderRadius: 14, height: 54, alignItems: "center", justifyContent: "center", marginBottom: 20 },
+  btnText: { color: "#FFFFFF", fontSize: 16, fontFamily: Fonts.bold },
   signupRow: { flexDirection: "row", justifyContent: "center" },
   signupText: { fontSize: 14, color: Colors.textSecondary },
   signupLink: { fontSize: 14, fontFamily: Fonts.bold, color: Colors.primary },

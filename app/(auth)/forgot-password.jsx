@@ -1,8 +1,9 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
 import { useState } from "react";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { resetPassword } from "../../firebase/auth";
+import { notify } from "../../utils/notify";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import { Colors } from "../../constants/colors";
@@ -24,7 +25,7 @@ export default function ForgotPasswordScreen() {
       await resetPassword(email.trim());
       setSent(true);
     } catch (e) {
-      Alert.alert("Error", "Could not send reset email. Check the address.");
+      notify("Error", e?.message || "Could not send reset email. Check the address.");
     } finally {
       setLoading(false);
     }
@@ -59,7 +60,7 @@ export default function ForgotPasswordScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.white },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 60, paddingBottom: 40 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 60, paddingBottom: 40, maxWidth: 460, width: "100%", alignSelf: "center" },
   backBtn: { marginBottom: 32 },
   iconBox: { width: 90, height: 90, borderRadius: 24, backgroundColor: "#EEF2FF", alignItems: "center", justifyContent: "center", marginBottom: 24 },
   title: { fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 10 },

@@ -52,3 +52,6 @@ yarn-error.log*
 # Build outputs
 build/
 out/
+
+# Backup files
+*.bak

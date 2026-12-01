@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Modal, Linking } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Linking } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { collection, addDoc, getDocs, query, where, orderBy, deleteDoc, doc, serverTimestamp } from "firebase/firestore";
@@ -6,6 +6,7 @@ import { db } from "../../firebase/config";
 import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { notify, confirmAction } from "../../utils/notify";
 
 const DOC_TYPES = [
   { id: "certificate", label: "Certificate", icon: "ribbon-outline", color: "#F5A623" },
@@ -41,7 +42,7 @@ export default function LockerScreen() {
   }
 
   async function saveDoc() {
-    if (!form.title || !form.url) { Alert.alert("Error", "Title and URL are required"); return; }
+    if (!form.title || !form.url) { notify("Error", "Title and URL are required"); return; }
     setSaving(true);
     try {
       await addDoc(collection(db, "locker"), {
@@ -50,16 +51,16 @@ export default function LockerScreen() {
       setShowModal(false);
       setForm(emptyForm);
       loadDocs();
-      Alert.alert("Success", "Document saved to locker!");
-    } catch (e) { Alert.alert("Error", "Failed to save"); }
+      notify("Success", "Document saved to locker!");
+    } catch (e) { notify("Error", "Failed to save"); }
     finally { setSaving(false); }
   }
 
   async function deleteDocument(id) {
-    Alert.alert("Delete Document", "Remove from locker?", [
-      { text: "Cancel" },
-      { text: "Delete", style: "destructive", onPress: async () => { await deleteDoc(doc(db, "locker", id)); loadDocs(); } },
-    ]);
+    confirmAction("Delete Document", "Remove from locker?", async () => {
+      await deleteDoc(doc(db, "locker", id));
+      loadDocs();
+    }, "Delete");
   }
 
   const filtered = docs.filter(d => {
@@ -100,7 +101,7 @@ export default function LockerScreen() {
             <TextInput style={styles.searchInput} placeholder="Search documents..." value={search} onChangeText={setSearch} placeholderTextColor={Colors.textMuted} />
           </View>
           <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyForm); setShowModal(true); }}>
-            <Ionicons name="add" size={20} color={Colors.white} />
+            <Ionicons name="add" size={20} color="#FFFFFF" />
             <Text style={styles.addBtnText}>Add</Text>
           </TouchableOpacity>
         </View>
@@ -141,7 +142,7 @@ export default function LockerScreen() {
               <Text style={styles.emptyTitle}>No Documents Yet</Text>
               <Text style={styles.emptySubtitle}>Add your certificates, results, CV and more to keep them safe!</Text>
               <TouchableOpacity style={styles.addFirstBtn} onPress={() => setShowModal(true)}>
-                <Ionicons name="add-circle-outline" size={18} color={Colors.white} />
+                <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
                 <Text style={styles.addFirstBtnText}>Add First Document</Text>
               </TouchableOpacity>
             </View>
@@ -192,7 +193,7 @@ export default function LockerScreen() {
                 {DOC_TYPES.map(t => (
                   <TouchableOpacity key={t.id} style={[styles.typeOption, form.type === t.id && { backgroundColor: t.color, borderColor: t.color }]} onPress={() => setForm(p => ({ ...p, type: t.id }))}>
                     <Ionicons name={t.icon} size={18} color={form.type === t.id ? Colors.white : t.color} />
-                    <Text style={[styles.typeOptionText, form.type === t.id && { color: Colors.white }]}>{t.label}</Text>
+                    <Text style={[styles.typeOptionText, form.type === t.id && { color: "#FFFFFF" }]}>{t.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -214,7 +215,7 @@ export default function LockerScreen() {
               <TouchableOpacity style={styles.saveBtn} onPress={saveDoc} disabled={saving}>
                 {saving ? null : (
                   <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-                    <Ionicons name="lock-closed-outline" size={18} color={Colors.white} />
+                    <Ionicons name="lock-closed-outline" size={18} color="#FFFFFF" />
                     <Text style={styles.saveBtnText}>Save to Locker</Text>
                   </View>
                 )}
@@ -230,11 +231,11 @@ export default function LockerScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 28, paddingHorizontal: 20 },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
   headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
   headerStats: { flexDirection: "row", alignItems: "center", marginTop: 16, backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 14, padding: 14 },
   statItem: { flex: 1, alignItems: "center" },
-  statNum: { color: Colors.white, fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
+  statNum: { color: "#FFFFFF", fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
   statLabel: { color: "rgba(255,255,255,0.7)", fontSize: Fonts.sizes.xs, marginTop: 2 },
   statDivider: { width: 1, height: 30, backgroundColor: "rgba(255,255,255,0.3)" },
   body: { flex: 1, padding: 16 },
@@ -242,12 +243,12 @@ const styles = StyleSheet.create({
   searchRow: { flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, height: 44, gap: 8 },
   searchInput: { flex: 1, fontSize: Fonts.sizes.sm, color: Colors.textPrimary },
   addBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: Colors.primary, borderRadius: 12, paddingHorizontal: 14, height: 44 },
-  addBtnText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
+  addBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   typeScroll: { marginBottom: 14 },
   typeChip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   typeChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   typeChipText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  typeChipTextActive: { color: Colors.white },
+  typeChipTextActive: { color: "#FFFFFF" },
   categoriesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 20 },
   categoryCard: { width: "30%", backgroundColor: Colors.white, borderRadius: 14, padding: 12, alignItems: "center", shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 },
   categoryCardActive: { borderWidth: 2, borderColor: Colors.primary },
@@ -259,7 +260,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, color: Colors.textPrimary, marginTop: 16 },
   emptySubtitle: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, marginTop: 8, textAlign: "center", lineHeight: 20 },
   addFirstBtn: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16, backgroundColor: Colors.primary, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 12 },
-  addFirstBtnText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  addFirstBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
   docCard: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 16, padding: 14, marginBottom: 10, shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 2 },
   docIcon: { width: 48, height: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", marginRight: 12 },
   docInfo: { flex: 1 },
@@ -283,5 +284,5 @@ const styles = StyleSheet.create({
   hintBox: { flexDirection: "row", alignItems: "flex-start", gap: 8, backgroundColor: Colors.info + "10", borderRadius: 10, padding: 10, marginBottom: 14 },
   hintText: { flex: 1, fontSize: Fonts.sizes.xs, color: Colors.info, lineHeight: 18 },
   saveBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 20 },
-  saveBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  saveBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
 });

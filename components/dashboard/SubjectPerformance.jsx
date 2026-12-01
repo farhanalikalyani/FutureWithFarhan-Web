@@ -47,6 +47,6 @@ const s = StyleSheet.create({
   top: { flexDirection: "row", justifyContent: "space-between", gap: 8, marginBottom: 6 },
   name: { flex: 1, fontFamily: Fonts.medium, fontSize: 13, color: Colors.textPrimary },
   meta: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary },
-  track: { height: 8, borderRadius: 4, backgroundColor: "#EEF1F5", overflow: "hidden" },
+  track: { height: 8, borderRadius: 4, backgroundColor: Colors.track, overflow: "hidden" },
   fill: { height: 8, borderRadius: 4 },
 });

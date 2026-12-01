@@ -73,7 +73,7 @@ const s = StyleSheet.create({
   chip: { minWidth: 52, height: 38, borderRadius: 999, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   chipActive: { backgroundColor: Colors.orange, borderColor: Colors.orange },
   chipText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textSecondary },
-  chipTextActive: { color: Colors.white },
+  chipTextActive: { color: "#FFFFFF" },
   label: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.textPrimary, marginBottom: 6 },
   input: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, borderRadius: 12, paddingHorizontal: 12, height: 44, fontFamily: Fonts.regular, fontSize: 14, color: Colors.textPrimary },
   error: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.error, marginTop: 8 },
@@ -81,5 +81,5 @@ const s = StyleSheet.create({
   ghost: { height: 42, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
   ghostText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary },
   primary: { height: 42, paddingHorizontal: 18, borderRadius: 12, backgroundColor: Colors.orange, alignItems: "center", justifyContent: "center" },
-  primaryText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.white },
+  primaryText: { fontFamily: Fonts.semiBold, fontSize: 13, color: "#FFFFFF" },
 });

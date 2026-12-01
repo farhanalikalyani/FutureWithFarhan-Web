@@ -108,15 +108,15 @@ export default function ContinueLearning({ visits, lastResult, lastResource, loa
 
 const s = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: Colors.white, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, padding: 12 },
-  featured: { borderColor: "#FBE3CC", backgroundColor: "#FFFBF6" },
+  featured: { borderColor: Colors.creamBorder, backgroundColor: Colors.cream },
   icon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   title: { fontFamily: Fonts.semiBold, fontSize: 14, color: Colors.textPrimary },
   meta: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
   resume: { height: 34, paddingHorizontal: 14, borderRadius: 10, backgroundColor: Colors.orange, alignItems: "center", justifyContent: "center" },
-  resumeText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.white },
+  resumeText: { fontFamily: Fonts.semiBold, fontSize: 12, color: "#FFFFFF" },
   ghost: { height: 34, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
   ghostText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.textPrimary },
   ctaRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14, justifyContent: "center" },
-  track: { height: 6, borderRadius: 3, backgroundColor: "#EEF1F5", overflow: "hidden", marginTop: 8 },
+  track: { height: 6, borderRadius: 3, backgroundColor: Colors.track, overflow: "hidden", marginTop: 8 },
   fill: { height: 6, borderRadius: 3, backgroundColor: Colors.orange },
 });

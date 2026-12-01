@@ -141,7 +141,7 @@ export default function ScheduleSection({ items, onSave, loading }) {
           accessibilityLabel="Add activity"
           style={({ hovered, focused }) => [s.addBtn, hovered && { backgroundColor: Colors.orangeDark }, focused && focusRing, webPress]}
         >
-          <Ionicons name="add" size={18} color={Colors.white} />
+          <Ionicons name="add" size={18} color="#FFFFFF" />
           <Text style={s.addText}>Add</Text>
         </Pressable>
       </View>
@@ -189,7 +189,7 @@ export default function ScheduleSection({ items, onSave, loading }) {
                   onPress={() => router.push("/" + i.route)}
                   accessibilityRole="button"
                   accessibilityLabel={i.title + ", " + i.subject + ", " + fmt12(i.start) + " to " + fmt12(endOf(i))}
-                  style={({ hovered, focused }) => [s.card, shadowSm, hovered && { backgroundColor: "#FCFCFD" }, focused && focusRing, webPress]}
+                  style={({ hovered, focused }) => [s.card, shadowSm, hovered && { backgroundColor: Colors.hover }, focused && focusRing, webPress]}
                 >
                   <View style={[s.bar, { backgroundColor: color }]} />
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -280,12 +280,12 @@ const s = StyleSheet.create({
   title: { fontFamily: Fonts.heading, fontSize: 18, color: Colors.textPrimary },
   sub: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
   addBtn: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: Colors.orange, borderRadius: 999, height: 36, paddingHorizontal: 14 },
-  addText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.white },
-  seg: { flexDirection: "row", alignSelf: "flex-start", backgroundColor: "#EEF1F5", borderRadius: 999, padding: 3, marginBottom: 14 },
+  addText: { fontFamily: Fonts.semiBold, fontSize: 13, color: "#FFFFFF" },
+  seg: { flexDirection: "row", alignSelf: "flex-start", backgroundColor: Colors.track, borderRadius: 999, padding: 3, marginBottom: 14 },
   segBtn: { paddingHorizontal: 14, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   segBtnActive: { backgroundColor: Colors.orange },
   segText: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.textSecondary },
-  segTextActive: { color: Colors.white, fontFamily: Fonts.semiBold },
+  segTextActive: { color: "#FFFFFF", fontFamily: Fonts.semiBold },
   row: { flexDirection: "row", alignItems: "stretch", marginBottom: 10 },
   timeCol: { width: 62, paddingTop: 12 },
   time: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.textPrimary },
@@ -301,7 +301,7 @@ const s = StyleSheet.create({
   cardDesc: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
   overdue: { fontFamily: Fonts.semiBold, fontSize: 11, color: Colors.error, marginTop: 3 },
   primary: { backgroundColor: Colors.orange, borderRadius: 12, height: 44, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
-  primaryText: { fontFamily: Fonts.semiBold, fontSize: 14, color: Colors.white },
+  primaryText: { fontFamily: Fonts.semiBold, fontSize: 14, color: "#FFFFFF" },
   danger: { height: 44, alignItems: "center", justifyContent: "center", marginTop: 6 },
   dangerText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.error },
   backdrop: { flex: 1, backgroundColor: "rgba(15,38,48,0.45)", alignItems: "center", justifyContent: "center", padding: 16 },
@@ -313,6 +313,6 @@ const s = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   chip: { borderWidth: 1, borderColor: Colors.border, borderRadius: 999, paddingHorizontal: 12, height: 32, alignItems: "center", justifyContent: "center", backgroundColor: Colors.white },
   chipText: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.textSecondary },
-  chipTextActive: { color: Colors.white },
+  chipTextActive: { color: "#FFFFFF" },
   error: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.error, marginTop: 4 },
 });

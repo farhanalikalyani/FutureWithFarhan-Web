@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { doc, getDoc, setDoc, collection, getDocs, query, where, orderBy, limit } from "firebase/firestore";
 import { db } from "../../firebase/config";
+import ThemeToggle from "../../components/ui/ThemeToggle";
 import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
@@ -224,6 +225,7 @@ export default function Dashboard() {
             <Ionicons name="grid-outline" size={19} color={Colors.primary} />
           </Pressable>
         )}
+        <ThemeToggle />
         <Pressable onPress={() => setSearchOpen(true)} accessibilityRole="button" accessibilityLabel="Search" style={({ hovered, focused }) => [s.iconBtn, hovered && s.iconBtnHover, focused && focusRing, webPress]}>
           <Ionicons name="search-outline" size={19} color={Colors.primary} />
         </Pressable>
@@ -243,7 +245,7 @@ export default function Dashboard() {
             onPress={() => setMode(m.id)}
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === m.id }}
-            style={({ hovered, focused }) => [s.modeBtn, mode === m.id && s.modeBtnActive, hovered && mode !== m.id && { backgroundColor: "#EEF1F5" }, focused && focusRing, webPress]}
+            style={({ hovered, focused }) => [s.modeBtn, mode === m.id && s.modeBtnActive, hovered && mode !== m.id && { backgroundColor: Colors.track }, focused && focusRing, webPress]}
           >
             <Text style={[s.modeText, mode === m.id && s.modeTextActive]}>{m.label}</Text>
           </Pressable>
@@ -278,7 +280,7 @@ export default function Dashboard() {
             style={({ hovered, focused }) => [s.resumeBtn, hovered && { backgroundColor: Colors.orangeDark }, focused && focusRing, webPress]}
           >
             <Text style={s.resumeText} numberOfLines={1}>{cta.label}</Text>
-            <Ionicons name="arrow-forward" size={16} color={Colors.white} />
+            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
           </Pressable>
           <Pressable onPress={() => setGoalOpen(true)} accessibilityRole="button" accessibilityLabel={"Change daily target, currently " + goal + " questions"} style={({ focused }) => [focused && focusRing, webPress]}>
             <Text style={s.goalChange}>Change target</Text>
@@ -440,7 +442,7 @@ const s = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
   avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
   avatarImg: { width: 46, height: 46, borderRadius: 23 },
-  avatarText: { color: Colors.white, fontFamily: Fonts.heading, fontSize: 18 },
+  avatarText: { color: "#FFFFFF", fontFamily: Fonts.heading, fontSize: 18 },
   hello: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary },
   name: { fontFamily: Fonts.headingBold, fontSize: 22, color: Colors.orange },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
@@ -449,16 +451,16 @@ const s = StyleSheet.create({
   modeBtn: { paddingHorizontal: 18, height: 36, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   modeBtnActive: { backgroundColor: Colors.orange },
   modeText: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textSecondary },
-  modeTextActive: { color: Colors.white, fontFamily: Fonts.semiBold },
+  modeTextActive: { color: "#FFFFFF", fontFamily: Fonts.semiBold },
   modeHint: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 8 },
   saveError: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.error, marginTop: 10 },
-  goal: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: Colors.cream, borderRadius: 22, borderWidth: 1, borderColor: "#FBE3CC", padding: 18 },
+  goal: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: Colors.cream, borderRadius: 22, borderWidth: 1, borderColor: Colors.creamBorder, padding: 18 },
   goalTitle: { fontFamily: Fonts.heading, fontSize: 18, color: Colors.primary, flexShrink: 1 },
   goalTarget: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.primary, marginTop: 10 },
   goalMsg: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textSecondary, marginTop: 4, lineHeight: 19 },
   goalNote: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textMuted, marginTop: 4 },
   resumeBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.orange, borderRadius: 12, height: 42, paddingHorizontal: 16, maxWidth: 260 },
-  resumeText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.white, flexShrink: 1 },
+  resumeText: { fontFamily: Fonts.semiBold, fontSize: 13, color: "#FFFFFF", flexShrink: 1 },
   goalChange: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.orange },
   statsRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 },
   stat: { flexGrow: 1, minWidth: 0, backgroundColor: Colors.white, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, padding: 12 },
@@ -471,14 +473,14 @@ const s = StyleSheet.create({
   section: { marginTop: 24 },
   badge: { alignSelf: "flex-start", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { fontFamily: Fonts.semiBold, fontSize: 11 },
-  quote: { backgroundColor: Colors.cream, borderRadius: 22, borderWidth: 1, borderColor: "#FBE3CC", padding: 18, overflow: "hidden" },
+  quote: { backgroundColor: Colors.cream, borderRadius: 22, borderWidth: 1, borderColor: Colors.creamBorder, padding: 18, overflow: "hidden" },
   quoteDeco: { position: "absolute", right: -8, bottom: -10, opacity: 0.12 },
   quoteKicker: { fontFamily: Fonts.semiBold, fontSize: 11, color: Colors.orange, letterSpacing: 0.8, marginBottom: 6 },
   quoteText: { fontFamily: Fonts.heading, fontSize: 16, color: Colors.primary, lineHeight: 24 },
   quoteAuthor: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textSecondary, marginTop: 8 },
   quoteNote: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 10, lineHeight: 18, paddingRight: 40 },
   update: { flexDirection: "row", gap: 12, backgroundColor: Colors.white, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, padding: 12, marginBottom: 10 },
-  updateFeatured: { backgroundColor: "#F3F7F9", borderColor: "#D9E4EA" },
+  updateFeatured: { backgroundColor: Colors.tint, borderColor: Colors.border },
   updateIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   updateDate: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textMuted },
   updateTitle: { fontFamily: Fonts.semiBold, fontSize: 14, color: Colors.textPrimary },

@@ -31,7 +31,7 @@ export function Toast({ message, type = "success", visible, onHide }) {
 
   return (
     <Animated.View style={[styles.toast, { backgroundColor: COLOR, opacity, transform: [{ translateY }] }]}>
-      <Ionicons name={ICON} size={20} color={Colors.white} />
+      <Ionicons name={ICON} size={20} color="#FFFFFF" />
       <Text style={styles.toastText}>{message}</Text>
     </Animated.View>
   );
@@ -45,5 +45,5 @@ const styles = StyleSheet.create({
     shadowColor: "#000", shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2, shadowRadius: 8, elevation: 8,
   },
-  toastText: { color: Colors.white, fontSize: 14, fontFamily: Fonts.semiBold, flex: 1 },
+  toastText: { color: "#FFFFFF", fontSize: 14, fontFamily: Fonts.semiBold, flex: 1 },
 });

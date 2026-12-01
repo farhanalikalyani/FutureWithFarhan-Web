@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Modal, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, ActivityIndicator } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, doc, increment } from "firebase/firestore";
@@ -6,6 +6,7 @@ import { db } from "../../firebase/config";
 import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { notify } from "../../utils/notify";
 
 const CATEGORIES = ["All", "MDCAT", "ECAT", "CSS", "Scholarships", "University", "Career", "General"];
 const TAGS_COLOR = { MDCAT: "#EF4444", ECAT: "#3B82F6", CSS: "#10B981", Scholarships: "#F5A623", University: "#8B5CF6", Career: "#EC4899", General: "#14B8A6" };
@@ -32,7 +33,7 @@ export default function CommunityScreen() {
   }
 
   async function submitPost() {
-    if (!form.title || !form.content) { Alert.alert("Error", "Title and content required"); return; }
+    if (!form.title || !form.content) { notify("Error", "Title and content required"); return; }
     setSaving(true);
     try {
       await addDoc(collection(db, "community"), {
@@ -46,7 +47,7 @@ export default function CommunityScreen() {
       setShowPost(false);
       setForm({ title: "", content: "", category: "General" });
       loadPosts();
-    } catch (e) { Alert.alert("Error", "Failed to post"); }
+    } catch (e) { notify("Error", "Failed to post"); }
     finally { setSaving(false); }
   }
 
@@ -88,7 +89,7 @@ export default function CommunityScreen() {
             <TextInput style={styles.searchInput} placeholder="Search discussions..." value={search} onChangeText={setSearch} placeholderTextColor={Colors.textMuted} />
           </View>
           <TouchableOpacity style={styles.postBtn} onPress={() => setShowPost(true)}>
-            <Ionicons name="add" size={20} color={Colors.white} />
+            <Ionicons name="add" size={20} color="#FFFFFF" />
             <Text style={styles.postBtnText}>Post</Text>
           </TouchableOpacity>
         </View>
@@ -173,9 +174,9 @@ export default function CommunityScreen() {
               <Text style={styles.label}>Content *</Text>
               <TextInput style={[styles.input, { height: 120 }]} multiline placeholder="Describe your question or topic..." value={form.content} onChangeText={v => setForm(p => ({ ...p, content: v }))} placeholderTextColor={Colors.textMuted} />
               <TouchableOpacity style={styles.submitBtn} onPress={submitPost} disabled={saving}>
-                {saving ? <ActivityIndicator color={Colors.white} /> : (
+                {saving ? <ActivityIndicator color="#FFFFFF" /> : (
                   <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-                    <Ionicons name="send-outline" size={18} color={Colors.white} />
+                    <Ionicons name="send-outline" size={18} color="#FFFFFF" />
                     <Text style={styles.submitBtnText}>Post Discussion</Text>
                   </View>
                 )}
@@ -191,28 +192,28 @@ export default function CommunityScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 20, paddingHorizontal: 20 },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
   headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
   body: { flex: 1, padding: 16 },
   topRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
   searchRow: { flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, height: 44, gap: 8 },
   searchInput: { flex: 1, fontSize: Fonts.sizes.sm, color: Colors.textPrimary },
   postBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: Colors.primary, borderRadius: 12, paddingHorizontal: 14, height: 44 },
-  postBtnText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
+  postBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   catScroll: { marginBottom: 14 },
   catChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border, marginRight: 8 },
   catChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   catText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  catTextActive: { color: Colors.white },
+  catTextActive: { color: "#FFFFFF" },
   emptyBox: { alignItems: "center", paddingVertical: 60 },
   emptyTitle: { fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, color: Colors.textPrimary, marginTop: 16 },
   emptySubtitle: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, marginTop: 8, textAlign: "center" },
   startBtn: { marginTop: 16, backgroundColor: Colors.primary, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12 },
-  startBtnText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  startBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
   postCard: { backgroundColor: Colors.white, borderRadius: 16, padding: 16, marginBottom: 12, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
   postHeader: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
   authorAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginRight: 10 },
-  authorAvatarText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  authorAvatarText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   postMeta: { flex: 1 },
   authorName: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, color: Colors.textPrimary },
   postTime: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textMuted },
@@ -230,5 +231,5 @@ const styles = StyleSheet.create({
   label: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textPrimary, marginBottom: 6 },
   input: { backgroundColor: Colors.background, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 14, paddingVertical: 10, fontSize: Fonts.sizes.sm, color: Colors.textPrimary, marginBottom: 14 },
   submitBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 20 },
-  submitBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  submitBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
 });

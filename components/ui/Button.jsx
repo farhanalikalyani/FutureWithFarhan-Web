@@ -1,4 +1,4 @@
-﻿import { Pressable, Text, ActivityIndicator, StyleSheet, Platform } from "react-native";
+import { Pressable, Text, ActivityIndicator, StyleSheet, Platform } from "react-native";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   outline: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: Colors.primary },
   ghost: { backgroundColor: "transparent" },
   danger: { backgroundColor: Colors.error },
-  text: { color: Colors.white, fontSize: 15, fontFamily: Fonts.semiBold, letterSpacing: 0.1 },
+  text: { color: "#FFFFFF", fontSize: 15, fontFamily: Fonts.semiBold, letterSpacing: 0.1 },
   outlineText: { color: Colors.primary },
-  dangerText: { color: Colors.white },
+  dangerText: { color: "#FFFFFF" },
 });

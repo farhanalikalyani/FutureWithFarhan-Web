@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium, marginBottom: 8, textTransform: "uppercase", letterSpacing: 1,
   },
   title: {
-    color: Colors.white, fontSize: 32,
+    color: "#FFFFFF", fontSize: 32,
     fontFamily: Fonts.bold, textAlign: "center", marginBottom: 20,
   },
   desc: {

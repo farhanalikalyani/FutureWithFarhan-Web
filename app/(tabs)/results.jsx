@@ -56,7 +56,7 @@ export default function ResultsScreen() {
         <RefreshableScrollView
           refreshing={refreshing}
           onRefresh={() => { setRefreshing(true); loadResults(); }}
-          contentContainerStyle={{ padding: 16 }}
+          contentContainerStyle={{ padding: 16, maxWidth: 1120, width: "100%", alignSelf: "center" }}
         >
           {/* Summary Cards */}
           {results.length > 0 && (
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     paddingTop: 56, paddingBottom: 28, paddingHorizontal: 20,
   },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
   headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, marginTop: 4 },
   summaryRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
   summaryCard: {

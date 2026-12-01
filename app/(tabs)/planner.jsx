@@ -1,9 +1,10 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Modal } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal } from "react-native";
 import { useState, useEffect, useRef } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { notify } from "../../utils/notify";
 
 // ─── GPA Calculator ───────────────────────────────────────
 function GPACalculator() {
@@ -108,7 +109,7 @@ function PomodoroTimer() {
             clearInterval(intervalRef.current);
             setRunning(false);
             if (mode === "work") setSessions(s => s + 1);
-            Alert.alert("⏰ Time's Up!", mode === "work" ? "Great work! Take a break." : "Break over! Time to focus.");
+            notify("Time's Up!", mode === "work" ? "Great work! Take a break." : "Break over! Time to focus.");
             return MODES[mode];
           }
           return t - 1;
@@ -138,7 +139,7 @@ function PomodoroTimer() {
       <View style={styles.modeRow}>
         {Object.keys(MODES).map(m => (
           <TouchableOpacity key={m} style={[styles.modeBtn, mode === m && { backgroundColor: COLORS_MAP[m] }]} onPress={() => switchMode(m)}>
-            <Text style={[styles.modeBtnText, mode === m && { color: Colors.white }]}>{LABELS[m]}</Text>
+            <Text style={[styles.modeBtnText, mode === m && { color: "#FFFFFF" }]}>{LABELS[m]}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -149,7 +150,7 @@ function PomodoroTimer() {
       </View>
       <View style={styles.timerControls}>
         <TouchableOpacity style={[styles.timerBtn, { backgroundColor: color }]} onPress={() => setRunning(!running)}>
-          <Ionicons name={running ? "pause" : "play"} size={24} color={Colors.white} />
+          <Ionicons name={running ? "pause" : "play"} size={24} color="#FFFFFF" />
           <Text style={styles.timerBtnText}>{running ? "Pause" : "Start"}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.timerResetBtn} onPress={() => { setRunning(false); setTimeLeft(MODES[mode]); }}>
@@ -270,7 +271,7 @@ function TaskTracker() {
           setTasks(p => [...p, { id: Date.now(), title: newTask.trim(), done: false, priority }]);
           setNewTask("");
         }}>
-          <Ionicons name="add" size={20} color={Colors.white} />
+          <Ionicons name="add" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
       {tasks.map(task => (
@@ -280,7 +281,7 @@ function TaskTracker() {
           onPress={() => setTasks(tasks.map(t => t.id === task.id ? { ...t, done: !t.done } : t))}
         >
           <View style={[styles.taskCheck, task.done && styles.taskCheckDone]}>
-            {task.done && <Ionicons name="checkmark" size={12} color={Colors.white} />}
+            {task.done && <Ionicons name="checkmark" size={12} color="#FFFFFF" />}
           </View>
           <Text style={[styles.taskTitle, task.done && styles.taskTitleDone]}>{task.title}</Text>
           <View style={[styles.taskPriorityDot, { backgroundColor: PRIORITY_COLORS[task.priority] }]} />
@@ -311,7 +312,7 @@ function StudyStreak() {
         {days.map((day, i) => (
           <View key={day} style={styles.streakDay}>
             <View style={[styles.streakDot, { backgroundColor: studied[i] ? Colors.gold : Colors.border }]}>
-              {studied[i] && <Ionicons name="checkmark" size={10} color={Colors.white} />}
+              {studied[i] && <Ionicons name="checkmark" size={10} color="#FFFFFF" />}
             </View>
             <Text style={styles.streakDayLabel}>{day}</Text>
           </View>
@@ -319,7 +320,7 @@ function StudyStreak() {
       </View>
       {!studiedToday && (
         <TouchableOpacity style={styles.markStudiedBtn} onPress={() => { setStudiedToday(true); setStreak(s => s + 1); }}>
-          <Ionicons name="checkmark-circle-outline" size={18} color={Colors.white} />
+          <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
           <Text style={styles.markStudiedText}>Mark Today as Studied</Text>
         </TouchableOpacity>
       )}
@@ -422,13 +423,13 @@ export default function PlannerScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 20, paddingHorizontal: 20 },
-  headerTitle: { color: Colors.white, fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
+  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
   headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
   tabsScroll: { backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border, maxHeight: 60 },
   plannerTab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, marginRight: 8, backgroundColor: Colors.background },
   plannerTabActive: { backgroundColor: Colors.primary },
   plannerTabText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  plannerTabTextActive: { color: Colors.white },
+  plannerTabTextActive: { color: "#FFFFFF" },
   content: { flex: 1 },
   card: { backgroundColor: Colors.white, borderRadius: 20, padding: 18, marginBottom: 16, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
   cardTitle: { fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 16 },
@@ -442,7 +443,7 @@ const styles = StyleSheet.create({
   gradeChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, marginRight: 6 },
   gradeChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   gradeChipText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  gradeChipTextActive: { color: Colors.white },
+  gradeChipTextActive: { color: "#FFFFFF" },
   addSubjectBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, justifyContent: "center" },
   addSubjectText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.primary },
   modeRow: { flexDirection: "row", gap: 8, marginBottom: 20 },
@@ -454,7 +455,7 @@ const styles = StyleSheet.create({
   timerProgress: { position: "absolute", bottom: 0, left: 0, height: 4 },
   timerControls: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, marginBottom: 16 },
   timerBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 14 },
-  timerBtnText: { color: Colors.white, fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
+  timerBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   timerResetBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.background, alignItems: "center", justifyContent: "center" },
   sessionsText: { textAlign: "center", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary },
   examItem: { flexDirection: "row", alignItems: "center", borderLeftWidth: 4, paddingLeft: 12, paddingVertical: 10, marginBottom: 10, backgroundColor: Colors.background, borderRadius: 10 },
@@ -467,7 +468,7 @@ const styles = StyleSheet.create({
   addExamForm: { backgroundColor: Colors.background, borderRadius: 12, padding: 12, marginBottom: 14 },
   addExamInput: { backgroundColor: Colors.white, borderRadius: 10, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, paddingVertical: 8, fontSize: Fonts.sizes.sm, color: Colors.textPrimary, marginBottom: 8 },
   addExamBtn: { backgroundColor: Colors.primary, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
-  addExamBtnText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
+  addExamBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   progressBox: { backgroundColor: Colors.background, borderRadius: 12, padding: 14, marginBottom: 14 },
   progressLabelRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
   progressLabel: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, color: Colors.textPrimary },
@@ -495,17 +496,17 @@ const styles = StyleSheet.create({
   streakDot: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   streakDayLabel: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textSecondary },
   markStudiedBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: Colors.success, borderRadius: 12, paddingVertical: 12 },
-  markStudiedText: { color: Colors.white, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  markStudiedText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
   studiedBadge: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: Colors.success + "15", borderRadius: 12, paddingVertical: 12 },
   studiedBadgeText: { color: Colors.success, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   dayBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: Colors.background, marginRight: 8 },
   dayBtnActive: { backgroundColor: Colors.primary },
   dayBtnText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textSecondary },
-  dayBtnTextActive: { color: Colors.white },
+  dayBtnTextActive: { color: "#FFFFFF" },
   noClassText: { textAlign: "center", color: Colors.textMuted, fontSize: Fonts.sizes.sm, paddingVertical: 20 },
   classItem: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.background, borderRadius: 12, padding: 12, marginBottom: 8 },
   classTime: { backgroundColor: Colors.primary, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, marginRight: 12 },
-  classTimeText: { color: Colors.white, fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
+  classTimeText: { color: "#FFFFFF", fontSize: Fonts.sizes.xs, fontFamily: Fonts.bold },
   classInfo: { flex: 1 },
   classSubject: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, color: Colors.textPrimary },
   classRoom: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 2 },
