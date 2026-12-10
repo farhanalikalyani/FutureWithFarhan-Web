@@ -1,0 +1,345 @@
+// Exam session handlers. Each takes the caller's uid (already authenticated by
+// the callable wrapper in ../index.js) and the request data.
+//
+// Collections:
+//   examProfiles/{id}           exam configuration (admins write, signed-in users read)
+//   examQuestions/{id}          question text and options, no answers (admins only)
+//   examAnswerKeys/{id}         correct option + explanation (admins only)
+//   examSessions/{id}           one attempt; the student may only write answers,
+//                               marks and visits, and only before the deadline
+//   examResults/{sessionId}     score summary, written only here
+//   examResults/{id}/detail/review   per-question review, written only here
+
+const crypto = require("crypto");
+const {FieldValue, Timestamp} = require("firebase-admin/firestore");
+const engine = require("./engine");
+
+const ACTIVE = "active";
+const SUBMITTED = "submitted";
+
+const secureRand = () => crypto.randomInt(0, 2 ** 32) / 2 ** 32;
+
+function fail(code, message, details) {
+  const e = new Error(message);
+  e.code = code;
+  e.details = details;
+  return e;
+}
+
+function str(v, max = 120) {
+  return typeof v === "string" && v.length > 0 && v.length <= max ? v : null;
+}
+
+function ms(ts) {
+  if (!ts) return null;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  return Number(ts) || null;
+}
+
+function sessionTiming(data) {
+  return {
+    sectional: !!data.sectional,
+    sections: data.sections,
+    currentSection: data.currentSection || 0,
+    sectionEndsAtMs: ms(data.sectionEndsAt),
+  };
+}
+
+// ── start ────────────────────────────────────────────────────────────
+
+async function startExam(db, uid, data, now = Date.now()) {
+  const profileId = str(data && data.profileId, 60);
+  const variantId = str(data && data.variantId, 60);
+  const mode = str(data && data.mode, 20) || "full";
+  if (!profileId || !variantId) throw fail("invalid-argument", "Choose an exam and a paper.");
+  if (!["full", "subject", "topic"].includes(mode)) throw fail("invalid-argument", "Unknown test mode.");
+
+  const profileSnap = await db.collection("examProfiles").doc(profileId).get();
+  if (!profileSnap.exists) throw fail("not-found", "This exam is not available.");
+  const profile = profileSnap.data();
+  if (!profile.enabled) throw fail("failed-precondition", "This exam is switched off at the moment.");
+  const variant = (profile.variants || []).find((v) => v.id === variantId);
+  if (!variant || variant.enabled === false) throw fail("not-found", "This paper is not available.");
+
+  // One attempt at a time. Attempts whose time has run out are closed now.
+  const open = await db.collection("examSessions")
+      .where("userId", "==", uid).where("status", "==", ACTIVE).limit(10).get();
+  for (const doc of open.docs) {
+    const t = engine.catchUp(sessionTiming(doc.data()), now);
+    if (t.expired) {
+      await finalise(db, uid, doc.id, "timeout", now);
+    } else {
+      throw fail("failed-precondition",
+          "You already have an exam in progress. Resume it or submit it first.",
+          {activeSessionId: doc.id});
+    }
+  }
+
+  let plan;
+  try {
+    plan = engine.planSections(profile, variant, {
+      mode,
+      sectionId: str(data.sectionId, 60),
+      topic: str(data.topic, 120),
+      count: data.count,
+    });
+  } catch (e) {
+    throw fail(e.code || "invalid-argument", e.message);
+  }
+
+  const tags = Array.from(new Set([...(profile.questionTags || []), "ALL"])).slice(0, 10);
+  const pools = await Promise.all(plan.sections.map((s) => loadPool(db, s.subjects, tags)));
+  const picked = engine.pickQuestions(plan.sections, pools, {
+    rand: secureRand,
+    difficultyMix: mode === "full" ? profile.difficultyMix || null : null,
+  });
+  const timing = engine.finaliseTiming(picked, now);
+  if (timing.total === 0) {
+    throw fail("failed-precondition",
+        "There are no published questions for this paper yet. Try another subject or check back later.");
+  }
+
+  const ids = timing.sections.flatMap((s) => s.ids);
+  const docs = await db.getAll(...ids.map((id) => db.collection("examQuestions").doc(id)));
+  const byId = new Map(docs.filter((d) => d.exists).map((d) => [d.id, d.data()]));
+
+  const questions = [];
+  const sectionQuestionIds = {};
+  const sectional = profile.navigation && profile.navigation.mode === "sectional";
+  timing.sections.forEach((s, si) => {
+    let list = s.ids.filter((id) => byId.has(id));
+    if (profile.shuffleQuestions === false) list = list.slice().sort();
+    list.forEach((id) => {
+      const q = byId.get(id);
+      let options = (q.options || []).map((o) => ({id: String(o.id), text: String(o.text || "")}));
+      if (profile.shuffleOptions) options = engine.shuffle(options, secureRand);
+      questions.push({
+        id,
+        sectionIndex: si,
+        subject: q.subject || "",
+        topic: q.topic || "",
+        difficulty: q.difficulty || "",
+        statement: String(q.statement || ""),
+        options,
+        image: q.image || null,
+        sourceType: q.sourceType || "original",
+      });
+    });
+    const key = sectional ? String(si) : "0";
+    sectionQuestionIds[key] = (sectionQuestionIds[key] || []).concat(list);
+  });
+
+  const sections = timing.sections.map((s) => ({
+    id: s.id, name: s.name, count: s.count, required: s.required,
+    minutes: s.minutes, marks: s.marks, negative: s.negative,
+  }));
+  const firstEnd = now + (sectional ? sections[0].minutes : timing.totalMinutes) * engine.MINUTE;
+  const endsAt = sectional ? engine.catchUp({sectional, sections, currentSection: 0, sectionEndsAtMs: firstEnd}, now).endsAtMs : firstEnd;
+
+  const ref = db.collection("examSessions").doc();
+  await ref.create({
+    userId: uid,
+    status: ACTIVE,
+    profileId,
+    variantId,
+    exam: profile.exam || "",
+    profileName: profile.name || "",
+    shortName: profile.shortName || profile.name || "",
+    variantName: variant.name || "",
+    layout: profile.layout || "cbt",
+    officialFormat: profile.officialFormat || "",
+    navigation: profile.navigation || {mode: "free"},
+    scoringVerified: !!profile.scoringVerified,
+    profileVersion: profile.version || "",
+    mode,
+    sectionId: plan.sections.length === 1 && mode !== "full" ? plan.sections[0].id : null,
+    topic: mode === "topic" ? plan.sections[0].topic : null,
+    sectional: !!sectional,
+    sections,
+    totalQuestions: questions.length,
+    requiredQuestions: timing.required,
+    shortened: timing.shortened,
+    durationMinutes: timing.totalMinutes,
+    questions,
+    sectionQuestionIds,
+    currentSection: 0,
+    startedAt: Timestamp.fromMillis(now),
+    sectionEndsAt: Timestamp.fromMillis(firstEnd),
+    endsAt: Timestamp.fromMillis(endsAt),
+    answers: {},
+    marked: {},
+    visited: {},
+    current: 0,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  return {sessionId: ref.id, serverNow: now};
+}
+
+async function loadPool(db, subjects, tags) {
+  const seen = new Map();
+  for (const subject of subjects || []) {
+    const snap = await db.collection("examQuestions")
+        .where("subject", "==", subject)
+        .where("status", "==", "published")
+        .where("exams", "array-contains-any", tags)
+        .select("topic", "difficulty")
+        .get();
+    snap.docs.forEach((d) => seen.set(d.id, {id: d.id, topic: d.get("topic"), difficulty: d.get("difficulty")}));
+  }
+  return Array.from(seen.values());
+}
+
+// ── sync (load / resume) ─────────────────────────────────────────────
+
+async function syncExam(db, uid, data, now = Date.now()) {
+  const sessionId = str(data && data.sessionId, 60);
+  if (!sessionId) throw fail("invalid-argument", "Missing exam id.");
+  const ref = db.collection("examSessions").doc(sessionId);
+
+  const outcome = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.get("userId") !== uid) throw fail("not-found", "Exam not found.");
+    const s = snap.data();
+    if (s.status !== ACTIVE) return {finalise: false, data: s};
+    const t = engine.catchUp(sessionTiming(s), now);
+    if (t.finalisable) return {finalise: true};
+    if (t.currentSection !== (s.currentSection || 0)) {
+      const patch = {
+        currentSection: t.currentSection,
+        sectionEndsAt: Timestamp.fromMillis(t.sectionEndsAtMs),
+        endsAt: Timestamp.fromMillis(t.endsAtMs),
+      };
+      tx.update(ref, patch);
+      return {finalise: false, data: {...s, ...patch}};
+    }
+    return {finalise: false, data: s};
+  });
+
+  if (outcome.finalise) {
+    await finalise(db, uid, sessionId, "timeout", now);
+    const fresh = await ref.get();
+    return {serverNow: now, session: publicSession(sessionId, fresh.data())};
+  }
+  return {serverNow: now, session: publicSession(sessionId, outcome.data)};
+}
+
+function publicSession(id, s) {
+  return {
+    id,
+    ...s,
+    startedAt: ms(s.startedAt),
+    endsAt: ms(s.endsAt),
+    sectionEndsAt: ms(s.sectionEndsAt),
+    submittedAt: ms(s.submittedAt),
+    createdAt: ms(s.createdAt),
+    updatedAt: ms(s.updatedAt),
+  };
+}
+
+// ── leave a section (sectional papers) ───────────────────────────────
+
+async function advanceSection(db, uid, data, now = Date.now()) {
+  const sessionId = str(data && data.sessionId, 60);
+  const from = Number(data && data.fromSection);
+  if (!sessionId || !Number.isInteger(from)) throw fail("invalid-argument", "Missing section.");
+  const ref = db.collection("examSessions").doc(sessionId);
+  const result = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.get("userId") !== uid) throw fail("not-found", "Exam not found.");
+    const s = snap.data();
+    if (s.status !== ACTIVE) return {status: s.status};
+    const t = engine.advance(sessionTiming(s), from, now);
+    if (t.finalisable) return {finalise: true};
+    tx.update(ref, {
+      currentSection: t.currentSection,
+      sectionEndsAt: Timestamp.fromMillis(t.sectionEndsAtMs),
+      endsAt: Timestamp.fromMillis(t.endsAtMs),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return {
+      status: ACTIVE,
+      currentSection: t.currentSection,
+      sectionEndsAt: t.sectionEndsAtMs,
+      endsAt: t.endsAtMs,
+      expired: t.expired,
+    };
+  });
+  if (result.finalise) {
+    await finalise(db, uid, sessionId, "timeout", now);
+    return {serverNow: now, status: SUBMITTED};
+  }
+  return {serverNow: now, ...result};
+}
+
+// ── submit ───────────────────────────────────────────────────────────
+
+async function submitExam(db, uid, data, now = Date.now()) {
+  const sessionId = str(data && data.sessionId, 60);
+  if (!sessionId) throw fail("invalid-argument", "Missing exam id.");
+  const reason = data && data.reason === "timeout" ? "timeout" : "manual";
+  const resultId = await finalise(db, uid, sessionId, reason, now);
+  return {resultId, serverNow: now};
+}
+
+// Scores and closes a session exactly once. Safe to call repeatedly: a second
+// call returns the existing result id.
+async function finalise(db, uid, sessionId, reason, now) {
+  const ref = db.collection("examSessions").doc(sessionId);
+  const resultRef = db.collection("examResults").doc(sessionId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.get("userId") !== uid) throw fail("not-found", "Exam not found.");
+    const s = snap.data();
+    if (s.status === SUBMITTED) return s.resultId || sessionId;
+
+    const keyRefs = s.questions.map((q) => db.collection("examAnswerKeys").doc(q.id));
+    const keySnaps = keyRefs.length ? await tx.getAll(...keyRefs) : [];
+    const keys = {};
+    keySnaps.forEach((k) => {
+      if (k.exists) keys[k.id] = {correct: String(k.get("correct")), explanation: k.get("explanation") || ""};
+    });
+
+    const {summary, review} = engine.score(s, keys);
+    const startedAt = ms(s.startedAt);
+    const endsAt = ms(s.endsAt);
+    const finishedAt = Math.min(now, endsAt);
+    const timeUsedSec = Math.max(0, Math.round((finishedAt - startedAt) / 1000));
+
+    tx.set(resultRef, {
+      userId: uid,
+      sessionId,
+      profileId: s.profileId,
+      variantId: s.variantId,
+      exam: s.exam,
+      profileName: s.profileName,
+      shortName: s.shortName,
+      variantName: s.variantName,
+      layout: s.layout,
+      mode: s.mode,
+      sectionId: s.sectionId || null,
+      topic: s.topic || null,
+      scoringVerified: !!s.scoringVerified,
+      shortened: !!s.shortened,
+      requiredQuestions: s.requiredQuestions || summary.totalQuestions,
+      durationMinutes: s.durationMinutes,
+      timeUsedSec,
+      submitReason: reason,
+      startedAt: s.startedAt,
+      submittedAt: Timestamp.fromMillis(now),
+      createdAt: FieldValue.serverTimestamp(),
+      ...summary,
+    });
+    tx.set(resultRef.collection("detail").doc("review"), {userId: uid, questions: review});
+    tx.update(ref, {
+      status: SUBMITTED,
+      submittedAt: Timestamp.fromMillis(now),
+      submitReason: reason,
+      resultId: sessionId,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return sessionId;
+  });
+}
+
+module.exports = {startExam, syncExam, advanceSection, submitExam, finalise, publicSession};

@@ -1,0 +1,40 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "firebase-emulators",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "-y",
+        "firebase-tools@latest",
+        "emulators:start",
+        "--project",
+        "demo-fwf",
+        "--only",
+        "auth,firestore,functions"
+      ],
+      "env": {
+        "JAVA_HOME": "C:\\Program Files\\Eclipse Adoptium\\jre-21.0.13.10002-hotspot",
+        "JAVA_TOOL_OPTIONS": "-Djdk.net.unixdomain.tmpdir=C:\\Users\\Public"
+      },
+      "port": 8080
+    },
+    {
+      "name": "web-emulated",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8082"
+      ],
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_EMULATORS": "1",
+        "BROWSER": "none",
+        "CI": "1"
+      },
+      "port": 8082
+    }
+  ]
+}

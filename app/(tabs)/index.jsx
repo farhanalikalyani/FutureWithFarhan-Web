@@ -31,6 +31,7 @@ const MODULES = [
   { id: "notes", label: "Notes", desc: "Study material", icon: "document-text-outline", route: "/notes", color: "#173746" },
   { id: "mcqs", label: "MCQs", desc: "Practice questions", icon: "help-circle-outline", route: "/mcqs", color: "#8B5CF6" },
   { id: "mocktests", label: "Tests", desc: "Timed mock exams", icon: "clipboard-outline", route: "/mocktests", color: "#F7652A" },
+  { id: "simulator", label: "Exam Simulator", desc: "NET, ECAT, MDCAT, FAST, NTS", icon: "timer-outline", route: "/simulator", color: "#1F6FB2" },
   { id: "papers", label: "Past Papers", desc: "By year and exam", icon: "archive-outline", route: "/papers", color: "#E5A00D" },
   { id: "videos", label: "Videos", desc: "Video lectures", icon: "play-circle-outline", route: "/videos", color: "#EC4899" },
   { id: "merit", label: "Merit Calculator", desc: "Check your aggregate", icon: "calculator-outline", route: "/merit", color: "#14B8A6" },
@@ -49,7 +50,7 @@ const MODULES = [
 
 const MODE_IDS = {
   study: ["notes", "papers", "videos", "exams", "mentor"],
-  test: ["mcqs", "mocktests", "results", "merit"],
+  test: ["simulator", "mcqs", "mocktests", "results", "merit"],
 };
 
 // Author is only set where the attribution is well documented. Please verify before launch.

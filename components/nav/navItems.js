@@ -18,6 +18,7 @@ export const NAV_GROUPS = [
   {
     id: "practice", title: "Practice", color: "#8B5CF6",
     items: [
+      { name: "simulator", label: "Exam Simulator", icon: "timer", desc: "Exam-style NET, ECAT, MDCAT, FAST and NTS papers" },
       { name: "mcqs", label: "MCQs", icon: "help-circle", desc: "Practice questions with explanations" },
       { name: "mocktests", label: "Tests", icon: "clipboard", desc: "Timed mock tests from the question bank" },
     ],
@@ -61,7 +62,7 @@ export const MOBILE_TABS = [
 
 // Screens that count as "learning" for Continue Learning
 export const LEARNING_ROUTES = [
-  "notes", "papers", "videos", "exams", "mcqs", "mocktests",
+  "notes", "papers", "videos", "exams", "simulator", "mcqs", "mocktests",
   "mentor", "universities", "merit", "scholarships", "career",
 ];
 

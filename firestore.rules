@@ -96,5 +96,60 @@ service cloud.firestore {
       );
       allow delete: if isAdmin();
     }
+
+    // ── Exam Simulator ────────────────────────────────────────────
+    // Profiles: any signed-in student reads; only admins change them.
+    match /examProfiles/{profileId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // Question bank and answer keys: admins only. Students receive questions
+    // (never answers) inside their own exam session, written by Cloud Functions.
+    match /examQuestions/{questionId} {
+      allow read, write: if isAdmin();
+    }
+    match /examAnswerKeys/{questionId} {
+      allow read, write: if isAdmin();
+    }
+    // Topic names per subject (no questions), for choosing a topic test.
+    match /examMeta/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // Sessions are created and closed only by Cloud Functions. The student may
+    // record answers, review marks and visits while the attempt is active and
+    // before the current section's deadline (plus 5 seconds for writes in
+    // flight), and may only answer questions in the current section.
+    match /examSessions/{sessionId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, delete: if false;
+      allow update: if isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == "active"
+        && request.time < resource.data.sectionEndsAt + duration.value(5, 's')
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(["answers", "marked", "visited", "current", "updatedAt"])
+        && request.resource.data.answers is map
+        && request.resource.data.marked is map
+        && request.resource.data.visited is map
+        && request.resource.data.answers.diff(resource.data.answers).affectedKeys()
+             .hasOnly(resource.data.sectionQuestionIds[string(resource.data.currentSection)]);
+    }
+
+    // Results are written only by Cloud Functions.
+    match /examResults/{resultId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+
+      match /detail/{docId} {
+        allow read: if isAuthenticated() &&
+          (resource.data.userId == request.auth.uid || isAdmin());
+        allow write: if false;
+      }
+    }
   }
 }
