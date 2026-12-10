@@ -40,10 +40,13 @@ export const SUBJECTS = {
   "islamiyat": "Islamiyat / Ethics",
   "pak-studies": "Pakistan Studies",
   "general-knowledge": "General Knowledge",
+  "current-affairs": "Current Affairs",
+  "everyday-science": "Everyday Science",
+  "urdu": "Urdu",
 };
 
 // Exam tags a question can carry. "ALL" means usable by every exam.
-export const EXAM_TAGS = ["ALL", "NET", "ECAT", "MDCAT", "NAT", "GAT", "FAST", "COMSATS"];
+export const EXAM_TAGS = ["ALL", "NET", "ECAT", "MDCAT", "NAT", "GAT", "FAST", "COMSATS", "CSS", "PPSC", "FPSC"];
 
 export const DIFFICULTIES = ["easy", "medium", "hard"];
 
@@ -78,6 +81,8 @@ const COMSATS_SOURCES = [
 ];
 
 const sec = (id, name, subjects, count, extra = {}) => ({ id, name, subjects, count, ...extra });
+
+const PRACTICE_SUBJECTS = ["general-knowledge", "current-affairs", "pak-studies", "islamiyat", "english", "urdu", "everyday-science", "math", "analytical"];
 
 const CBT_INSTRUCTIONS = [
   "Answer by clicking an option. Your answer is saved as soon as you select it.",
@@ -443,7 +448,56 @@ export const DEFAULT_PROFILES = [
     sources: COMSATS_SOURCES,
     variants: NAT_VARIANTS.map((v) => ({ ...v, sections: v.sections.map((s) => ({ ...s })) })),
   },
+  // ─────────────── CSS and PPSC (FWF practice formats) ───────────────
+  // Carried over from the old Tests screen. These are NOT the official
+  // patterns: FWF has not verified the CSS MPT or PPSC test formats, so every
+  // rule below is an FWF practice default that admins can change.
+  practiceProfile({
+    id: "css-practice", exam: "CSS", shortName: "CSS", order: 7,
+    name: "CSS practice set (FWF format)",
+    conductedBy: "the Federal Public Service Commission (FPSC)",
+    category: "Civil service practice",
+    questionTags: ["CSS", "FPSC"],
+  }),
+  practiceProfile({
+    id: "ppsc-practice", exam: "PPSC", shortName: "PPSC", order: 8,
+    name: "PPSC practice set (FWF format)",
+    conductedBy: "the Punjab Public Service Commission (PPSC)",
+    category: "Public service practice",
+    questionTags: ["PPSC"],
+  }),
 ];
+
+// A timed mixed-subject practice set, the format the old Tests screen used.
+function practiceProfile(p) {
+  return {
+    ...p,
+    layout: "cbt",
+    officialFormat: "FWF practice format, not the official exam pattern",
+    practiceFormat: true,
+    enabled: true,
+    version: PROFILES_VERSION,
+    lastChecked: "2026-12-11",
+    optionsPerQuestion: 4,
+    marksPerQuestion: 1,
+    negativeMarks: 0,
+    scoringVerified: false,
+    navigation: { mode: "free", allowBack: true, allowReview: true, allowClear: true },
+    shuffleQuestions: true,
+    shuffleOptions: false,
+    facts: [
+      { label: "Format", value: "FWF practice set: mixed questions, 1 minute each", status: "unverified" },
+      { label: "Marking", value: "1 mark per correct answer, no negative marking (FWF default)", status: "unverified" },
+      { label: "Official pattern", value: "Not modelled. Check the conducting body's website for the real test pattern.", status: "unverified" },
+    ],
+    instructions: CBT_INSTRUCTIONS,
+    sources: [],
+    variants: [
+      { id: "set30", name: "Practice set: 30 questions", durationMinutes: 30, sections: [sec("mixed", "Mixed questions", PRACTICE_SUBJECTS, 30)] },
+      { id: "set60", name: "Long practice set: 60 questions", durationMinutes: 60, sections: [sec("mixed", "Mixed questions", PRACTICE_SUBJECTS, 60)] },
+    ],
+  };
+}
 
 // ── helpers shared by the student and admin screens ──
 

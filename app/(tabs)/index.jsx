@@ -3,7 +3,8 @@ import { View, Text, Image, ScrollView, Pressable, StyleSheet, useWindowDimensio
 import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { doc, getDoc, setDoc, collection, getDocs, query, where, orderBy, limit } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, getDocs, query, orderBy, limit } from "firebase/firestore";
+import { loadTestHistory } from "../../firebase/exam";
 import { db } from "../../firebase/config";
 import ThemeToggle from "../../components/ui/ThemeToggle";
 import { useAuth } from "../../context/AuthContext";
@@ -121,14 +122,14 @@ export default function Dashboard() {
     if (!user) { setLoading(false); return; }
     const [p, r, n, u, sc, v] = await Promise.allSettled([
       getDoc(doc(db, "users", user.uid)),
-      getDocs(query(collection(db, "testResults"), where("userId", "==", user.uid), limit(300))),
+      loadTestHistory(user.uid),
       getDocs(query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(4))),
       getDocs(query(collection(db, "universities"), limit(40))),
       getDocs(query(collection(db, "scholarships"), limit(40))),
       getVisits(user.uid),
     ]);
     if (p.status === "fulfilled" && p.value.exists()) setProfile(p.value.data());
-    if (r.status === "fulfilled") setResults(r.value.docs.map((d) => d.data()));
+    if (r.status === "fulfilled") setResults(r.value);
     if (n.status === "fulfilled") setUpdates(n.value.docs.map((d) => ({ id: d.id, ...d.data() })));
     const dl = [];
     if (u.status === "fulfilled") dl.push(...deadlinesFrom(u.value.docs, "Admission", "/universities"));

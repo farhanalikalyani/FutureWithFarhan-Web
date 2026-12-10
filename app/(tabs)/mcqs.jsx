@@ -3,16 +3,28 @@ import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
-import { logQuestion } from "../../utils/activityLog";
 import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
-import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
-import { db } from "../../firebase/config";
+import { getPracticeQuestions, checkPracticeAnswer, examErrorMessage } from "../../firebase/exam";
+import MathText from "../../components/exam/MathText";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 
-const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "PPSC", "General"];
+// Practice uses the Exam Simulator's question bank. Answers stay on the server
+// and are checked one at a time (functions/exam/practice.js).
+const CATEGORIES = [
+  { label: "All", tag: null },
+  { label: "MDCAT", tag: "MDCAT" },
+  { label: "ECAT", tag: "ECAT" },
+  { label: "NUST NET", tag: "NET" },
+  { label: "NTS", tag: "NAT" },
+  { label: "FAST", tag: "FAST" },
+  { label: "CSS", tag: "CSS" },
+  { label: "PPSC", tag: "PPSC" },
+  { label: "General", tag: "ALL" },
+];
+const DIFF_COLOR = { easy: Colors.success, hard: Colors.error };
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function MCQsScreen() {
@@ -25,7 +37,9 @@ export default function MCQsScreen() {
   const [subject, setSubject] = useState("All");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState({});
-  const [revealed, setRevealed] = useState({});
+  const [revealed, setRevealed] = useState({}); // id -> { correct, correctOption, explanation }
+  const [checking, setChecking] = useState({});
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => { loadMCQs(); }, [category, user]);
 
@@ -34,21 +48,17 @@ export default function MCQsScreen() {
     setSelected({});
     setRevealed({});
     setSubject("All");
+    setLoadError("");
     try {
-      let q;
-      if (category === "All") {
-        q = query(collection(db, "mcqs"), orderBy("createdAt", "desc"));
-      } else {
-        q = query(collection(db, "mcqs"), where("category", "==", category));
-      }
-      const snapshot = await getDocs(q);
-      setMcqs(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+      const tag = (CATEGORIES.find((c) => c.label === category) || {}).tag || null;
+      setMcqs(user ? await getPracticeQuestions({ tag }) : []);
       if (user) {
         const bms = await getUserBookmarks(user.uid, "mcq").catch(() => []);
         setSavedIds(new Set(bms.map((b) => b.itemId)));
       }
     } catch (e) {
       console.log("MCQs error:", e);
+      setLoadError(examErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -63,38 +73,44 @@ export default function MCQsScreen() {
     setSavedIds(next);
     try {
       if (isSaved) await removeBookmark(user.uid, mcq.id);
-      else await addBookmark(user.uid, { id: mcq.id, type: "mcq", title: mcq.question?.slice(0, 80) || "MCQ", category: mcq.category || mcq.subject || "" });
+      else await addBookmark(user.uid, { id: mcq.id, type: "mcq", title: mcq.statement?.slice(0, 80) || "MCQ", category: mcq.subjectLabel || "" });
     } catch (e) {
       setSavedIds(savedIds);
     }
   }
 
-  function handleAnswer(id, i) {
-    if (revealed[id]) return;
-    setSelected((p) => ({ ...p, [id]: i }));
-    setRevealed((p) => ({ ...p, [id]: true }));
-    const picked = mcqs.find((x) => x.id === id);
-    if (picked) logQuestion(user ? user.uid : null, picked.subject, i === picked.correctAnswer);
+  // The server checks the answer and records it in today's activity.
+  async function handleAnswer(id, optionId) {
+    if (revealed[id] || checking[id]) return;
+    setSelected((p) => ({ ...p, [id]: optionId }));
+    setChecking((p) => ({ ...p, [id]: true }));
+    try {
+      const res = await checkPracticeAnswer(id, optionId);
+      setRevealed((p) => ({ ...p, [id]: res }));
+    } catch (e) {
+      setSelected((p) => { const n = { ...p }; delete n[id]; return n; });
+      notify("Answer not checked", examErrorMessage(e));
+    } finally {
+      setChecking((p) => { const n = { ...p }; delete n[id]; return n; });
+    }
   }
 
   const subjects = useMemo(() => {
-    const s = new Set(mcqs.map((m) => m.subject).filter(Boolean));
+    const s = new Set(mcqs.map((m) => m.subjectLabel).filter(Boolean));
     return ["All", ...Array.from(s)];
   }, [mcqs]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return mcqs.filter((m) => {
-      const matchSub = subject === "All" || m.subject === subject;
-      const matchQ = !q || m.question?.toLowerCase().includes(q) || m.subject?.toLowerCase().includes(q);
+      const matchSub = subject === "All" || m.subjectLabel === subject;
+      const matchQ = !q || m.statement?.toLowerCase().includes(q) || m.subjectLabel?.toLowerCase().includes(q)
+        || m.topic?.toLowerCase().includes(q);
       return matchSub && matchQ;
     });
   }, [mcqs, subject, search]);
 
-  const score = Object.keys(revealed).filter((id) => {
-    const m = mcqs.find((x) => x.id === id);
-    return m && selected[id] === m.correctAnswer;
-  }).length;
+  const score = Object.values(revealed).filter((r) => r.correct).length;
 
   const total = Object.keys(revealed).length;
 
@@ -142,7 +158,7 @@ export default function MCQsScreen() {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
-          {CATEGORIES.map((cat) => (
+          {CATEGORIES.map(({ label: cat }) => (
             <Pressable
               key={cat}
               style={({ hovered, focused }) => [
@@ -185,6 +201,11 @@ export default function MCQsScreen() {
 
         {loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
+        ) : loadError ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyTitle}>Questions could not load</Text>
+            <Text style={styles.emptySubtitle}>{loadError}</Text>
+          </View>
         ) : filtered.length === 0 ? (
           <View style={styles.emptyBox}>
             <View style={styles.emptyIconWrap}>
@@ -203,15 +224,13 @@ export default function MCQsScreen() {
                     <Text style={styles.qNum}>Q{index + 1}</Text>
                   </View>
                   <View style={styles.mcqMeta}>
-                    <Text style={styles.mcqMetaText}>{mcq.subject} • {mcq.category}</Text>
+                    <Text style={styles.mcqMetaText}>{mcq.subjectLabel} • {mcq.topic}</Text>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                      {mcq.difficulty && (
-                        <Text style={[styles.diffText, {
-                          color: mcq.difficulty === "Easy" ? Colors.success : mcq.difficulty === "Hard" ? Colors.error : Colors.warning,
-                        }]}>
-                          {mcq.difficulty}
+                      {mcq.difficulty ? (
+                        <Text style={[styles.diffText, { color: DIFF_COLOR[mcq.difficulty] || Colors.warning }]}>
+                          {mcq.difficulty.charAt(0).toUpperCase() + mcq.difficulty.slice(1)}
                         </Text>
-                      )}
+                      ) : null}
                       <Pressable
                         onPress={() => toggleBookmark(mcq)}
                         accessibilityRole="button"
@@ -224,12 +243,14 @@ export default function MCQsScreen() {
                   </View>
                 </View>
 
-                <Text style={styles.question}>{mcq.question}</Text>
+                {mcq.sourceType === "sample" ? <Text style={styles.sampleTag}>FWF sample question (for testing)</Text> : null}
+                <MathText style={styles.question}>{mcq.statement}</MathText>
 
-                {(mcq.options || []).map((opt, i) => {
-                  const isSelected = selected[mcq.id] === i;
-                  const isRevealed = !!revealed[mcq.id];
-                  const isCorrect = i === mcq.correctAnswer;
+                {(mcq.options || []).map((opt) => {
+                  const isSelected = selected[mcq.id] === opt.id;
+                  const result = revealed[mcq.id];
+                  const isRevealed = !!result;
+                  const isCorrect = isRevealed && opt.id === result.correctOption;
 
                   let bg = Colors.background;
                   let border = Colors.border;
@@ -242,7 +263,7 @@ export default function MCQsScreen() {
 
                   return (
                     <Pressable
-                      key={i}
+                      key={opt.id}
                       style={({ hovered, focused }) => [
                         styles.option,
                         { backgroundColor: bg, borderColor: border },
@@ -250,30 +271,31 @@ export default function MCQsScreen() {
                         focused && focusRing,
                         webPress,
                       ]}
-                      onPress={() => handleAnswer(mcq.id, i)}
-                      disabled={isRevealed}
+                      onPress={() => handleAnswer(mcq.id, opt.id)}
+                      disabled={isRevealed || !!checking[mcq.id]}
                       accessibilityRole="button"
-                      accessibilityLabel={`Option ${String.fromCharCode(65 + i)}: ${opt}`}
+                      accessibilityLabel={`Option ${opt.id}: ${opt.text}`}
                     >
                       <View style={[styles.optLetter, { borderColor: border, backgroundColor: (isSelected || (isRevealed && isCorrect)) ? border : "transparent" }]}>
                         <Text style={[styles.optLetterText, { color: (isSelected || (isRevealed && isCorrect)) ? "#FFFFFF" : color }]}>
-                          {String.fromCharCode(65 + i)}
+                          {opt.id}
                         </Text>
                       </View>
-                      <Text style={[styles.optText, { color }]}>{opt}</Text>
+                      <View style={{ flex: 1 }}><MathText style={[styles.optText, { color }]}>{opt.text}</MathText></View>
+                      {isSelected && checking[mcq.id] ? <ActivityIndicator size="small" color={Colors.orange} /> : null}
                       {isRevealed && isCorrect && <Ionicons name="checkmark-circle" size={18} color={Colors.success} />}
                       {isRevealed && isSelected && !isCorrect && <Ionicons name="close-circle" size={18} color={Colors.error} />}
                     </Pressable>
                   );
                 })}
 
-                {revealed[mcq.id] && mcq.explanation ? (
+                {revealed[mcq.id] && revealed[mcq.id].explanation ? (
                   <View style={styles.explanationBox}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
                       <Ionicons name="bulb-outline" size={16} color={Colors.info} />
                       <Text style={styles.explanationTitle}>Explanation</Text>
                     </View>
-                    <Text style={styles.explanationText}>{mcq.explanation}</Text>
+                    <MathText style={styles.explanationText}>{revealed[mcq.id].explanation}</MathText>
                   </View>
                 ) : null}
               </View>
@@ -341,7 +363,8 @@ const styles = StyleSheet.create({
   option: { flexDirection: "row", alignItems: "center", padding: 12, borderRadius: 12, borderWidth: 1.5, gap: 10, marginBottom: 8 },
   optLetter: { width: 28, height: 28, borderRadius: 8, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   optLetterText: { fontSize: 13, fontFamily: Fonts.bold },
-  optText: { flex: 1, fontSize: 14, fontFamily: Fonts.regular },
+  optText: { flex: 1, fontSize: 14, fontFamily: Fonts.regular, textAlign: "left" },
+  sampleTag: { alignSelf: "flex-start", fontSize: 11, fontFamily: Fonts.semiBold, color: Colors.warning, marginBottom: 6 },
   explanationBox: { marginTop: 12, backgroundColor: Colors.info + "10", borderRadius: 12, padding: 12, borderWidth: 1, borderColor: Colors.info + "30" },
   explanationTitle: { fontSize: 13, fontFamily: Fonts.semiBold, color: Colors.info },
   explanationText: { fontSize: 13, fontFamily: Fonts.regular, color: Colors.textPrimary, lineHeight: 20 },

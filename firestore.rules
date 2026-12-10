@@ -15,13 +15,20 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Users — students read/update own profile (cannot elevate isAdmin); admins can manage users
+    // Fields only an admin may set on a user profile.
+    function privilegedUserFields() {
+      return ['isAdmin', 'isPremium'];
+    }
+
+    // Users — students read/update own profile but cannot grant themselves
+    // admin or premium; admins can manage users.
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId) &&
-        (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false);
+        request.resource.data.get('isAdmin', false) == false &&
+        request.resource.data.get('isPremium', false) == false;
       allow update: if (isOwner(userId) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin'])) || isAdmin();
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedUserFields())) || isAdmin();
       allow delete: if isAdmin();
     }
 
@@ -36,9 +43,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Old MCQ bank. Its questions now live in examQuestions with the answers in
+    // examAnswerKeys; students practise through Cloud Functions. Admins only, and
+    // nothing may put an answer back into this readable-by-design collection.
     match /mcqs/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && !('correctAnswer' in request.resource.data)
+        && !('explanation' in request.resource.data);
     }
 
     match /videos/{docId} {
@@ -68,29 +80,68 @@ service cloud.firestore {
       allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
     }
 
-    // Community — authenticated can create/read, owner or admin can delete
+    // Community — signed-in users post as themselves. The author (or an
+    // admin) edits their own post but cannot change who wrote it. Anyone
+    // signed in may like a post, which only adds one to the like count.
+    function validPost(d) {
+      return d.keys().hasOnly(['title', 'content', 'category', 'authorName', 'authorId', 'createdAt', 'likes', 'replies'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+        && d.content is string && d.content.size() > 0 && d.content.size() <= 5000
+        && d.get('category', 'General') is string && d.get('category', 'General').size() <= 40
+        && d.get('authorName', '') is string && d.get('authorName', '').size() <= 100;
+    }
     match /community/{postId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() &&
-        request.resource.data.authorId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.authorId == request.auth.uid
+        && validPost(request.resource.data)
+        && request.resource.data.get('likes', 0) == 0
+        && request.resource.data.get('replies', 0) == 0;
       allow update: if isAuthenticated() && (
-        resource.data.authorId == request.auth.uid ||
         isAdmin() ||
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'replies'])
+        (resource.data.authorId == request.auth.uid
+          && request.resource.data.authorId == resource.data.authorId
+          && request.resource.data.get('likes', 0) == resource.data.get('likes', 0)
+          && request.resource.data.get('replies', 0) == resource.data.get('replies', 0)
+          && validPost(request.resource.data)) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+          && request.resource.data.likes == resource.data.get('likes', 0) + 1)
       );
-      allow delete: if resource.data.authorId == request.auth.uid || isAdmin();
+      allow delete: if isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin());
     }
 
-    // Locker — only the owner can access their own documents
+    // Locker — only the owner can access their own documents, and a document
+    // can never be handed to another user.
+    function validLockerDoc(d) {
+      return d.keys().hasOnly(['title', 'type', 'url', 'description', 'date', 'userId', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+        && d.url is string && d.url.size() > 0 && d.url.size() <= 2000
+        && d.get('type', '') is string && d.get('type', '').size() <= 40
+        && d.get('description', '') is string && d.get('description', '').size() <= 2000
+        && d.get('date', '') is string && d.get('date', '').size() <= 40;
+    }
     match /locker/{docId} {
       allow read, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && validLockerDoc(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && validLockerDoc(request.resource.data);
     }
 
-    // Test results — students create own, can read own, admin reads all
+    // AI Mentor daily usage: kept by Cloud Functions; a student may read their own.
+    match /aiUsage/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if false;
+    }
+
+    // Results from the old Tests screen. They were scored in the browser, so no
+    // new ones may be written; students keep reading their own as history.
+    // New results are examResults, written only by Cloud Functions.
     match /testResults/{docId} {
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow create: if false;
       allow read: if isAuthenticated() && (
         resource.data.userId == request.auth.uid || isAdmin()
       );

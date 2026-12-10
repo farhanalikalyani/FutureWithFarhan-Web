@@ -13,6 +13,8 @@
 const crypto = require("crypto");
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const engine = require("./engine");
+const {activityPatch} = require("./practice");
+const {subjectLabel} = require("./subjects");
 
 const ACTIVE = "active";
 const SUBMITTED = "submitted";
@@ -331,6 +333,19 @@ async function finalise(db, uid, sessionId, reason, now) {
       ...summary,
     });
     tx.set(resultRef.collection("detail").doc("review"), {userId: uid, questions: review});
+
+    // Count the test in the student's daily activity (dashboard progress).
+    const bySubject = {};
+    (summary.topics || []).forEach((t) => {
+      const label = subjectLabel(t.subject);
+      const v = bySubject[label] || (bySubject[label] = {answered: 0, correct: 0});
+      v.answered += t.attempted || 0;
+      v.correct += t.correct || 0;
+    });
+    tx.set(db.collection("users").doc(uid), {
+      ...activityPatch(bySubject, now, {tests: FieldValue.increment(1)}),
+      testsCompleted: FieldValue.increment(1),
+    }, {merge: true});
     tx.update(ref, {
       status: SUBMITTED,
       submittedAt: Timestamp.fromMillis(now),

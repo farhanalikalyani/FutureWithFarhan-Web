@@ -4,11 +4,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import app from "../../firebase/config";
 
-const functions = getFunctions();
+const functions = getFunctions(app);
 const claudeChat = httpsCallable(functions, "claudeChat");
 
-const SYSTEM_PROMPT = "You are a friendly AI Mentor for Pakistani students aged 16-25. Your name is FWF Mentor. Help with MDCAT, ECAT, NTS, CSS, scholarships, career guidance, and study planning. Be encouraging and practical. Keep responses concise and helpful. Use simple English with occasional Urdu words to feel relatable.";
+// The mentor's instructions, model and daily limit live on the server (functions/mentor.js).
 
 const SUGGESTIONS = [
   "How do I prepare for MDCAT?",
@@ -29,6 +30,7 @@ export default function AIMentorScreen() {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [remaining, setRemaining] = useState(null);
   const scrollRef = useRef(null);
 
   async function sendMessage(text) {
@@ -45,8 +47,8 @@ export default function AIMentorScreen() {
       // Call secure Firebase Function — API key never exposed
       const result = await claudeChat({
         messages: updatedMessages.map(m => ({ role: m.role, text: m.text })),
-        systemPrompt: SYSTEM_PROMPT,
       });
+      if (typeof result.data?.remaining === "number") setRemaining(result.data.remaining);
 
       const aiText = result.data?.text || "Sorry, I couldn't get a response. Please try again.";
       setMessages(prev => [
@@ -58,6 +60,11 @@ export default function AIMentorScreen() {
       let errorMessage = "Sorry, something went wrong. Please try again.";
       if (error.code === "functions/unauthenticated") {
         errorMessage = "Please log in to use AI Mentor.";
+      } else if (error.code === "functions/resource-exhausted" || error.code === "functions/invalid-argument") {
+        errorMessage = error.message;
+        if (error.code === "functions/resource-exhausted") setRemaining(0);
+      } else if (error.code === "functions/failed-precondition" || error.code === "functions/unavailable") {
+        errorMessage = error.message;
       } else if (error.code === "functions/internal") {
         errorMessage = "AI service is temporarily unavailable. Please try again later.";
       }
@@ -87,7 +94,9 @@ export default function AIMentorScreen() {
             <Text style={styles.headerTitle}>FWF AI Mentor</Text>
             <View style={styles.onlineRow}>
               <View style={styles.onlineDot} />
-              <Text style={styles.onlineText}>Always here to guide you</Text>
+              <Text style={styles.onlineText}>
+                {remaining === null ? "Always here to guide you" : remaining + " messages left today"}
+              </Text>
             </View>
           </View>
         </View>

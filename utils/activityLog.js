@@ -21,50 +21,8 @@ function write(uid, patch) {
   });
 }
 
-// One MCQ answered
-export function logQuestion(uid, subject, correct) {
-  const hit = correct ? 1 : 0;
-  const s = cleanSubject(subject);
-  return write(uid, {
-    activity: {
-      [dayKey()]: {
-        questions: increment(1),
-        correct: increment(hit),
-        subjects: { [s]: { answered: increment(1), correct: increment(hit) } },
-      },
-    },
-  });
-}
-
-// Per-subject totals for a finished test (skipped questions are not counted)
-export function subjectBreakdown(questions, answers) {
-  const out = {};
-  (questions || []).forEach((q) => {
-    const a = answers ? answers[q.id] : undefined;
-    if (a === undefined || a === null) return;
-    const s = cleanSubject(q.subject);
-    if (!out[s]) out[s] = { answered: 0, correct: 0 };
-    out[s].answered += 1;
-    if (a === q.correctAnswer) out[s].correct += 1;
-  });
-  return out;
-}
-
-// A finished mock test
-export function logTest(uid, questions, answers) {
-  const by = subjectBreakdown(questions, answers);
-  let answered = 0;
-  let correct = 0;
-  const subjects = {};
-  Object.keys(by).forEach((k) => {
-    answered += by[k].answered;
-    correct += by[k].correct;
-    subjects[k] = { answered: increment(by[k].answered), correct: increment(by[k].correct) };
-  });
-  const day = { questions: increment(answered), correct: increment(correct), tests: increment(1) };
-  if (answered > 0) day.subjects = subjects;
-  return write(uid, { activity: { [dayKey()]: day } });
-}
+// Answered questions and finished tests are recorded by the Cloud Functions
+// (functions/exam/practice.js and handlers.js) in the same shape.
 
 // A note, paper or video opened
 export function logOpen(uid, info) {

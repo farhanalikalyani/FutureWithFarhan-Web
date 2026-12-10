@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   listExamQuestions, getAnswerKey, saveExamQuestion, deleteExamQuestion,
-  importExamQuestions, setExamQuestionStatus,
+  importExamQuestions, setExamQuestionStatus, countLegacyMcqs, migrateLegacyMcqs,
 } from "../../firebase/exam";
 import { SUBJECTS, EXAM_TAGS, DIFFICULTIES } from "../../constants/examProfiles";
 import { SAMPLE_QUESTIONS } from "../../constants/sampleExamQuestions";
@@ -21,7 +21,7 @@ import MathText from "../../components/exam/MathText";
 const EMPTY = {
   statement: "", options: ["", "", "", ""], correct: "A", explanation: "",
   subject: "math", topic: "", difficulty: "medium", exams: ["ALL"],
-  image: "", source: "", sourceType: "original", status: "published",
+  image: "", source: "", sourceType: "original", status: "published", usage: "both",
 };
 
 const JSON_EXAMPLE = JSON.stringify([{
@@ -96,7 +96,7 @@ export default function AdminExamQuestions() {
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/admin"))} accessibilityRole="button" accessibilityLabel="Back" style={webPress}>
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </Pressable>
-        <Text style={st.headerTitle}>Exam Question Bank{items ? ` (${items.length})` : ""}</Text>
+        <Text style={st.headerTitle}>Question Bank{items ? ` (${items.length})` : ""}</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <HeadBtn icon="cloud-upload-outline" label="Import" onPress={() => setImportOpen(true)} />
           <HeadBtn icon="add" label="Add" onPress={() => setForm({ ...EMPTY })} />
@@ -111,6 +111,7 @@ export default function AdminExamQuestions() {
       </View>
 
       <ScrollView contentContainerStyle={st.page}>
+        <LegacyMcqPanel onMoved={load} />
         {!items ? <ActivityIndicator color={Colors.primary} /> : shown.length === 0 ? (
           <Text style={st.p}>No questions match. Use Add or Import, or load the FWF sample questions from Import.</Text>
         ) : shown.map((q) => (
@@ -122,7 +123,9 @@ export default function AdminExamQuestions() {
               <Tag text={(q.exams || []).join(", ")} />
               <Tag text={q.status} color={q.status === "published" ? Colors.success : Colors.textMuted} />
               <Tag text={SOURCE_TYPES[q.sourceType] || q.sourceType} color={q.sourceType === "sample" ? Colors.warning : undefined} />
+              {q.usage === "exam" ? <Tag text="exams only" color={Colors.info} /> : null}
             </View>
+            {(q.reviewNotes || []).map((n) => <Text key={n} style={[st.small, { color: Colors.warning, marginBottom: 4 }]}>Needs review: {n}</Text>)}
             <MathText style={st.q}>{q.statement}</MathText>
             <View style={[st.row, { gap: 14 }]}>
               {(q.options || []).map((o) => <MathText key={o.id} style={st.small}>{`${o.id}. ${o.text}`}</MathText>)}
@@ -139,6 +142,58 @@ export default function AdminExamQuestions() {
 
       {form && <QuestionForm form={form} setForm={setForm} onDone={() => { setForm(null); load(); }} />}
       {importOpen && <ImportPanel onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); load(); }} />}
+    </View>
+  );
+}
+
+// Moves the old MCQ bank (collection "mcqs", which held answers students could
+// read) into this bank. Shown only while old MCQs still hold answers.
+function LegacyMcqPanel({ onMoved }) {
+  const [info, setInfo] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [done, setDone] = useState(null);
+
+  useEffect(() => { countLegacyMcqs().then(setInfo).catch(() => setInfo(null)); }, []);
+
+  async function run() {
+    setBusy(true);
+    try {
+      const r = await migrateLegacyMcqs(setProgress);
+      setDone(r);
+      setInfo(await countLegacyMcqs());
+      onMoved();
+    } catch (e) {
+      notify("Move stopped", e.message + " Questions moved so far are safe; run it again to continue.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!info || (info.waiting === 0 && !done)) return null;
+  return (
+    <View style={[st.panel, shadowSm, { borderLeftWidth: 4, borderLeftColor: done && info.waiting === 0 ? Colors.success : Colors.warning }]}>
+      <Text style={st.q}>Old MCQ bank</Text>
+      {info.waiting > 0 ? (
+        <>
+          <Text style={st.p}>
+            {info.waiting} of {info.total} MCQs in the old bank still store their answers where students could read them.
+            Moving them copies each question here (same id, so bookmarks keep working), stores the answer separately,
+            and removes the answer and explanation from the old copy. Questions with a subject the app does not recognise
+            arrive as drafts marked "Needs review".
+          </Text>
+          <SmallBtn icon="swap-horizontal-outline" label={busy ? "Moving…" : "Move them into the question bank"} primary onPress={busy ? undefined : run} />
+          {busy && progress ? <Text style={st.small}>Checked {progress.checked}, moved {progress.moved}…</Text> : null}
+        </>
+      ) : null}
+      {done ? (
+        <View style={{ marginTop: 8 }}>
+          <Text style={st.p}>
+            Moved {done.moved} ({done.drafts} as drafts to review). {done.alreadyMoved} were already moved. {done.skipped.length} could not be moved.
+          </Text>
+          {done.skipped.slice(0, 20).map((x) => <Text key={x.id} style={st.small}>• {x.preview || x.id}: {x.reason}</Text>)}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -201,7 +256,7 @@ function QuestionForm({ form, setForm, onDone }) {
           ))}
           {form.options.length < 6 && <SmallBtn icon="add" label="Add option" onPress={() => set("options", [...form.options, ""])} />}
 
-          <Text style={st.label}>Explanation (shown only after submission)</Text>
+          <Text style={st.label}>Explanation (shown after the exam is submitted, or after answering in practice)</Text>
           <TextInput value={form.explanation} onChangeText={(v) => set("explanation", v)} multiline style={[st.input, { minHeight: 60 }]} accessibilityLabel="Explanation" />
 
           <Text style={st.label}>Subject</Text>
@@ -229,6 +284,8 @@ function QuestionForm({ form, setForm, onDone }) {
           <TextInput value={form.source} onChangeText={(v) => set("source", v)} style={st.input} accessibilityLabel="Source" />
           <Text style={st.label}>Status</Text>
           <Chips options={[["published", "Published"], ["draft", "Draft"]]} value={[form.status]} onToggle={(k) => set("status", k)} />
+          <Text style={st.label}>Use in</Text>
+          <Chips options={[["both", "MCQ practice and exams"], ["exam", "Exams only (answer never shown in practice)"]]} value={[form.usage || "both"]} onToggle={(k) => set("usage", k)} />
         </ScrollView>
       </View>
     </Modal>

@@ -1,8 +1,8 @@
-import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, ActivityIndicator, Pressable, Platform } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { collection, getDocs, query, where, orderBy, limit } from "firebase/firestore";
-import { db } from "../../firebase/config";
+import { useRouter } from "expo-router";
+import { loadTestHistory } from "../../firebase/exam";
 import { useAuth } from "../../context/AuthContext";
 import { RefreshableScrollView } from "../../components/ui/PullToRefresh";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -11,6 +11,7 @@ import { Fonts } from "../../constants/fonts";
 
 export default function ResultsScreen() {
   const { user } = useAuth();
+  const router = useRouter();
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -19,14 +20,7 @@ export default function ResultsScreen() {
 
   async function loadResults() {
     try {
-      const q = query(
-        collection(db, "testResults"),
-        where("userId", "==", user.uid),
-        orderBy("createdAt", "desc"),
-        limit(30)
-      );
-      const snap = await getDocs(q);
-      setResults(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      setResults(await loadTestHistory(user.uid));
     } catch (e) {
       console.log("Results error:", e);
     } finally {
@@ -35,13 +29,16 @@ export default function ResultsScreen() {
     }
   }
 
-  const avgScore = results.length > 0
-    ? Math.round(results.reduce((sum, r) => sum + r.score, 0) / results.length)
+  // Averages use server-scored tests only; older device-scored tests are listed but not counted.
+  const verified = results.filter((r) => r.verified);
+  const avgScore = verified.length > 0
+    ? Math.round(verified.reduce((sum, r) => sum + r.score, 0) / verified.length)
     : 0;
 
-  const bestScore = results.length > 0
-    ? Math.max(...results.map(r => r.score))
+  const bestScore = verified.length > 0
+    ? Math.max(...verified.map(r => r.score))
     : 0;
+  const dateOf = (r) => (r.createdAt?.toDate ? r.createdAt.toDate().toLocaleDateString() : r.date || "");
 
   return (
     <View style={styles.container}>
@@ -59,10 +56,10 @@ export default function ResultsScreen() {
           contentContainerStyle={{ padding: 16, maxWidth: 1120, width: "100%", alignSelf: "center" }}
         >
           {/* Summary Cards */}
-          {results.length > 0 && (
+          {verified.length > 0 && (
             <View style={styles.summaryRow}>
               {[
-                { label: "Tests Taken", value: results.length, icon: "clipboard-outline", color: Colors.primary },
+                { label: "Tests Taken", value: verified.length, icon: "clipboard-outline", color: Colors.primary },
                 { label: "Average Score", value: `${avgScore}%`, icon: "stats-chart-outline", color: Colors.info },
                 { label: "Best Score", value: `${bestScore}%`, icon: "trophy-outline", color: Colors.gold },
               ].map((stat, i) => (
@@ -81,20 +78,29 @@ export default function ResultsScreen() {
             <EmptyState
               icon="clipboard-outline"
               title="No Tests Yet"
-              subtitle="Take your first mock test to see your results here!"
+              subtitle="Take a test in the Exam Simulator to see your results here!"
             />
           ) : (
             results.map((result, i) => {
               const scoreColor = result.score >= 70 ? Colors.success
                 : result.score >= 50 ? Colors.warning : Colors.error;
               return (
-                <View key={result.id} style={styles.resultCard}>
+                <Pressable
+                  key={result.id}
+                  style={({ hovered }) => [styles.resultCard, hovered && result.route && { opacity: 0.9 }, result.route && Platform.OS === "web" && { cursor: "pointer" }]}
+                  onPress={result.route ? () => router.push(result.route) : undefined}
+                  disabled={!result.route}
+                  accessibilityRole={result.route ? "button" : undefined}
+                  accessibilityLabel={result.route ? `Open result: ${result.examName}` : undefined}
+                >
                   <View style={[styles.scoreCircle, { borderColor: scoreColor }]}>
                     <Text style={[styles.scoreNum, { color: scoreColor }]}>{result.score}%</Text>
                   </View>
                   <View style={styles.resultInfo}>
                     <Text style={styles.resultExam}>{result.examName}</Text>
-                    <Text style={styles.resultDate}>{result.date}</Text>
+                    <Text style={styles.resultDate}>
+                      {dateOf(result)}{result.verified ? ` · ${result.scoreLabel}` : " · Older test, scored on the device (not verified)"}
+                    </Text>
                     <View style={styles.resultStats}>
                       <Text style={[styles.resultStat, { color: Colors.success }]}>
                         ✓ {result.correct} correct
@@ -112,7 +118,7 @@ export default function ResultsScreen() {
                       {result.score >= 70 ? "Excellent" : result.score >= 50 ? "Good" : "Practice"}
                     </Text>
                   </View>
-                </View>
+                </Pressable>
               );
             })
           )}

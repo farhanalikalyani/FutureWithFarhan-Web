@@ -186,9 +186,13 @@ export default function ExamStart() {
             </Text>
           )}
           <Text style={st.warnText}>• This is an FWF practice simulation. It is not affiliated with {profile.conductedBy}.</Text>
+          {profile.practiceFormat ? (
+            <Text style={st.warnText}>• This paper uses an FWF practice format, not the official test pattern. Its timing and marking are FWF defaults.</Text>
+          ) : null}
         </View>
 
         <Text style={st.h2}>Official sources</Text>
+        {!(profile.sources || []).length ? <Text style={st.note}>None listed: this format is not based on an official source.</Text> : null}
         {(profile.sources || []).map((s, i) => (
           <Pressable key={i} onPress={() => Linking.openURL(s.url)} accessibilityRole="link" style={({ focused }) => [pointer, focused && focus]}>
             <Text style={st.link}>{s.label}</Text>

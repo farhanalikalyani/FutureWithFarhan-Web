@@ -179,6 +179,11 @@ async function main() {
     const n = (await root.collection("examResults").where("sessionId", "==", net.sessionId).get()).size;
     assert(n === 1, "duplicate results: " + n);
   });
+  await check("a submitted exam counts in the student's daily activity", async () => {
+    const u = (await root.doc("users/" + aliceUid).get()).data();
+    const today = (u.activity || {})[new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10)] || {};
+    assert(today.tests === 1 && today.questions >= 1 && u.testsCompleted >= 1, JSON.stringify({ today, t: u.testsCompleted }));
+  });
   await check("answer review is available after submission and has explanations", async () => {
     const rv = (await getDoc(doc(alice.db, "examResults", resultId, "detail", "review"))).data();
     assert(rv.questions.length === qs.length && rv.questions[0].correct && "explanation" in rv.questions[0], "review incomplete");
@@ -270,6 +275,14 @@ async function main() {
     for (const [p, v] of [["nts-nat", "ics"], ["comsats-nat", "im"]]) {
       const r = await alice.start({ profileId: p, variantId: v, mode: "full" });
       await alice.submit({ sessionId: r.sessionId });
+    }
+  });
+  await check("CSS and PPSC practice sets start, with scoring marked unverified", async () => {
+    for (const p of ["css-practice", "ppsc-practice"]) {
+      const r = await alice.start({ profileId: p, variantId: "set30", mode: "full" });
+      const { resultId: rid } = await alice.submit({ sessionId: r.sessionId });
+      const res = (await getDoc(doc(alice.db, "examResults", rid))).data();
+      assert(res.scoringVerified === false, p + " claims verified scoring");
     }
   });
   await check("a disabled profile (GAT) cannot be started", async () => {

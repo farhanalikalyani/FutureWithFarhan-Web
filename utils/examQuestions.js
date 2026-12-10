@@ -13,11 +13,12 @@
 //   "image": "https://...",                    // optional
 //   "source": "FWF original",                  // where it came from
 //   "sourceType": "original",                  // sample | original | past-paper
-//   "status": "published"                      // published | draft
+//   "status": "published",                     // published | draft
+//   "usage": "both"                            // both (practice and exams) | exam (exams only)
 // }
 //
 // CSV import: a header row with
-// statement,optionA,optionB,optionC,optionD,optionE,correct,explanation,subject,topic,difficulty,exams,image,source,sourceType,status
+// statement,optionA,optionB,optionC,optionD,optionE,correct,explanation,subject,topic,difficulty,exams,image,source,sourceType,status,usage
 // "exams" holds several tags separated by | (for example NET|ECAT).
 //
 // Maths: write LaTeX between $...$ (inline) or $$...$$ (display).
@@ -33,7 +34,7 @@ export const SOURCE_TYPES = {
 export const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 export const CSV_HEADER =
-  "statement,optionA,optionB,optionC,optionD,optionE,correct,explanation,subject,topic,difficulty,exams,image,source,sourceType,status";
+  "statement,optionA,optionB,optionC,optionD,optionE,correct,explanation,subject,topic,difficulty,exams,image,source,sourceType,status,usage";
 
 const clean = (v) => (v == null ? "" : String(v).trim());
 
@@ -83,6 +84,9 @@ export function normaliseQuestion(raw) {
   const status = clean(raw.status || "published").toLowerCase();
   if (!["published", "draft"].includes(status)) errors.push("status must be published or draft");
 
+  const usage = clean(raw.usage || "both").toLowerCase();
+  if (!["both", "exam"].includes(usage)) errors.push("usage must be both or exam");
+
   const image = clean(raw.image);
   if (image && !/^https:\/\//.test(image)) errors.push("image must be an https:// link");
 
@@ -99,6 +103,9 @@ export function normaliseQuestion(raw) {
     source,
     sourceType,
     status,
+    usage,
+    // Saving through the editor or an import clears notes left by the migration.
+    reviewNotes: [],
   };
   if (raw.id && /^[A-Za-z0-9_-]{1,60}$/.test(String(raw.id))) question.id = String(raw.id);
   return { question, errors };

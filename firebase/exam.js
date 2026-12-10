@@ -17,6 +17,9 @@ const fnStart = call("examStart");
 const fnSync = call("examSync");
 const fnAdvance = call("examAdvanceSection");
 const fnSubmit = call("examSubmit");
+const fnPracticeList = call("practiceList");
+const fnPracticeCheck = call("practiceCheck");
+const fnMigrate = httpsCallable(functions, "migrateLegacyMcqs", { timeout: 120000 });
 
 // Turns a Functions error into a message a student can act on.
 export function examErrorMessage(e) {
@@ -95,7 +98,83 @@ export async function getActiveSessions(uid) {
   });
 }
 
+// ── MCQ practice (same bank; answers are checked on the server) ──
+
+// tag: an exam tag such as "MDCAT" (null for all); subject: a subject key or null.
+export async function getPracticeQuestions({ tag = null, subject = null } = {}) {
+  const res = await fnPracticeList({ tag, subject });
+  return res.data.questions || [];
+}
+
+// Returns { correct, correctOption, explanation }.
+export async function checkPracticeAnswer(id, answer) {
+  return (await fnPracticeCheck({ id, answer })).data;
+}
+
+// Admin: moves the old "mcqs" bank, 200 at a time. onProgress gets running totals.
+export async function migrateLegacyMcqs(onProgress) {
+  const total = { checked: 0, moved: 0, drafts: 0, alreadyMoved: 0, skipped: [] };
+  let after = null;
+  do {
+    const r = (await fnMigrate({ after })).data;
+    total.checked += r.checked;
+    total.moved += r.moved;
+    total.drafts += r.drafts;
+    total.alreadyMoved += r.alreadyMoved;
+    total.skipped.push(...r.skipped);
+    if (onProgress) onProgress({ ...total });
+    after = r.next;
+  } while (after);
+  return total;
+}
+
+// Admin: how many old MCQs still hold their answer in the readable bank.
+export async function countLegacyMcqs() {
+  const snap = await getDocs(query(collection(db, "mcqs"), limit(2000)));
+  const waiting = snap.docs.filter((d) => d.get("correctAnswer") !== undefined).length;
+  return { total: snap.size, waiting };
+}
+
 // ── results ──
+
+// One history for Results and Home: server-scored Exam Simulator results,
+// then older tests from the previous Tests screen. Those were scored in the
+// browser, so they are marked unverified.
+export async function loadTestHistory(uid) {
+  const [verified, legacy] = await Promise.all([
+    getMyExamResults(uid).catch(() => []),
+    getDocs(query(collection(db, "testResults"), where("userId", "==", uid), limit(300)))
+      .then((snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+      .catch(() => []),
+  ]);
+  const fromExam = verified.map((r) => ({
+    id: r.id,
+    verified: true,
+    examName: r.shortName && r.variantName ? `${r.shortName}: ${r.variantName}` : (r.profileName || "Exam"),
+    mode: r.mode,
+    // Percentage of marks when the official scheme is known. Otherwise the share
+    // of all questions answered correctly (accuracy would flatter skipped papers).
+    score: Math.max(0, Math.round(r.scoringVerified
+      ? r.percentage
+      : (r.totalQuestions ? (100 * (r.correct || 0)) / r.totalQuestions : 0)) || 0),
+    scoreLabel: r.scoringVerified ? "Score" : "Questions correct (official marking not verified)",
+    total: r.totalQuestions || 0,
+    correct: r.correct || 0,
+    wrong: r.incorrect || 0,
+    skipped: r.unattempted || 0,
+    createdAt: r.submittedAt,
+    route: `/exam-result?id=${r.id}`,
+  }));
+  const fromLegacy = legacy.map((r) => ({
+    ...r,
+    verified: false,
+    score: Number(r.score) || 0,
+    scoreLabel: "Score",
+    route: null,
+  }));
+  const ms = (t) => (t?.toMillis ? t.toMillis() : 0);
+  return [...fromExam, ...fromLegacy].sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+}
 
 export async function getMyExamResults(uid) {
   const snap = await getDocs(query(collection(db, "examResults"), where("userId", "==", uid), limit(200)));

@@ -7,7 +7,7 @@ import {
 
 // ─── DASHBOARD STATS ──────────────────────────────────────
 export async function getDashboardStats() {
-  const cols = ["users","notes","pastPapers","mcqs","videos","scholarships","notifications","universities","community","testResults"];
+  const cols = ["users","notes","pastPapers","examQuestions","videos","scholarships","notifications","universities","community","testResults","examResults"];
   const results = await Promise.all(
     cols.map(c => getDocs(query(collection(db, c), limit(1000))).catch(() => ({ size: 0 })))
   );
@@ -48,16 +48,7 @@ export async function getAllPastPapers() {
 export async function updatePastPaper(id, data) { await updateDoc(doc(db, "pastPapers", id), data); }
 export async function deletePastPaper(id) { await deleteDoc(doc(db, "pastPapers", id)); }
 
-// ─── MCQs ─────────────────────────────────────────────────
-export async function addMCQAdmin(data) {
-  return await addDoc(collection(db, "mcqs"), { ...data, createdAt: serverTimestamp() });
-}
-export async function getAllMCQs() {
-  const snap = await getDocs(query(collection(db, "mcqs"), orderBy("createdAt", "desc"), limit(500)));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}
-export async function updateMCQ(id, data) { await updateDoc(doc(db, "mcqs", id), data); }
-export async function deleteMCQAdmin(id) { await deleteDoc(doc(db, "mcqs", id)); }
+// MCQs: see the question bank helpers in firebase/exam.js.
 
 // ─── VIDEOS ───────────────────────────────────────────────
 export async function addVideoAdmin(data) {
