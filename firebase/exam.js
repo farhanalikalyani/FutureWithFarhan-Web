@@ -5,11 +5,12 @@
 import {
   collection, doc, getDoc, getDocs, query, where, limit, orderBy,
   updateDoc, setDoc, writeBatch, serverTimestamp, deleteField, arrayUnion,
-  waitForPendingWrites,
+  waitForPendingWrites, documentId, deleteDoc,
 } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import app, { db } from "./config";
+import app, { db, auth } from "./config";
 import { DEFAULT_PROFILES } from "../constants/examProfiles";
+import { LIVE_ONLY_FIELDS } from "../utils/examProfileValidate";
 
 const functions = getFunctions(app);
 const call = (name) => httpsCallable(functions, name, { timeout: 30000 });
@@ -247,6 +248,92 @@ export async function saveExamProfile(profile) {
   await setDoc(doc(db, "examProfiles", id), { ...rest, updatedAt: serverTimestamp() });
 }
 
+// Switching a live profile on or off is an operational switch, not a content
+// change, so it does not go through review.
+export async function setExamProfileEnabled(id, enabled) {
+  await updateDoc(doc(db, "examProfiles", id), { enabled: !!enabled, updatedAt: serverTimestamp() });
+}
+
+// ── admin: profile revisions (examProfileDrafts) ──
+
+function profileContent(p) {
+  const out = { ...p };
+  LIVE_ONLY_FIELDS.forEach((k) => { delete out[k]; });
+  delete out.id;
+  return out;
+}
+
+export async function getProfileDrafts() {
+  const snap = await getDocs(collection(db, "examProfileDrafts"));
+  const out = {};
+  snap.docs.forEach((d) => { out[d.id] = { id: d.id, ...d.data() }; });
+  return out;
+}
+
+// Saves a revision. Any edit of a verified revision sends it back to review.
+export async function saveProfileDraft(profile, previous) {
+  const prev = (previous && previous.workflow) || {};
+  const status = prev.status === "verified" || prev.status === "review" ? "review" : "draft";
+  await setDoc(doc(db, "examProfileDrafts", profile.id), {
+    ...profileContent(profile),
+    workflow: {
+      status,
+      baseRevision: prev.baseRevision ?? (previous && previous.revision) ?? null,
+      history: [...(prev.history || []), historyEntry(previous && previous.workflow ? "edited" : "created", status)].slice(-30),
+      updatedBy: actor(),
+    },
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function setProfileDraftStatus(id, status, note) {
+  const ref = doc(db, "examProfileDrafts", id);
+  const patch = {
+    "workflow.status": status,
+    "workflow.history": arrayUnion(historyEntry("status", status, note)),
+    updatedAt: serverTimestamp(),
+  };
+  if (status === "verified") {
+    patch["workflow.verifiedBy"] = actor();
+    patch["workflow.verifiedAt"] = new Date().toISOString();
+    patch["workflow.verifyNote"] = String(note || "").slice(0, 300);
+  } else {
+    patch["workflow.verifiedBy"] = deleteField();
+    patch["workflow.verifiedAt"] = deleteField();
+    patch["workflow.verifyNote"] = deleteField();
+  }
+  await updateDoc(ref, patch);
+}
+
+export async function discardProfileDraft(id) {
+  await deleteDoc(doc(db, "examProfileDrafts", id));
+}
+
+// Replaces the live profile with a verified revision. Attempts already running
+// keep the rules they started with. A new profile starts switched off.
+export async function publishProfileDraft(id) {
+  const [dSnap, lSnap] = await Promise.all([getDoc(doc(db, "examProfileDrafts", id)), getDoc(doc(db, "examProfiles", id))]);
+  if (!dSnap.exists()) throw new Error("This revision no longer exists.");
+  const d = dSnap.data();
+  if (d.workflow?.status !== "verified") throw new Error("Only a verified revision can be published.");
+  const live = lSnap.exists() ? lSnap.data() : null;
+  const batch = writeBatch(db);
+  batch.set(doc(db, "examProfiles", id), {
+    ...profileContent(d),
+    enabled: live ? !!live.enabled : false,
+    revision: ((live && live.revision) || 0) + 1,
+    publishedAt: serverTimestamp(),
+    publishedBy: actor(),
+    verifiedBy: d.workflow.verifiedBy || null,
+    verifiedAt: d.workflow.verifiedAt || null,
+    verifyNote: d.workflow.verifyNote || "",
+    workflow: { history: [...(d.workflow.history || []), historyEntry("status", "published")].slice(-30) },
+    updatedAt: serverTimestamp(),
+  });
+  batch.delete(doc(db, "examProfileDrafts", id));
+  await batch.commit();
+}
+
 // ── admin: question bank ──
 
 export async function listExamQuestions({ subject, exam, status, max = 300 } = {}) {
@@ -268,11 +355,32 @@ export async function getAnswerKey(id) {
 
 // Saves a question and its key together. `q` is a validated question
 // (see utils/examQuestions.js). Returns the id.
+// Who did it, for the review history.
+function actor() {
+  const u = auth.currentUser;
+  return { uid: u ? u.uid : "", name: (u && (u.displayName || u.email)) || "admin" };
+}
+
+function historyEntry(action, status, note) {
+  const a = actor();
+  return { action, status, by: a.uid, byName: a.name, at: new Date().toISOString(), ...(note ? { note: String(note).slice(0, 300) } : {}) };
+}
+
+// Saving an edit sends the question back for review: an earlier verification
+// was of the old text, so it no longer counts.
 export async function saveExamQuestion(q, id) {
   const ref = id ? doc(db, "examQuestions", id) : doc(collection(db, "examQuestions"));
   const batch = writeBatch(db);
   const { correct, explanation, ...pub } = q;
-  batch.set(ref, { ...pub, updatedAt: serverTimestamp(), ...(id ? {} : { createdAt: serverTimestamp() }) }, { merge: true });
+  batch.set(ref, {
+    ...pub,
+    updatedAt: serverTimestamp(),
+    updatedBy: actor(),
+    verifiedAt: deleteField(),
+    verifiedBy: deleteField(),
+    history: arrayUnion(historyEntry(id ? "edited" : "created", pub.status)),
+    ...(id ? {} : { createdAt: serverTimestamp(), createdBy: actor() }),
+  }, { merge: true });
   batch.set(doc(db, "examAnswerKeys", ref.id), { correct, explanation: explanation || "", updatedAt: serverTimestamp() });
   await batch.commit();
   await addTopics([q]);
@@ -312,7 +420,15 @@ export async function importExamQuestions(questions, onProgress) {
     questions.slice(i, i + 200).forEach((q) => {
       const ref = q.id ? doc(db, "examQuestions", q.id) : doc(collection(db, "examQuestions"));
       const { correct, explanation, id, ...pub } = q;
-      batch.set(ref, { ...pub, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
+      batch.set(ref, {
+        ...pub,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        createdBy: actor(),
+        verifiedAt: deleteField(),
+        verifiedBy: deleteField(),
+        history: arrayUnion(historyEntry("imported", pub.status)),
+      }, { merge: true });
       batch.set(doc(db, "examAnswerKeys", ref.id), { correct, explanation: explanation || "", updatedAt: serverTimestamp() });
     });
     await batch.commit();
@@ -323,9 +439,50 @@ export async function importExamQuestions(questions, onProgress) {
   return done;
 }
 
-export async function setExamQuestionStatus(id, status) {
-  await updateDoc(doc(db, "examQuestions", id), { status, updatedAt: serverTimestamp() });
+// One step of the review workflow: draft -> review -> verified -> published.
+// Verifying records who checked it; going back before "verified" removes that.
+function statusPatch(status, note) {
+  const patch = { status, updatedAt: serverTimestamp(), history: arrayUnion(historyEntry("status", status, note)) };
+  if (status === "verified") {
+    patch.verifiedAt = serverTimestamp();
+    patch.verifiedBy = actor();
+  }
+  if (status === "draft" || status === "review") {
+    patch.verifiedAt = deleteField();
+    patch.verifiedBy = deleteField();
+  }
+  if (status === "published") {
+    patch.publishedAt = serverTimestamp();
+    patch.publishedBy = actor();
+  }
+  return patch;
 }
+
+export async function setExamQuestionStatus(id, status, note) {
+  await updateDoc(doc(db, "examQuestions", id), statusPatch(status, note));
+}
+
+export async function setExamQuestionsStatus(ids, status, note) {
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = writeBatch(db);
+    ids.slice(i, i + 400).forEach((id) => batch.update(doc(db, "examQuestions", id), statusPatch(status, note)));
+    await batch.commit();
+  }
+}
+
+// Reads documents by id, 30 at a time (the limit for an "in" query).
+async function getByIds(col, ids) {
+  const out = {};
+  const list = Array.from(new Set(ids));
+  for (let i = 0; i < list.length; i += 30) {
+    const snap = await getDocs(query(collection(db, col), where(documentId(), "in", list.slice(i, i + 30))));
+    snap.docs.forEach((d) => { out[d.id] = d.data(); });
+  }
+  return out;
+}
+
+export const getAnswerKeys = (ids) => getByIds("examAnswerKeys", ids);
+export const getQuestionStats = (ids) => getByIds("examQuestionStats", ids);
 
 // ── admin: statistics ──
 

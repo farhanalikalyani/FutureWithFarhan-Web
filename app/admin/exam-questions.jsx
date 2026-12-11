@@ -7,11 +7,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   listExamQuestions, getAnswerKey, saveExamQuestion, deleteExamQuestion,
-  importExamQuestions, setExamQuestionStatus, countLegacyMcqs, migrateLegacyMcqs,
+  importExamQuestions, setExamQuestionStatus, setExamQuestionsStatus, countLegacyMcqs, migrateLegacyMcqs,
+  getAnswerKeys, getQuestionStats,
 } from "../../firebase/exam";
 import { SUBJECTS, EXAM_TAGS, DIFFICULTIES } from "../../constants/examProfiles";
 import { SAMPLE_QUESTIONS } from "../../constants/sampleExamQuestions";
-import { normaliseQuestion, parseImport, SOURCE_TYPES, LETTERS, CSV_HEADER } from "../../utils/examQuestions";
+import {
+  normaliseQuestion, parseImport, SOURCE_TYPES, LETTERS, CSV_HEADER, QUESTION_STATUSES, qualityIssues, statementKey,
+} from "../../utils/examQuestions";
 import { notify, confirmAction } from "../../utils/notify";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
@@ -21,8 +24,20 @@ import MathText from "../../components/exam/MathText";
 const EMPTY = {
   statement: "", options: ["", "", "", ""], correct: "A", explanation: "",
   subject: "math", topic: "", difficulty: "medium", exams: ["ALL"],
-  image: "", source: "", sourceType: "original", status: "published", usage: "both",
+  image: "", source: "", sourceType: "original", status: "review", usage: "both",
 };
+
+const STATUS_COLOR = { draft: Colors.textMuted, review: Colors.warning, verified: Colors.info, published: Colors.success };
+
+// What each status can move to, with the button shown for it.
+const NEXT_STEPS = {
+  draft: [["review", "Send for review", "send-outline"]],
+  review: [["verified", "Verify", "shield-checkmark-outline"], ["draft", "Back to draft", "arrow-undo-outline"]],
+  verified: [["published", "Publish", "eye-outline"], ["review", "Back to review", "arrow-undo-outline"]],
+  published: [["verified", "Unpublish", "eye-off-outline"]],
+};
+
+const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString() : "");
 
 const JSON_EXAMPLE = JSON.stringify([{
   statement: "If $f(x)=x^2$, then $f'(3)$ is",
@@ -43,11 +58,23 @@ export default function AdminExamQuestions() {
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(null); // { id?, ...fields }
   const [importOpen, setImportOpen] = useState(false);
+  const [problemsOnly, setProblemsOnly] = useState(false);
+  const [keys, setKeys] = useState({});
+  const [stats, setStats] = useState({});
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [keysLoaded, setKeysLoaded] = useState(false);
 
   async function load() {
     setItems(null);
+    setKeysLoaded(false);
     try {
-      setItems(await listExamQuestions({ subject: subject || undefined, exam: exam || undefined, status: status || undefined }));
+      const list = await listExamQuestions({ subject: subject || undefined, exam: exam || undefined, status: status || undefined });
+      setItems(list);
+      // Answer keys and answer statistics feed the quality checks.
+      const ids = list.map((q) => q.id);
+      Promise.all([getAnswerKeys(ids), getQuestionStats(ids)])
+        .then(([k, st2]) => { setKeys(k); setStats(st2); setKeysLoaded(true); })
+        .catch((e) => notify("Error", "Could not load answer keys for the quality check: " + e.message));
     } catch (e) {
       notify("Error", "Could not load questions: " + e.message + (/index/i.test(e.message) ? "\nThis filter combination needs a Firestore index; try one filter at a time." : ""));
       setItems([]);
@@ -55,10 +82,76 @@ export default function AdminExamQuestions() {
   }
   useEffect(() => { load(); }, [subject, exam, status]);
 
+  // Quality issues per question. Duplicates are found among the loaded list.
+  const issues = useMemo(() => {
+    const firstWith = {};
+    const out = {};
+    (items || []).forEach((q) => {
+      const k = statementKey(q);
+      const dup = k && firstWith[k] && firstWith[k] !== q.id ? firstWith[k] : null;
+      if (k && !firstWith[k]) firstWith[k] = q.id;
+      out[q.id] = qualityIssues(q, { key: keysLoaded ? keys[q.id] || null : undefined, stats: stats[q.id], duplicateOf: dup });
+    });
+    return out;
+  }, [items, keys, stats, keysLoaded]);
+
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (items || []).filter((x) => !q || x.statement?.toLowerCase().includes(q) || x.topic?.toLowerCase().includes(q));
-  }, [items, search]);
+    return (items || []).filter((x) => (!q || x.statement?.toLowerCase().includes(q) || x.topic?.toLowerCase().includes(q))
+      && (!problemsOnly || (issues[x.id] || []).length > 0));
+  }, [items, search, problemsOnly, issues]);
+
+  const blocked = (q) => (issues[q.id] || []).filter((i) => i.level === "block");
+
+  async function step(item, next) {
+    if (next === "verified") {
+      if (!keysLoaded) { notify("One moment", "The answer keys are still loading for the quality check."); return; }
+      const b = blocked(item);
+      if (b.length) { notify("Fix these before verifying", b.map((x) => "• " + x.text).join("\n")); return; }
+      confirmAction(
+        "Verify this question?",
+        "Verify only after checking the statement, every option, the answer key and the explanation (and the source, for past papers). Your name is recorded.",
+        () => apply(item, next),
+        "Verify"
+      );
+      return;
+    }
+    if (next === "published" && !item.verifiedAt) { notify("Not verified", "Only verified questions can be published."); return; }
+    apply(item, next);
+  }
+
+  async function apply(item, next) {
+    try {
+      await setExamQuestionStatus(item.id, next);
+      load();
+    } catch (e) {
+      notify("Error", e.message);
+    }
+  }
+
+  // Bulk steps act on the questions currently shown (after filters and search).
+  function bulk(from, to) {
+    const list = shown.filter((q) => q.status === from);
+    const ok = to === "verified" ? list.filter((q) => blocked(q).length === 0) : list;
+    const skipped = list.length - ok.length;
+    if (!ok.length) { notify("Nothing to do", skipped ? `All ${skipped} have problems that block verification.` : "No questions shown are in that state."); return; }
+    const verb = { review: "Send for review", verified: "Verify", published: "Publish" }[to];
+    const warn = to === "verified"
+      ? " Only do this if you have checked each one: your name is recorded as the verifier."
+      : to === "published" ? " They will appear in MCQ practice and exams." : "";
+    confirmAction(`${verb} ${ok.length} question(s)?`, (skipped ? `${skipped} with blocking problems are left out.` : "") + warn, async () => {
+      setBulkBusy(true);
+      try {
+        await setExamQuestionsStatus(ok.map((q) => q.id), to);
+        await load();
+      } catch (e) {
+        notify("Error", e.message);
+      } finally {
+        setBulkBusy(false);
+      }
+    }, verb);
+  }
+  const count = (st2) => shown.filter((q) => q.status === st2).length;
 
   async function openEdit(item) {
     try {
@@ -67,6 +160,9 @@ export default function AdminExamQuestions() {
         id: item.id,
         ...EMPTY,
         ...item,
+        // An edit is checked again before it goes back to students.
+        status: item.status === "draft" ? "draft" : "review",
+        wasLive: item.status === "published",
         options: (item.options || []).map((o) => o.text),
         correct: key?.correct || "A",
         explanation: key?.explanation || "",
@@ -75,12 +171,6 @@ export default function AdminExamQuestions() {
     } catch (e) {
       notify("Error", e.message);
     }
-  }
-
-  async function togglePublish(item) {
-    const next = item.status === "published" ? "draft" : "published";
-    setItems((l) => l.map((x) => (x.id === item.id ? { ...x, status: next } : x)));
-    try { await setExamQuestionStatus(item.id, next); } catch (e) { notify("Error", e.message); load(); }
   }
 
   function remove(item) {
@@ -107,8 +197,21 @@ export default function AdminExamQuestions() {
         <TextInput value={search} onChangeText={setSearch} placeholder="Search text or topic" placeholderTextColor={Colors.textMuted} style={[st.input, { flex: 1, minWidth: 180 }]} accessibilityLabel="Search" />
         <Select label="Subject" value={subject} onChange={setSubject} options={[["", "All subjects"], ...Object.entries(SUBJECTS)]} />
         <Select label="Exam" value={exam} onChange={setExam} options={[["", "All exams"], ...EXAM_TAGS.map((t) => [t, t])]} />
-        <Select label="Status" value={status} onChange={setStatus} options={[["", "Any status"], ["published", "Published"], ["draft", "Draft"]]} />
+        <Select label="Status" value={status} onChange={setStatus} options={[["", "Any status"], ...Object.entries(QUESTION_STATUSES)]} />
+        <Pressable onPress={() => setProblemsOnly((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: problemsOnly }} style={({ focused }) => [st.select, problemsOnly && { borderColor: Colors.warning }, webPress, focused && focusRing]}>
+          <Ionicons name={problemsOnly ? "checkbox" : "square-outline"} size={15} color={problemsOnly ? Colors.warning : Colors.textSecondary} />
+          <Text style={st.selectText}>Only questions with problems</Text>
+        </Pressable>
       </View>
+      {items && items.length > 0 && (
+        <View style={[st.filters, { paddingVertical: 8 }]}>
+          <Text style={st.small}>Shown: {shown.length}. Review steps for all shown:</Text>
+          {count("draft") > 0 && <SmallBtn icon="send-outline" label={`Send ${count("draft")} draft(s) for review`} onPress={bulkBusy ? undefined : () => bulk("draft", "review")} />}
+          {count("review") > 0 && <SmallBtn icon="shield-checkmark-outline" label={`Verify ${count("review")} under review`} onPress={bulkBusy ? undefined : () => bulk("review", "verified")} />}
+          {count("verified") > 0 && <SmallBtn icon="eye-outline" label={`Publish ${count("verified")} verified`} onPress={bulkBusy ? undefined : () => bulk("verified", "published")} />}
+          {bulkBusy && <ActivityIndicator color={Colors.primary} />}
+        </View>
+      )}
 
       <ScrollView contentContainerStyle={st.page}>
         <LegacyMcqPanel onMoved={load} />
@@ -121,18 +224,25 @@ export default function AdminExamQuestions() {
               <Tag text={q.topic} />
               <Tag text={q.difficulty} />
               <Tag text={(q.exams || []).join(", ")} />
-              <Tag text={q.status} color={q.status === "published" ? Colors.success : Colors.textMuted} />
+              <Tag text={QUESTION_STATUSES[q.status] || q.status} color={STATUS_COLOR[q.status]} />
               <Tag text={SOURCE_TYPES[q.sourceType] || q.sourceType} color={q.sourceType === "sample" ? Colors.warning : undefined} />
               {q.usage === "exam" ? <Tag text="exams only" color={Colors.info} /> : null}
             </View>
-            {(q.reviewNotes || []).map((n) => <Text key={n} style={[st.small, { color: Colors.warning, marginBottom: 4 }]}>Needs review: {n}</Text>)}
+            {(issues[q.id] || []).map((x) => (
+              <Text key={x.text} style={[st.small, { color: x.level === "block" ? Colors.error : Colors.warning, marginTop: 2 }]}>
+                {x.level === "block" ? "✕ " : "! "}{x.text}
+              </Text>
+            ))}
             <MathText style={st.q}>{q.statement}</MathText>
             <View style={[st.row, { gap: 14 }]}>
               {(q.options || []).map((o) => <MathText key={o.id} style={st.small}>{`${o.id}. ${o.text}`}</MathText>)}
             </View>
+            <QuestionMeta q={q} stats={stats[q.id]} keyLetter={keys[q.id]?.correct} />
             <View style={[st.row, { marginTop: 8 }]}>
               <SmallBtn icon="create-outline" label="Edit" onPress={() => openEdit(q)} />
-              <SmallBtn icon={q.status === "published" ? "eye-off-outline" : "eye-outline"} label={q.status === "published" ? "Unpublish" : "Publish"} onPress={() => togglePublish(q)} />
+              {(NEXT_STEPS[q.status] || NEXT_STEPS.draft).map(([to, label, icon]) => (
+                <SmallBtn key={to} icon={icon} label={label} primary={to === "verified" || to === "published"} onPress={() => step(q, to)} />
+              ))}
               <SmallBtn icon="trash-outline" label="Delete" danger onPress={() => remove(q)} />
             </View>
           </View>
@@ -144,6 +254,20 @@ export default function AdminExamQuestions() {
       {importOpen && <ImportPanel onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); load(); }} />}
     </View>
   );
+}
+
+// Answer statistics and the last review step for one question.
+function QuestionMeta({ q, stats, keyLetter }) {
+  const last = (q.history || [])[(q.history || []).length - 1];
+  const lines = [];
+  if (q.verifiedBy) lines.push(`Verified by ${q.verifiedBy.name}${q.verifiedAt?.toDate ? " on " + q.verifiedAt.toDate().toLocaleDateString() : ""}`);
+  else if (last) lines.push(`${last.action === "status" ? QUESTION_STATUSES[last.status] || last.status : last.action[0].toUpperCase() + last.action.slice(1)} by ${last.byName} on ${shortDate(last.at)}`);
+  if (stats && stats.attempts) {
+    const picks = LETTERS.filter((l) => stats.picks?.[l]).map((l) => `${l}${l === keyLetter ? "✓" : ""} ${stats.picks[l]}`).join(" · ");
+    lines.push(`Answered ${stats.attempts} time(s), ${Math.round((100 * stats.correct) / stats.attempts)}% correct${picks ? " (" + picks + ")" : ""}`);
+  }
+  if (!lines.length) return null;
+  return <Text style={st.small}>{lines.join("  ·  ")}</Text>;
 }
 
 // Moves the old MCQ bank (collection "mcqs", which held answers students could
@@ -283,7 +407,12 @@ function QuestionForm({ form, setForm, onDone }) {
           <Text style={st.label}>Source / reference {form.sourceType === "past-paper" ? "(required: exam and year)" : ""}</Text>
           <TextInput value={form.source} onChangeText={(v) => set("source", v)} style={st.input} accessibilityLabel="Source" />
           <Text style={st.label}>Status</Text>
-          <Chips options={[["published", "Published"], ["draft", "Draft"]]} value={[form.status]} onToggle={(k) => set("status", k)} />
+          <Chips options={[["draft", "Draft"], ["review", "Under review"]]} value={[form.status]} onToggle={(k) => set("status", k)} />
+          <Text style={st.small}>
+            {form.wasLive
+              ? "This question is published. Saving takes it out of practice and exams until it is verified and published again."
+              : "Verify and publish from the question list after saving."}
+          </Text>
           <Text style={st.label}>Use in</Text>
           <Chips options={[["both", "MCQ practice and exams"], ["exam", "Exams only (answer never shown in practice)"]]} value={[form.usage || "both"]} onToggle={(k) => set("usage", k)} />
         </ScrollView>
@@ -315,7 +444,7 @@ function ImportPanel({ onClose, onDone }) {
   function loadSamples() {
     confirmAction(
       "Load FWF sample questions?",
-      `${SAMPLE_QUESTIONS.length} sample questions will be added and published, tagged "FWF sample". They are for testing and are labelled as not official. Loading twice adds duplicates.`,
+      `${SAMPLE_QUESTIONS.length} sample questions will be added under review, tagged "FWF sample". Verify and publish them from the list to use them. They are for testing and are labelled as not official. Loading twice adds duplicates.`,
       () => {
         const list = SAMPLE_QUESTIONS.map((q) => normaliseQuestion(q).question);
         return run(list);
@@ -347,6 +476,7 @@ function ImportPanel({ onClose, onDone }) {
         </View>
         <ScrollView contentContainerStyle={st.page}>
           <Text style={st.p}>
+            Imported questions arrive as drafts or under review; verify and publish them from the list.
             Paste a JSON array or CSV. CSV header: {CSV_HEADER}. Put several exam tags in one cell separated by | (for example NET|ECAT).
             The correct answer is an option letter. Full format notes are at the top of utils/examQuestions.js.
           </Text>

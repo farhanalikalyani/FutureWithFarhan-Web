@@ -13,7 +13,7 @@
 //   "image": "https://...",                    // optional
 //   "source": "FWF original",                  // where it came from
 //   "sourceType": "original",                  // sample | original | past-paper
-//   "status": "published",                     // published | draft
+//   "status": "review",                        // draft | review (publishing happens in the app, after verification)
 //   "usage": "both"                            // both (practice and exams) | exam (exams only)
 // }
 //
@@ -32,6 +32,72 @@ export const SOURCE_TYPES = {
 };
 
 export const LETTERS = ["A", "B", "C", "D", "E", "F"];
+
+// The review workflow. Only "published" questions reach students.
+export const QUESTION_STATUSES = {
+  draft: "Draft",
+  review: "Under review",
+  verified: "Verified",
+  published: "Published",
+};
+
+const norm = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "").trim();
+
+// Counts $ signs that are not escaped (\$). An odd count means a formula is not closed.
+function unbalancedMath(t) {
+  const n = (String(t || "").match(/(^|[^\\])\$/g) || []).length;
+  return n % 2 === 1;
+}
+
+// Normalised statement, for spotting the same question entered twice.
+export function statementKey(q) {
+  return norm(q && q.statement).slice(0, 300);
+}
+
+// Problems an admin should see before verifying a question.
+//   level "block": cannot be verified until fixed
+//   level "warn":  worth checking, does not block
+// key: the answer key ({correct, explanation}) when loaded; stats: from
+// examQuestionStats; duplicateOf: id of another question with the same text.
+export function qualityIssues(q, { key, stats, duplicateOf } = {}) {
+  const out = [];
+  const block = (text) => out.push({ level: "block", text });
+  const warn = (text) => out.push({ level: "warn", text });
+  const options = q.options || [];
+
+  if (String(q.statement || "").trim().length < 10) block("The question text is very short.");
+  if (options.length < 2) block("Fewer than two options.");
+  const texts = options.map((o) => norm(o.text));
+  if (new Set(texts).size !== texts.length) block("Two options have the same text.");
+  if ([q.statement, ...options.map((o) => o.text)].some(unbalancedMath)) block("A formula is not closed (odd number of $ signs).");
+  if (q.image && !/^https:\/\//.test(q.image)) block("The image link is not https.");
+  if (q.sourceType === "past-paper" && !/\b(19|20)\d{2}\b/.test(q.source || "")) block("Past-paper question without a year in its source.");
+  (q.reviewNotes || []).forEach((n) => block("Review note: " + n));
+  if (duplicateOf) warn("Same text as question " + duplicateOf + ".");
+  if (q.sourceType !== "sample" && !String(q.source || "").trim()) warn("No source given.");
+  if (!q.topic || q.topic === "General") warn("No specific topic, so it cannot count towards topic analysis.");
+  if (q.status === "published" && !q.verifiedAt) warn("Published without a recorded verification (older or moved question).");
+
+  if (key === null) block("No answer key.");
+  if (key) {
+    if (!options.some((o) => o.id === key.correct)) block("The answer key points to an option that does not exist.");
+    if (!String(key.explanation || "").trim()) warn("No explanation for students.");
+    else if (unbalancedMath(key.explanation)) block("A formula in the explanation is not closed.");
+  }
+
+  if (stats && stats.attempts >= 20) {
+    const rate = stats.correct / stats.attempts;
+    const picks = Object.entries(stats.picks || {}).sort((a, b) => b[1] - a[1]);
+    const [top, topN] = picks[0] || [];
+    const keyLetter = key ? key.correct : null;
+    if (keyLetter && top && top !== keyLetter && topN / stats.attempts >= 0.5) {
+      warn(`${Math.round((100 * topN) / stats.attempts)}% of students choose ${top}, but the key says ${keyLetter}. Check the key.`);
+    } else if (rate < 0.15) {
+      warn(`Only ${Math.round(rate * 100)}% of ${stats.attempts} answers are correct. Check the key and wording.`);
+    }
+  }
+  return out;
+}
 
 export const CSV_HEADER =
   "statement,optionA,optionB,optionC,optionD,optionE,correct,explanation,subject,topic,difficulty,exams,image,source,sourceType,status,usage";
@@ -81,8 +147,12 @@ export function normaliseQuestion(raw) {
   const source = clean(raw.source);
   if (sourceType === "past-paper" && !source) errors.push("past-paper questions need a source (exam and year)");
 
-  const status = clean(raw.status || "published").toLowerCase();
-  if (!["published", "draft"].includes(status)) errors.push("status must be published or draft");
+  // New and edited questions enter the workflow as a draft or under review.
+  // "verified" and "published" are set only by the review buttons in the admin
+  // Question Bank, so an import or an edit can never skip the check.
+  let status = clean(raw.status || "review").toLowerCase();
+  if (status === "published" || status === "verified") status = "review";
+  if (!["draft", "review"].includes(status)) errors.push("status must be draft or review");
 
   const usage = clean(raw.usage || "both").toLowerCase();
   if (!["both", "exam"].includes(usage)) errors.push("usage must be both or exam");

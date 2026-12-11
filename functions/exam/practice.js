@@ -10,6 +10,8 @@
 
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const {subjectKey, categoryTags, subjectLabel} = require("./subjects");
+const {recordStats} = require("./stats");
+const {recordProgress, recordMistakes} = require("./learning");
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const PRACTICE_TAGS = ["ALL", "NET", "ECAT", "MDCAT", "NAT", "GAT", "FAST", "COMSATS", "CSS", "PPSC", "FPSC"];
@@ -34,6 +36,7 @@ function cleanLabel(s) {
 
 // Adds answered/correct counts to users/{uid}.activity for today, the same
 // shape the app's dashboard already reads. bySubject: {label: {answered, correct}}.
+// Each correct answer also earns 1 XP.
 function activityPatch(bySubject, nowMs, extra = {}) {
   let answered = 0;
   let correct = 0;
@@ -46,7 +49,9 @@ function activityPatch(bySubject, nowMs, extra = {}) {
   });
   const day = {questions: FieldValue.increment(answered), correct: FieldValue.increment(correct), ...extra};
   if (answered > 0) day.subjects = subjects;
-  return {activity: {[dayKey(nowMs)]: day}};
+  const patch = {activity: {[dayKey(nowMs)]: day}};
+  if (correct > 0) patch.xp = FieldValue.increment(correct);
+  return patch;
 }
 
 function publicQuestion(id, q) {
@@ -106,6 +111,15 @@ async function practiceCheck(db, uid, data, now = Date.now()) {
   const label = subjectLabel(qSnap.get("subject"));
   await db.doc("users/" + uid).set(
       activityPatch({[label]: {answered: 1, correct: correct ? 1 : 0}}, now), {merge: true});
+  const explanation = kSnap.get("explanation") || "";
+  await Promise.all([
+    recordStats(db, [{id, selected: answer, correct: correctOption}], "practice"),
+    recordProgress(db, uid, [{subject: qSnap.get("subject"), topic: qSnap.get("topic"), attempts: 1, correct: correct ? 1 : 0}], now),
+    recordMistakes(db, uid, [{
+      id, statement: qSnap.get("statement"), options: qSnap.get("options"), image: qSnap.get("image"),
+      subject: qSnap.get("subject"), topic: qSnap.get("topic"), selected: answer, correct: correctOption, explanation,
+    }], "practice", now),
+  ]);
   return {correct, correctOption, explanation: kSnap.get("explanation") || ""};
 }
 

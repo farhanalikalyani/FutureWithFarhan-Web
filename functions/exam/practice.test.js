@@ -55,3 +55,31 @@ test("old subject names and categories map to keys and exam tags", () => {
   assert.deepStrictEqual(categoryTags("General"), ["ALL"]);
   assert.deepStrictEqual(categoryTags("Unknown"), ["ALL"]);
 });
+
+test("stats count answers and picks per question, ignoring skipped ones", () => {
+  const {statsUpdates} = require("./stats");
+  const u = statsUpdates([
+    {id: "q1", selected: "B", correct: "B"},
+    {id: "q1", selected: "C", correct: "B"},
+    {id: "q2", selected: null, correct: "A"},
+  ]);
+  assert.deepEqual(u, {q1: {attempts: 2, correct: 1, picks: {B: 1, C: 1}}});
+});
+
+test("correct answers earn XP; wrong ones do not", () => {
+  const {activityPatch} = require("./practice");
+  assert.ok(activityPatch({Biology: {answered: 3, correct: 2}}, 0).xp);
+  assert.equal(activityPatch({Biology: {answered: 3, correct: 0}}, 0).xp, undefined);
+});
+
+test("topic progress groups answers by subject and topic with safe keys", () => {
+  const {progressPatch, topicKey} = require("./learning");
+  const p = progressPatch([
+    {subject: "math", topic: "Integration", attempts: 3, correct: 1},
+    {subject: "math", topic: "Integration", attempts: 2, correct: 2},
+    {subject: "physics", topic: "Work. Energy", attempts: 0, correct: 0},
+  ], 0);
+  assert.deepEqual(Object.keys(p.topics), ["math__Integration"]);
+  assert.equal(topicKey("bio", "Cells/Tissues"), "bio__Cells Tissues");
+  assert.equal(progressPatch([], 0), null);
+});

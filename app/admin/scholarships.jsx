@@ -6,9 +6,32 @@ import { getAllScholarships, addScholarship, deleteScholarship, updateScholarshi
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { notify, confirmAction } from "../../utils/notify";
+import { LEVELS, PROVINCES, FIELDS } from "../../constants/eligibility";
+import { verification } from "../../utils/insights";
 
 const TYPES = ["Need Based", "Merit Based", "International", "Government", "Private"];
-const emptyForm = { name: "", organization: "", description: "", eligibility: "", deadline: "", applyLink: "", amount: "", type: "Merit Based" };
+// Structured criteria (levels, minMarks, provinces, fields, needBased) drive the
+// student's "Matches me" filter; the free-text eligibility is still shown in full.
+// verified + sourceUrl + checkedOn mark the details as checked against the official page.
+const emptyForm = {
+  name: "", organization: "", description: "", eligibility: "", deadline: "", applyLink: "", amount: "", type: "Merit Based",
+  levels: [], minMarks: "", provinces: [], fields: [], needBased: false, sourceUrl: "", checkedOn: "", verified: false,
+};
+const isYmd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
+const toForm = (item) => Object.fromEntries(Object.keys(emptyForm).map((k) => [k, item[k] ?? emptyForm[k]]));
+const cleanForm = (f) => ({ ...f, minMarks: f.minMarks === "" || f.minMarks == null ? null : Number(f.minMarks) });
+function formProblems(f) {
+  const p = [];
+  if (!f.name.trim()) p.push("Name is required.");
+  if (f.deadline && !isYmd(f.deadline)) p.push("Write the deadline as YYYY-MM-DD so it closes automatically (or leave it empty).");
+  if (f.minMarks !== "" && f.minMarks != null && !(Number(f.minMarks) > 0 && Number(f.minMarks) <= 100)) p.push("Minimum marks must be a percentage from 1 to 100.");
+  if (f.applyLink && !/^https:\/\//.test(f.applyLink)) p.push("The apply link must start with https://.");
+  if (f.verified) {
+    if (!/^https:\/\//.test(f.sourceUrl || "")) p.push("To mark as verified, add the official source link (https://).");
+    if (!isYmd(f.checkedOn)) p.push("To mark as verified, add the date you checked it (YYYY-MM-DD).");
+  }
+  return p;
+}
 
 export default function AdminScholarships() {
   const router = useRouter();
@@ -29,11 +52,12 @@ export default function AdminScholarships() {
   }
 
   async function handleSave() {
-    if (!form.name) { notify("Error", "Name is required"); return; }
+    const problems = formProblems(form);
+    if (problems.length) { notify("Check the form", problems.join("\n")); return; }
     setSaving(true);
     try {
-      if (editingId) { await updateScholarship(editingId, form); notify("Success", "Updated!"); }
-      else { await addScholarship(form); notify("Success", "Added!"); }
+      if (editingId) { await updateScholarship(editingId, cleanForm(form)); notify("Success", "Updated!"); }
+      else { await addScholarship(cleanForm(form)); notify("Success", "Added!"); }
       setShowModal(false); setForm(emptyForm); setEditingId(null); load();
     } catch (e) { notify("Error", "Failed"); }
     finally { setSaving(false); }
@@ -70,10 +94,13 @@ export default function AdminScholarships() {
               <View style={styles.itemInfo}>
                 <Text style={styles.itemTitle}>{item.name}</Text>
                 <Text style={styles.itemMeta}>{item.organization} • {item.type}</Text>
-                <Text style={styles.itemDeadline}>Deadline: {item.deadline}</Text>
+                <Text style={styles.itemDeadline}>Deadline: {item.deadline || "not set"}</Text>
+                <Text style={[styles.itemMeta, { color: verification(item).state === "verified" ? Colors.success : Colors.warning }]}>
+                  {verification(item).state === "verified" ? "✓ Verified " + item.checkedOn : verification(item).state === "stale" ? "Re-check needed (checked " + item.checkedOn + ")" : "Not verified"}
+                </Text>
               </View>
               <View style={styles.actions}>
-                <TouchableOpacity style={styles.editBtn} onPress={() => { setForm({ name: item.name || "", organization: item.organization || "", description: item.description || "", eligibility: item.eligibility || "", deadline: item.deadline || "", applyLink: item.applyLink || "", amount: item.amount || "", type: item.type || "Merit Based" }); setEditingId(item.id); setShowModal(true); }}>
+                <TouchableOpacity style={styles.editBtn} onPress={() => { setForm(toForm(item)); setEditingId(item.id); setShowModal(true); }}>
                   <Ionicons name="pencil-outline" size={16} color={Colors.primary} />
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.id)}>
@@ -99,7 +126,7 @@ export default function AdminScholarships() {
                 { key: "name", label: "Scholarship Name *", placeholder: "e.g. HEC Scholarship" },
                 { key: "organization", label: "Organization", placeholder: "e.g. HEC Pakistan" },
                 { key: "amount", label: "Amount", placeholder: "e.g. Full Tuition / PKR 50,000" },
-                { key: "deadline", label: "Deadline", placeholder: "e.g. June 30, 2025" },
+                { key: "deadline", label: "Deadline (YYYY-MM-DD)", placeholder: "e.g. 2027-06-30" },
                 { key: "applyLink", label: "Apply Link", placeholder: "https://..." },
                 { key: "eligibility", label: "Eligibility", placeholder: "Who can apply..." },
                 { key: "description", label: "Description", placeholder: "About this scholarship..." },
@@ -119,6 +146,28 @@ export default function AdminScholarships() {
                 ))}
               </ScrollView>
 
+              <Text style={styles.section}>Criteria for matching</Text>
+              <Text style={styles.hint}>Leave a criterion empty when the scholarship does not restrict it.</Text>
+              <Multi label="Study level" options={LEVELS} value={form.levels} onChange={(v) => setForm((p) => ({ ...p, levels: v }))} />
+              <Text style={styles.label}>Minimum marks (%)</Text>
+              <TextInput style={styles.input} keyboardType="numeric" placeholder="e.g. 70" value={form.minMarks == null ? "" : String(form.minMarks)} onChangeText={(v) => setForm((p) => ({ ...p, minMarks: v.replace(/[^0-9.]/g, "") }))} />
+              <Multi label="Provinces / regions" options={PROVINCES} value={form.provinces} onChange={(v) => setForm((p) => ({ ...p, provinces: v }))} />
+              <Multi label="Fields of study" options={FIELDS.filter((f) => f !== "Any")} value={form.fields} onChange={(v) => setForm((p) => ({ ...p, fields: v }))} />
+              <TouchableOpacity style={styles.checkRow} onPress={() => setForm((p) => ({ ...p, needBased: !p.needBased }))} accessibilityRole="checkbox" accessibilityState={{ checked: form.needBased }}>
+                <Ionicons name={form.needBased ? "checkbox" : "square-outline"} size={20} color={Colors.primary} />
+                <Text style={styles.label}>Need-based (financial need required)</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.section}>Verification</Text>
+              <Text style={styles.label}>Official source link</Text>
+              <TextInput style={styles.input} autoCapitalize="none" placeholder="https://hec.gov.pk/..." value={form.sourceUrl} onChangeText={(v) => setForm((p) => ({ ...p, sourceUrl: v.trim() }))} />
+              <Text style={styles.label}>Checked on (YYYY-MM-DD)</Text>
+              <TextInput style={styles.input} placeholder="e.g. 2026-12-11" value={form.checkedOn} onChangeText={(v) => setForm((p) => ({ ...p, checkedOn: v.trim() }))} />
+              <TouchableOpacity style={styles.checkRow} onPress={() => setForm((p) => ({ ...p, verified: !p.verified }))} accessibilityRole="checkbox" accessibilityState={{ checked: form.verified }}>
+                <Ionicons name={form.verified ? "checkbox" : "square-outline"} size={20} color={Colors.primary} />
+                <Text style={[styles.label, { flex: 1 }]}>I checked the amount, deadline and eligibility against the official source</Text>
+              </TouchableOpacity>
+
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
                 {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>{editingId ? "Update" : "Add Scholarship"}</Text>}
               </TouchableOpacity>
@@ -130,7 +179,29 @@ export default function AdminScholarships() {
   );
 }
 
+function Multi({ label, options, value, onChange }) {
+  const set = new Set(value || []);
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {options.map((o) => {
+          const on = set.has(o);
+          return (
+            <TouchableOpacity key={o} style={[styles.chip, { marginRight: 0 }, on && styles.chipActive]} onPress={() => onChange(on ? [...set].filter((x) => x !== o) : [...set, o])} accessibilityRole="checkbox" accessibilityLabel={`${label}: ${o}`} accessibilityState={{ checked: on }}>
+              <Text style={[styles.chipText, on && styles.chipTextActive]}>{o}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  section: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: Colors.textPrimary, marginTop: 6, marginBottom: 4 },
+  hint: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary, marginBottom: 12 },
+  checkRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 16, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, flex: 1, textAlign: "center" },

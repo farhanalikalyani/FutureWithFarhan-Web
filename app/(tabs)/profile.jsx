@@ -12,6 +12,7 @@ import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { isDarkMode, setThemeMode } from "../../constants/theme";
 import { notify, confirmAction } from "../../utils/notify";
+import { computeStreakFrom } from "../../components/dashboard/activityStats";
 
 export default function ProfileScreen() {
   const { user } = useAuth();
@@ -129,8 +130,10 @@ export default function ProfileScreen() {
   }
 
   const STATS = [
+    // XP: 1 per correct answer, and the streak from daily activity; both come
+    // from the server-written progress, so they match the dashboard.
     { label: "XP Points", value: userProfile?.xp || 0 },
-    { label: "Streak", value: `${userProfile?.streak || 0} 🔥` },
+    { label: "Streak", value: `${computeStreakFrom(userProfile?.activity, [])} 🔥` },
     { label: "Tests", value: userProfile?.testsCompleted || 0 },
   ];
 

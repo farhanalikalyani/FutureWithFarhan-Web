@@ -10,6 +10,17 @@ import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { EmptyBlock, Skeleton, shadowSm, webPress, focusRing } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { matchScholarship, verification } from "../../utils/insights";
+import { LEVELS, PROVINCES, FIELDS } from "../../constants/eligibility";
+
+const MATCH = {
+  match: { label: "You match", color: Colors.success, icon: "checkmark-circle" },
+  partial: { label: "Possible match", color: Colors.warning, icon: "help-circle" },
+  no: { label: "Not eligible", color: Colors.error, icon: "close-circle" },
+  check: { label: "Read criteria", color: Colors.textMuted, icon: "document-text-outline" },
+  closed: { label: "Closed", color: Colors.textMuted, icon: "lock-closed-outline" },
+};
 
 const TYPES = ["All", "Need Based", "Merit Based", "International", "Government", "Private"];
 const TYPE_COLORS = {
@@ -29,6 +40,10 @@ export default function ScholarshipsScreen() {
   const [type, setType] = useState("All");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
+  const [elig, setElig] = useState({});
+  const [showElig, setShowElig] = useState(false);
+  const [onlyMatches, setOnlyMatches] = useState(false);
+  const [showClosed, setShowClosed] = useState(false);
 
   useEffect(() => {
     loadScholarships();
@@ -40,6 +55,8 @@ export default function ScholarshipsScreen() {
       const snap = await getDocs(query(collection(db, "scholarships"), orderBy("createdAt", "desc"), limit(100)));
       setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       if (user) {
+        const prof = await getDoc(doc(db, "users", user.uid)).catch(() => null);
+        if (prof && prof.exists() && prof.data().eligibility) setElig(prof.data().eligibility);
         const bms = await getUserBookmarks(user.uid, "scholarship").catch(() => []);
         setSavedIds(new Set(bms.map((b) => b.itemId)));
       }
@@ -77,9 +94,26 @@ export default function ScholarshipsScreen() {
     }
   }
 
+  async function saveElig(next) {
+    setElig(next);
+    if (!user) return;
+    try {
+      await setDoc(doc(db, "users", user.uid), { eligibility: next }, { merge: true });
+    } catch (e) {
+      notify("Error", "Could not save your details.");
+    }
+  }
+
+  const matches = useMemo(() => Object.fromEntries(items.map((s) => [s.id, matchScholarship(s, elig)])), [items, elig]);
+  const hasElig = Object.values(elig || {}).some((v) => v !== "" && v != null);
+  const closedCount = items.filter((s) => matches[s.id]?.status === "closed").length;
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((s) => {
+      const st = matches[s.id]?.status;
+      if (st === "closed" && !showClosed) return false;
+      if (onlyMatches && st !== "match" && st !== "partial") return false;
       const matchType = type === "All" || s.type === type;
       const matchQuery =
         !q ||
@@ -88,7 +122,7 @@ export default function ScholarshipsScreen() {
         s.description?.toLowerCase().includes(q);
       return matchType && matchQuery;
     });
-  }, [items, type, search]);
+  }, [items, type, search, matches, onlyMatches, showClosed]);
 
   return (
     <>
@@ -139,6 +173,44 @@ export default function ScholarshipsScreen() {
               </Pressable>
             ))}
           </ScrollView>
+
+          <View style={styles.eligBox}>
+            <Pressable onPress={() => setShowElig(!showElig)} style={[styles.eligHead, webPress]} accessibilityRole="button" accessibilityState={{ expanded: showElig }}>
+              <Ionicons name="person-circle-outline" size={20} color={Colors.primary} />
+              <Text style={styles.eligTitle}>
+                {hasElig ? `Matching for: ${[elig.level, elig.marks ? elig.marks + "%" : null, elig.province, elig.field].filter(Boolean).join(" · ") || "your details"}` : "Add your details to see which scholarships you match"}
+              </Text>
+              <Ionicons name={showElig ? "chevron-up" : "chevron-down"} size={18} color={Colors.textMuted} />
+            </Pressable>
+            {showElig && (
+              <View style={{ gap: 10, marginTop: 10 }}>
+                <ChipPick label="Level" options={LEVELS} value={elig.level} onChange={(v) => saveElig({ ...elig, level: v })} />
+                <View>
+                  <Text style={styles.eligLabel}>Latest marks (%)</Text>
+                  <TextInput style={styles.eligInput} keyboardType="numeric" placeholder="e.g. 82" placeholderTextColor={Colors.textMuted}
+                    value={elig.marks == null ? "" : String(elig.marks)}
+                    onChangeText={(v) => { const n = v.replace(/[^0-9.]/g, ""); setElig({ ...elig, marks: n }); }}
+                    onBlur={() => saveElig({ ...elig, marks: elig.marks === "" ? "" : Math.min(100, Number(elig.marks)) })} />
+                </View>
+                <ChipPick label="Province / region" options={PROVINCES} value={elig.province} onChange={(v) => saveElig({ ...elig, province: v })} />
+                <ChipPick label="Field" options={FIELDS.filter((f) => f !== "Any")} value={elig.field} onChange={(v) => saveElig({ ...elig, field: v })} />
+                <ChipPick label="Do you need financial support?" options={["Yes", "No"]} value={elig.needBased === true ? "Yes" : elig.needBased === false ? "No" : ""}
+                  onChange={(v) => saveElig({ ...elig, needBased: v === "" ? "" : v === "Yes" })} />
+                <Text style={styles.eligNote}>Saved to your profile. Matching is a guide only: always confirm eligibility on the official page.</Text>
+              </View>
+            )}
+          </View>
+
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+            <Pressable onPress={() => setOnlyMatches(!onlyMatches)} style={[styles.catChip, onlyMatches && styles.catChipActive, webPress]} accessibilityRole="checkbox" accessibilityState={{ checked: onlyMatches }}>
+              <Text style={[styles.catText, onlyMatches && styles.catTextActive]}>Matches me</Text>
+            </Pressable>
+            {closedCount > 0 && (
+              <Pressable onPress={() => setShowClosed(!showClosed)} style={[styles.catChip, showClosed && styles.catChipActive, webPress]} accessibilityRole="checkbox" accessibilityState={{ checked: showClosed }}>
+                <Text style={[styles.catText, showClosed && styles.catTextActive]}>Show closed ({closedCount})</Text>
+              </Pressable>
+            )}
+          </View>
 
           {loading ? (
             <View style={{ gap: 12 }}>
@@ -192,6 +264,19 @@ export default function ScholarshipsScreen() {
                   </View>
 
                   <Text style={styles.name}>{s.name}</Text>
+                  {(() => {
+                    const m = MATCH[matches[s.id]?.status || "check"];
+                    const v = verification(s);
+                    return (
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 4 }}>
+                        <View style={styles.inlineBadge}><Ionicons name={m.icon} size={14} color={m.color} /><Text style={[styles.inlineBadgeText, { color: m.color }]}>{m.label}</Text></View>
+                        <View style={styles.inlineBadge}>
+                          <Ionicons name={v.state === "verified" ? "shield-checkmark-outline" : "alert-circle-outline"} size={14} color={v.state === "verified" ? Colors.success : Colors.textMuted} />
+                          <Text style={[styles.inlineBadgeText, { color: v.state === "verified" ? Colors.success : Colors.textMuted }]}>{v.state === "verified" ? "Checked " + s.checkedOn : v.state === "stale" ? "Needs re-check" : "Not verified"}</Text>
+                        </View>
+                      </View>
+                    );
+                  })()}
                   {!!s.organization && <Text style={styles.org}>{s.organization}</Text>}
                   {!!s.description && <Text style={styles.desc} numberOfLines={2}>{s.description}</Text>}
 
@@ -250,6 +335,24 @@ export default function ScholarshipsScreen() {
                 </View>
               )}
 
+              {!!selected && (
+                <View style={styles.detailBlock}>
+                  <Text style={styles.detailLabel}>Your match</Text>
+                  {matches[selected.id]?.reasons.map((r, i) => (
+                    <View key={i} style={{ flexDirection: "row", gap: 6, alignItems: "flex-start", marginBottom: 4 }}>
+                      <Ionicons name={r.ok === true ? "checkmark-circle" : r.ok === false ? "close-circle" : "help-circle"} size={16} color={r.ok === true ? Colors.success : r.ok === false ? Colors.error : Colors.textMuted} />
+                      <Text style={[styles.detailText, { flex: 1 }]}>{r.text}</Text>
+                    </View>
+                  ))}
+                  <Text style={[styles.detailText, { marginTop: 6 }]}>{verification(selected).text}</Text>
+                  {!!verification(selected).source && (
+                    <Pressable onPress={() => Linking.openURL(verification(selected).source)} accessibilityRole="link" style={webPress}>
+                      <Text style={{ color: Colors.primary, fontFamily: Fonts.semiBold, marginTop: 4 }}>Open the official source</Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+
               {!!selected?.eligibility && (
                 <View style={styles.detailBlock}>
                   <Text style={styles.detailLabel}>Eligibility Criteria</Text>
@@ -281,7 +384,31 @@ export default function ScholarshipsScreen() {
   );
 }
 
+function ChipPick({ label, options, value, onChange }) {
+  return (
+    <View>
+      <Text style={styles.eligLabel}>{label}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {options.map((o) => (
+          <Pressable key={o} onPress={() => onChange(value === o ? "" : o)} style={[styles.catChip, { marginRight: 0 }, value === o && styles.catChipActive, webPress]}
+            accessibilityRole="radio" accessibilityLabel={`${label}: ${o}`} accessibilityState={{ checked: value === o }}>
+            <Text style={[styles.catText, value === o && styles.catTextActive]}>{o}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  eligBox: { backgroundColor: Colors.white, borderRadius: 14, borderWidth: 1, borderColor: Colors.border, padding: 12, marginBottom: 12 },
+  eligHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  eligTitle: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, color: Colors.textPrimary },
+  eligLabel: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.semiBold, color: Colors.textSecondary, marginBottom: 6 },
+  eligInput: { borderWidth: 1, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, maxWidth: 160, color: Colors.textPrimary, fontSize: Fonts.sizes.sm },
+  eligNote: { fontSize: Fonts.sizes.xs, color: Colors.textMuted },
+  inlineBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
+  inlineBadgeText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.semiBold },
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingBottom: 26, paddingHorizontal: 20 },
   inner: { maxWidth: 1120, width: "100%", alignSelf: "center" },

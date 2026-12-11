@@ -16,8 +16,10 @@ const emptyForm = {
   name: "", city: "Islamabad", sector: "Public", ranking: "",
   description: "", fee: "", merit: "", deadline: "", website: "",
   hostel: true, admissionOpen: true, color: "#173746",
-  programs: "BS, MS, PhD", faculties: "Sciences, Arts, Engineering",
+  programs: "", faculties: "",
+  sourceUrl: "", checkedOn: "", verified: false,
 };
+const isYmd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
 
 export default function AdminUniversities() {
   const router = useRouter();
@@ -42,6 +44,10 @@ export default function AdminUniversities() {
 
   async function handleSave() {
     if (!form.name || !form.city) { notify("Error", "Name and city are required"); return; }
+    if (form.verified && (!/^https:\/\//.test(form.sourceUrl || "") || !isYmd(form.checkedOn))) {
+      notify("Check the form", "To mark as verified, add the official source link (https://) and the date you checked it (YYYY-MM-DD).");
+      return;
+    }
     setSaving(true);
     try {
       const data = {
@@ -89,6 +95,9 @@ export default function AdminUniversities() {
       color: item.color || "#173746",
       programs: Array.isArray(item.programs) ? item.programs.join(", ") : item.programs || "",
       faculties: Array.isArray(item.faculties) ? item.faculties.join(", ") : item.faculties || "",
+      sourceUrl: item.sourceUrl || "",
+      checkedOn: item.checkedOn || "",
+      verified: item.verified === true,
     });
     setEditingId(item.id);
     setShowModal(true);
@@ -205,7 +214,7 @@ export default function AdminUniversities() {
               <TextInput style={styles.input} placeholder="e.g. MDCAT 65%+ or NET Score 100+" value={form.merit} onChangeText={v => setForm(p => ({ ...p, merit: v }))} />
 
               <Text style={styles.label}>Admission Deadline</Text>
-              <TextInput style={styles.input} placeholder="e.g. Aug 15, 2025" value={form.deadline} onChangeText={v => setForm(p => ({ ...p, deadline: v }))} />
+              <TextInput style={styles.input} placeholder="e.g. 2027-08-15" value={form.deadline} onChangeText={v => setForm(p => ({ ...p, deadline: v }))} />
 
               <Text style={styles.label}>Official Website</Text>
               <TextInput style={styles.input} placeholder="https://..." value={form.website} onChangeText={v => setForm(p => ({ ...p, website: v }))} autoCapitalize="none" />
@@ -218,6 +227,15 @@ export default function AdminUniversities() {
               <View style={styles.switchRow}>
                 <Text style={styles.label}>Admissions Open</Text>
                 <Switch value={form.admissionOpen} onValueChange={v => setForm(p => ({ ...p, admissionOpen: v }))} trackColor={{ true: Colors.success }} />
+              </View>
+
+              <Text style={styles.label}>Official source for fees, merit and deadline</Text>
+              <TextInput style={styles.input} placeholder="https://.../admissions" value={form.sourceUrl} onChangeText={v => setForm(p => ({ ...p, sourceUrl: v.trim() }))} autoCapitalize="none" />
+              <Text style={styles.label}>Checked on (YYYY-MM-DD)</Text>
+              <TextInput style={styles.input} placeholder="e.g. 2026-12-11" value={form.checkedOn} onChangeText={v => setForm(p => ({ ...p, checkedOn: v.trim() }))} />
+              <View style={styles.switchRow}>
+                <Text style={[styles.label, { flex: 1 }]}>Verified against the official source</Text>
+                <Switch value={form.verified} onValueChange={v => setForm(p => ({ ...p, verified: v }))} trackColor={{ true: Colors.success }} />
               </View>
 
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>

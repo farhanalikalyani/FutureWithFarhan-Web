@@ -160,7 +160,7 @@ export default function ExamStart() {
                   {STATUS_LABEL[f.status] || f.status}
                 </Text>
               </View>
-              <Text style={st.factText}><Text style={{ fontFamily: Fonts.semiBold }}>{f.label}: </Text>{f.value}</Text>
+              <Text style={st.factText}><Text style={{ fontFamily: Fonts.semiBold }}>{f.label}: </Text>{f.value}{f.source != null && profile.sources?.[f.source] ? ` [${f.source + 1}]` : ""}</Text>
             </View>
           ))}
         </View>
@@ -195,10 +195,13 @@ export default function ExamStart() {
         {!(profile.sources || []).length ? <Text style={st.note}>None listed: this format is not based on an official source.</Text> : null}
         {(profile.sources || []).map((s, i) => (
           <Pressable key={i} onPress={() => Linking.openURL(s.url)} accessibilityRole="link" style={({ focused }) => [pointer, focused && focus]}>
-            <Text style={st.link}>{s.label}</Text>
+            <Text style={st.link}>{(profile.sources.length > 1 ? `[${i + 1}] ` : "") + s.label}{s.checkedOn ? ` (checked ${s.checkedOn})` : ""}</Text>
           </Pressable>
         ))}
-        <Text style={st.note}>Profile version {profile.version || "-"}, last checked {profile.lastChecked || "-"}.</Text>
+        <Text style={st.note}>
+          Profile version {profile.version || "-"}{profile.revision ? `, revision ${profile.revision}` : ""}, last checked {profile.lastChecked || "-"}
+          {profile.verifiedAt && !Number.isNaN(Date.parse(profile.verifiedAt)) ? `, reviewed by FWF on ${new Date(profile.verifiedAt).toLocaleDateString()}` : ""}.
+        </Text>
 
         <View style={st.startBox}>
           <Pressable

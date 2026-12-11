@@ -21,6 +21,8 @@ import GoalModal from "../../components/dashboard/GoalModal";
 import ContinueLearning from "../../components/dashboard/ContinueLearning";
 import Upcoming from "../../components/dashboard/Upcoming";
 import SubjectPerformance from "../../components/dashboard/SubjectPerformance";
+import HomeMissions from "../../components/learning/HomeMissions";
+import VerifyEmailBanner from "../../components/auth/VerifyEmailBanner";
 import { todayQuestions, computeStreakFrom } from "../../components/dashboard/activityStats";
 import { getVisits } from "../../components/dashboard/activity";
 import {
@@ -418,11 +420,11 @@ export default function Dashboard() {
         {!!saveError && <Text style={s.saveError} accessibilityRole="alert">{saveError}</Text>}
         {isDesktop ? (
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 20 }}>
-            <View style={{ flex: 3, minWidth: 0 }}>{goalCard}{statsRow}{statsHint}{continueEl}{scheduleEl}{modulesEl}{performanceEl}</View>
+            <View style={{ flex: 3, minWidth: 0 }}><VerifyEmailBanner />{goalCard}{statsRow}{statsHint}<HomeMissions />{continueEl}{scheduleEl}{modulesEl}{performanceEl}</View>
             <View style={{ flex: 2, minWidth: 0 }}>{upcomingEl}{quoteEl}{updatesEl}</View>
           </View>
         ) : (
-          <>{goalCard}{statsRow}{statsHint}{continueEl}{scheduleEl}{upcomingEl}{modulesEl}{performanceEl}{quoteEl}{updatesEl}</>
+          <><VerifyEmailBanner />{goalCard}{statsRow}{statsHint}<HomeMissions />{continueEl}{scheduleEl}{upcomingEl}{modulesEl}{performanceEl}{quoteEl}{updatesEl}</>
         )}
       </ScrollView>
       <SearchModal

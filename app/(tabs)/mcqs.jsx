@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Platform } from "react-native";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
@@ -30,6 +31,12 @@ const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 export default function MCQsScreen() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
+  // ?subject=Physics opens practice filtered to one subject (from recommendations and the planner).
+  const params = useLocalSearchParams();
+  const wantedSubject = useRef(typeof params.subject === "string" ? params.subject : null);
+  useEffect(() => {
+    if (typeof params.subject === "string") { wantedSubject.current = params.subject; setSubject(params.subject); }
+  }, [params.subject]);
   const [mcqs, setMcqs] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
@@ -47,7 +54,8 @@ export default function MCQsScreen() {
     setLoading(true);
     setSelected({});
     setRevealed({});
-    setSubject("All");
+    setSubject(wantedSubject.current || "All");
+    wantedSubject.current = null;
     setLoadError("");
     try {
       const tag = (CATEGORIES.find((c) => c.label === category) || {}).tag || null;
@@ -177,7 +185,7 @@ export default function MCQsScreen() {
           ))}
         </ScrollView>
 
-        {subjects.length > 2 && (
+        {(subjects.length > 2 || subject !== "All") && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.subScroll}>
             {subjects.map((sub) => (
               <Pressable

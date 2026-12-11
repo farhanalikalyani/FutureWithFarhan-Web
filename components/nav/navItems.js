@@ -21,6 +21,7 @@ export const NAV_GROUPS = [
       { name: "simulator", label: "Exam Simulator", icon: "timer", desc: "Exam-style NET, ECAT, MDCAT, FAST and NTS papers" },
       { name: "mcqs", label: "MCQs", icon: "help-circle", desc: "Practice questions with explanations" },
       { name: "mocktests", label: "Tests", icon: "clipboard", desc: "Timed mock tests from the question bank" },
+      { name: "mistakes", label: "Mistake Notebook", icon: "journal", desc: "Re-try questions you got wrong" },
     ],
   },
   {
@@ -43,7 +44,8 @@ export const NAV_GROUPS = [
   {
     id: "personal", title: "Personal", color: "#64748B",
     items: [
-      { name: "planner", label: "Planner", icon: "calendar", desc: "Tasks, timer, GPA and timetable" },
+      { name: "progress", label: "My Progress", icon: "trending-up", desc: "Weekly report, weak topics and next steps" },
+      { name: "planner", label: "Planner", icon: "calendar", desc: "Study plan, tasks, timer and exam dates" },
       { name: "results", label: "Results", icon: "stats-chart", desc: "Track your test performance" },
       { name: "bookmarks", label: "Saved Resources", icon: "bookmark", desc: "Items you saved" },
       { name: "locker", label: "Locker", icon: "lock-closed", desc: "Your academic documents" },
@@ -62,7 +64,7 @@ export const MOBILE_TABS = [
 
 // Screens that count as "learning" for Continue Learning
 export const LEARNING_ROUTES = [
-  "notes", "papers", "videos", "exams", "simulator", "mcqs", "mocktests",
+  "notes", "papers", "videos", "exams", "simulator", "mcqs", "mocktests", "mistakes",
   "mentor", "universities", "merit", "scholarships", "career",
 ];
 

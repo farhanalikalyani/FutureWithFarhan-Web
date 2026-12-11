@@ -1,10 +1,16 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal } from "react-native";
-import { useState, useEffect, useRef } from "react";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from "react-native";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { notify } from "../../utils/notify";
+import { useAuth } from "../../context/AuthContext";
+import { useLearningData, dailyGoalOf } from "../../components/learning/useLearningData";
+import { computeStreakFrom } from "../../components/dashboard/activityStats";
+import { weeklyPlan, weakTopics, daysSinceLastMock, ymdOf } from "../../utils/insights";
+import { subjectLabel } from "../../constants/examProfiles";
 
 // ─── GPA Calculator ───────────────────────────────────────
 function GPACalculator() {
@@ -162,60 +168,90 @@ function PomodoroTimer() {
   );
 }
 
+// ─── Saved per student on this device ─────────────────────
+function usePersisted(key, initial) {
+  const [value, setValue] = useState(initial);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setReady(false);
+    AsyncStorage.getItem(key)
+      .then((raw) => { if (live) setValue(raw ? JSON.parse(raw) : initial); })
+      .catch(() => {})
+      .finally(() => { if (live) setReady(true); });
+    return () => { live = false; };
+  }, [key]);
+  useEffect(() => {
+    if (ready) AsyncStorage.setItem(key, JSON.stringify(value)).catch(() => {});
+  }, [key, value, ready]);
+  return [value, setValue];
+}
+
+const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(s + "T00:00:00").getTime());
+
 // ─── Exam Countdown ───────────────────────────────────────
-function ExamCountdown() {
-  const [exams, setExams] = useState([
-    { id: 1, name: "MDCAT 2025", date: "2025-09-14", color: Colors.error },
-    { id: 2, name: "ECAT 2025", date: "2025-08-10", color: Colors.primary },
-    { id: 3, name: "Mid Term Exams", date: "2025-07-15", color: Colors.warning },
-  ]);
+// examPlan on the student's profile ({name, date}) is the exam the study plan works towards.
+function ExamCountdown({ storeKey, examPlan, onPlan }) {
+  const [exams, setExams] = usePersisted(storeKey("exams"), []);
   const [showAdd, setShowAdd] = useState(false);
   const [newExam, setNewExam] = useState({ name: "", date: "" });
+  const [formError, setFormError] = useState("");
 
   function getDaysLeft(dateStr) {
-    const diff = new Date(dateStr) - new Date();
-    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return Math.round((new Date(dateStr + "T00:00:00") - today) / (1000 * 60 * 60 * 24));
   }
 
+  function add() {
+    if (!newExam.name.trim()) return setFormError("Enter the exam name.");
+    if (!isDate(newExam.date)) return setFormError("Enter the date as YYYY-MM-DD, for example 2027-08-15.");
+    const exam = { id: Date.now(), name: newExam.name.trim(), date: newExam.date };
+    setExams((p) => [...p, exam]);
+    if (!examPlan) onPlan({ name: exam.name, date: exam.date });
+    setNewExam({ name: "", date: "" });
+    setFormError("");
+    setShowAdd(false);
+  }
+
+  const sorted = [...exams].sort((a, b) => new Date(a.date) - new Date(b.date));
   return (
     <View style={styles.card}>
       <View style={styles.cardHeaderRow}>
-        <Text style={styles.cardTitle}>📅 Exam Countdown</Text>
-        <TouchableOpacity onPress={() => setShowAdd(!showAdd)}>
+        <Text style={styles.cardTitle}>📅 Exam dates</Text>
+        <TouchableOpacity onPress={() => setShowAdd(!showAdd)} accessibilityLabel="Add exam date">
           <Ionicons name="add-circle-outline" size={22} color={Colors.primary} />
         </TouchableOpacity>
       </View>
+      <Text style={styles.noteText}>Add your exams with the dates from the official announcement. The one marked "Plan" is used for your study plan.</Text>
       {showAdd && (
         <View style={styles.addExamForm}>
-          <TextInput style={styles.addExamInput} placeholder="Exam name..." value={newExam.name} onChangeText={v => setNewExam(p => ({ ...p, name: v }))} placeholderTextColor={Colors.textMuted} />
-          <TextInput style={styles.addExamInput} placeholder="Date (YYYY-MM-DD)" value={newExam.date} onChangeText={v => setNewExam(p => ({ ...p, date: v }))} placeholderTextColor={Colors.textMuted} />
-          <TouchableOpacity style={styles.addExamBtn} onPress={() => {
-            if (!newExam.name || !newExam.date) return;
-            setExams(p => [...p, { id: Date.now(), ...newExam, color: Colors.primary }]);
-            setNewExam({ name: "", date: "" });
-            setShowAdd(false);
-          }}>
+          <TextInput style={styles.addExamInput} placeholder="Exam name, e.g. NUST NET" value={newExam.name} onChangeText={v => setNewExam(p => ({ ...p, name: v }))} placeholderTextColor={Colors.textMuted} />
+          <TextInput style={styles.addExamInput} placeholder="Date (YYYY-MM-DD)" value={newExam.date} onChangeText={v => setNewExam(p => ({ ...p, date: v.trim() }))} placeholderTextColor={Colors.textMuted} />
+          {!!formError && <Text style={styles.errorText}>{formError}</Text>}
+          <TouchableOpacity style={styles.addExamBtn} onPress={add}>
             <Text style={styles.addExamBtnText}>Add Exam</Text>
           </TouchableOpacity>
         </View>
       )}
-      {exams.sort((a, b) => new Date(a.date) - new Date(b.date)).map(exam => {
+      {sorted.length === 0 && !showAdd && <Text style={styles.noClassText}>No exam dates yet. Tap + to add one.</Text>}
+      {sorted.map(exam => {
         const days = getDaysLeft(exam.date);
+        const color = days < 7 ? Colors.error : days < 30 ? Colors.warning : Colors.success;
+        const planned = examPlan && examPlan.name === exam.name && examPlan.date === exam.date;
         return (
-          <View key={exam.id} style={[styles.examItem, { borderLeftColor: exam.color }]}>
+          <View key={exam.id} style={[styles.examItem, { borderLeftColor: color }]}>
             <View style={styles.examInfo}>
               <Text style={styles.examName}>{exam.name}</Text>
               <Text style={styles.examDate}>{exam.date}</Text>
+              <TouchableOpacity onPress={() => onPlan(planned ? null : { name: exam.name, date: exam.date })} accessibilityRole="button">
+                <Text style={[styles.planToggle, planned && { color: Colors.success }]}>{planned ? "✓ Plan is built around this" : "Plan around this exam"}</Text>
+              </TouchableOpacity>
             </View>
-            <View style={[styles.daysBox, { backgroundColor: days < 7 ? Colors.error + "20" : days < 30 ? Colors.warning + "20" : Colors.success + "20" }]}>
-              <Text style={[styles.daysNum, { color: days < 7 ? Colors.error : days < 30 ? Colors.warning : Colors.success }]}>
-                {days > 0 ? days : 0}
-              </Text>
-              <Text style={[styles.daysLabel, { color: days < 7 ? Colors.error : days < 30 ? Colors.warning : Colors.success }]}>
-                {days > 0 ? "days" : "past"}
-              </Text>
+            <View style={[styles.daysBox, { backgroundColor: color + "20" }]}>
+              <Text style={[styles.daysNum, { color }]}>{days > 0 ? days : days === 0 ? "Today" : 0}</Text>
+              <Text style={[styles.daysLabel, { color }]}>{days > 0 ? "days" : days === 0 ? "" : "past"}</Text>
             </View>
-            <TouchableOpacity onPress={() => setExams(exams.filter(e => e.id !== exam.id))}>
+            <TouchableOpacity onPress={() => { setExams(exams.filter(e => e.id !== exam.id)); if (planned) onPlan(null); }} accessibilityLabel={`Remove ${exam.name}`}>
               <Ionicons name="close-circle-outline" size={18} color={Colors.textMuted} />
             </TouchableOpacity>
           </View>
@@ -226,13 +262,8 @@ function ExamCountdown() {
 }
 
 // ─── Task Tracker ─────────────────────────────────────────
-function TaskTracker() {
-  const [tasks, setTasks] = useState([
-    { id: 1, title: "Complete Biology Chapter 5", done: false, priority: "high" },
-    { id: 2, title: "Solve 20 MDCAT MCQs", done: false, priority: "high" },
-    { id: 3, title: "Watch Physics lecture", done: true, priority: "medium" },
-    { id: 4, title: "Revise Chemistry formulas", done: false, priority: "low" },
-  ]);
+function TaskTracker({ storeKey }) {
+  const [tasks, setTasks] = usePersisted(storeKey("tasks"), []);
   const [newTask, setNewTask] = useState("");
   const [priority, setPriority] = useState("medium");
 
@@ -245,7 +276,7 @@ function TaskTracker() {
       <Text style={styles.cardTitle}>✅ Task Tracker</Text>
       <View style={styles.progressBox}>
         <View style={styles.progressLabelRow}>
-          <Text style={styles.progressLabel}>Today's Progress</Text>
+          <Text style={styles.progressLabel}>Progress</Text>
           <Text style={styles.progressCount}>{done}/{tasks.length}</Text>
         </View>
         <View style={styles.progressBar}>
@@ -263,10 +294,10 @@ function TaskTracker() {
         />
         <View style={styles.priorityRow}>
           {["high", "medium", "low"].map(p => (
-            <TouchableOpacity key={p} style={[styles.priorityDot, { backgroundColor: PRIORITY_COLORS[p], opacity: priority === p ? 1 : 0.3 }]} onPress={() => setPriority(p)} />
+            <TouchableOpacity key={p} accessibilityLabel={`${p} priority`} style={[styles.priorityDot, { backgroundColor: PRIORITY_COLORS[p], opacity: priority === p ? 1 : 0.3 }]} onPress={() => setPriority(p)} />
           ))}
         </View>
-        <TouchableOpacity style={styles.addTaskBtn} onPress={() => {
+        <TouchableOpacity style={styles.addTaskBtn} accessibilityLabel="Add task" onPress={() => {
           if (!newTask.trim()) return;
           setTasks(p => [...p, { id: Date.now(), title: newTask.trim(), done: false, priority }]);
           setNewTask("");
@@ -274,6 +305,7 @@ function TaskTracker() {
           <Ionicons name="add" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
+      {tasks.length === 0 && <Text style={styles.noClassText}>No tasks yet. Add what you want to get done.</Text>}
       {tasks.map(task => (
         <TouchableOpacity
           key={task.id}
@@ -285,7 +317,7 @@ function TaskTracker() {
           </View>
           <Text style={[styles.taskTitle, task.done && styles.taskTitleDone]}>{task.title}</Text>
           <View style={[styles.taskPriorityDot, { backgroundColor: PRIORITY_COLORS[task.priority] }]} />
-          <TouchableOpacity onPress={() => setTasks(tasks.filter(t => t.id !== task.id))}>
+          <TouchableOpacity onPress={() => setTasks(tasks.filter(t => t.id !== task.id))} accessibilityLabel="Remove task">
             <Ionicons name="close-circle-outline" size={16} color={Colors.textMuted} />
           </TouchableOpacity>
         </TouchableOpacity>
@@ -295,56 +327,54 @@ function TaskTracker() {
 }
 
 // ─── Study Streak ─────────────────────────────────────────
-function StudyStreak() {
-  const [streak, setStreak] = useState(7);
-  const [studiedToday, setStudiedToday] = useState(false);
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const studied = [true, true, true, true, false, true, studiedToday];
-
+// Real streak: a day counts when the server recorded questions, a test, a
+// notebook review or an opened resource (users/{uid}.activity).
+function StudyStreak({ activity }) {
+  const streak = computeStreakFrom(activity, []);
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const a = (activity || {})[ymdOf(d)] || {};
+    const active = (Number(a.questions) || 0) > 0 || (Number(a.tests) || 0) > 0 || (Number(a.reviews) || 0) > 0 || (Number(a.opens) || 0) > 0;
+    days.push({ key: ymdOf(d), label: d.toLocaleDateString(undefined, { weekday: "short" }), active, today: i === 0 });
+  }
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>🔥 Study Streak</Text>
       <View style={styles.streakDisplay}>
         <Text style={styles.streakNum}>{streak}</Text>
-        <Text style={styles.streakLabel}>Day Streak 🔥</Text>
+        <Text style={styles.streakLabel}>{streak === 1 ? "day" : "days"} in a row</Text>
       </View>
       <View style={styles.streakDays}>
-        {days.map((day, i) => (
-          <View key={day} style={styles.streakDay}>
-            <View style={[styles.streakDot, { backgroundColor: studied[i] ? Colors.gold : Colors.border }]}>
-              {studied[i] && <Ionicons name="checkmark" size={10} color="#FFFFFF" />}
+        {days.map((d) => (
+          <View key={d.key} style={styles.streakDay}>
+            <View style={[styles.streakDot, { backgroundColor: d.active ? Colors.gold : Colors.border }]}>
+              {d.active && <Ionicons name="checkmark" size={10} color="#FFFFFF" />}
             </View>
-            <Text style={styles.streakDayLabel}>{day}</Text>
+            <Text style={[styles.streakDayLabel, d.today && { fontFamily: Fonts.bold }]}>{d.label}</Text>
           </View>
         ))}
       </View>
-      {!studiedToday && (
-        <TouchableOpacity style={styles.markStudiedBtn} onPress={() => { setStudiedToday(true); setStreak(s => s + 1); }}>
-          <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
-          <Text style={styles.markStudiedText}>Mark Today as Studied</Text>
-        </TouchableOpacity>
-      )}
-      {studiedToday && (
-        <View style={styles.studiedBadge}>
-          <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
-          <Text style={styles.studiedBadgeText}>You studied today! Amazing! 🎉</Text>
-        </View>
-      )}
+      <Text style={styles.noteText}>
+        A day counts when you answer questions, finish a test, re-try your notebook or open notes, papers or videos. It is recorded automatically.
+      </Text>
     </View>
   );
 }
 
 // ─── Timetable ────────────────────────────────────────────
-function Timetable() {
-  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-  const [schedule, setSchedule] = useState({
-    Mon: [{ time: "8:00 AM", subject: "Mathematics", room: "Room 101" }],
-    Tue: [{ time: "9:00 AM", subject: "Physics", room: "Lab 2" }],
-    Wed: [{ time: "10:00 AM", subject: "Chemistry", room: "Room 205" }],
-    Thu: [{ time: "8:00 AM", subject: "Biology", room: "Room 103" }],
-    Fri: [{ time: "11:00 AM", subject: "English", room: "Room 301" }],
-  });
-  const [activeDay, setActiveDay] = useState("Mon");
+function Timetable({ storeKey }) {
+  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const [schedule, setSchedule] = usePersisted(storeKey("timetable"), {});
+  const [activeDay, setActiveDay] = useState(DAYS[(new Date().getDay() + 6) % 7]);
+  const [form, setForm] = useState({ time: "", subject: "", room: "" });
+  const list = schedule[activeDay] || [];
+
+  function add() {
+    if (!form.time.trim() || !form.subject.trim()) return;
+    setSchedule((s) => ({ ...s, [activeDay]: [...(s[activeDay] || []), { id: Date.now(), ...form }] }));
+    setForm({ time: "", subject: "", room: "" });
+  }
 
   return (
     <View style={styles.card}>
@@ -356,43 +386,115 @@ function Timetable() {
           </TouchableOpacity>
         ))}
       </ScrollView>
-      {schedule[activeDay]?.length === 0 ? (
-        <Text style={styles.noClassText}>No classes scheduled</Text>
+      {list.length === 0 ? (
+        <Text style={styles.noClassText}>Nothing on {activeDay}. Add your classes or study blocks below.</Text>
       ) : (
-        schedule[activeDay]?.map((cls, i) => (
-          <View key={i} style={styles.classItem}>
+        list.map((cls, i) => (
+          <View key={cls.id || i} style={styles.classItem}>
             <View style={styles.classTime}>
               <Text style={styles.classTimeText}>{cls.time}</Text>
             </View>
             <View style={styles.classInfo}>
               <Text style={styles.classSubject}>{cls.subject}</Text>
-              <Text style={styles.classRoom}>{cls.room}</Text>
+              {!!cls.room && <Text style={styles.classRoom}>{cls.room}</Text>}
             </View>
+            <TouchableOpacity onPress={() => setSchedule((s) => ({ ...s, [activeDay]: list.filter((_, j) => j !== i) }))} accessibilityLabel="Remove">
+              <Ionicons name="close-circle-outline" size={18} color={Colors.textMuted} />
+            </TouchableOpacity>
           </View>
         ))
       )}
+      <View style={styles.addExamForm}>
+        <TextInput style={styles.addExamInput} placeholder="Time, e.g. 4:00 PM" value={form.time} onChangeText={v => setForm(p => ({ ...p, time: v }))} placeholderTextColor={Colors.textMuted} />
+        <TextInput style={styles.addExamInput} placeholder="Subject or class" value={form.subject} onChangeText={v => setForm(p => ({ ...p, subject: v }))} placeholderTextColor={Colors.textMuted} />
+        <TextInput style={styles.addExamInput} placeholder="Room or place (optional)" value={form.room} onChangeText={v => setForm(p => ({ ...p, room: v }))} placeholderTextColor={Colors.textMuted} />
+        <TouchableOpacity style={styles.addExamBtn} onPress={add}>
+          <Text style={styles.addExamBtnText}>Add to {activeDay}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+// ─── Study Plan ───────────────────────────────────────────
+function StudyPlan({ data, onOpen, onExamDates }) {
+  const { profile, topics, unresolved, examResults, loading } = data;
+  const plan = useMemo(() => weeklyPlan({
+    examDate: profile?.examPlan?.date || null,
+    examName: profile?.examPlan?.name || "",
+    dailyGoal: dailyGoalOf(profile),
+    weak: weakTopics(topics),
+    unresolved,
+    lastMockDays: daysSinceLastMock(examResults.map((r) => ({ ...r, createdAt: r.submittedAt }))),
+    subjectLabel,
+  }), [profile, topics, unresolved, examResults]);
+
+  if (loading) return <View style={styles.card}><ActivityIndicator color={Colors.primary} /></View>;
+  const ICON = { weak: "flag-outline", mixed: "help-circle-outline", mock: "clipboard-outline", mistakes: "journal-outline", rest: "moon-outline", exam: "trophy-outline" };
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>🧭 Your plan for the next 7 days</Text>
+      <View style={styles.basisBox}>
+        {plan.basis.map((b) => <Text key={b} style={styles.noteText}>• {b}</Text>)}
+        {!profile?.examPlan && (
+          <TouchableOpacity onPress={onExamDates}><Text style={styles.planToggle}>Add an exam date →</Text></TouchableOpacity>
+        )}
+      </View>
+      {plan.days.map((d, i) => (
+        <View key={d.date} style={styles.planDay}>
+          <Text style={styles.planDayTitle}>
+            {i === 0 ? "Today" : i === 1 ? "Tomorrow" : new Date(d.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "long" })}
+            <Text style={styles.examDate}>  {d.date}</Text>
+          </Text>
+          {d.items.map((it, j) => (
+            <TouchableOpacity key={j} disabled={!it.route} onPress={() => onOpen(it.route)} style={styles.planItem}>
+              <Ionicons name={ICON[it.type] || "ellipse-outline"} size={16} color={Colors.primary} />
+              <Text style={styles.planItemText}>{it.text}</Text>
+              {!!it.route && <Ionicons name="chevron-forward" size={14} color={Colors.textMuted} />}
+            </TouchableOpacity>
+          ))}
+        </View>
+      ))}
+      <Text style={styles.noteText}>The plan updates as you practise: it follows your weakest topics, your notebook and how long ago your last mock was.</Text>
+      <TouchableOpacity style={styles.addExamBtn} onPress={() => onOpen("/mentor?mode=plan")}>
+        <Text style={styles.addExamBtnText}>Talk this plan through with the AI Mentor</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
 // ─── Main Planner Screen ──────────────────────────────────
 export default function PlannerScreen() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const data = useLearningData(user);
   const TABS = [
+    { id: "plan", label: "Plan", icon: "compass-outline" },
     { id: "tasks", label: "Tasks", icon: "checkbox-outline" },
     { id: "timer", label: "Timer", icon: "timer-outline" },
-    { id: "exams", label: "Exams", icon: "calendar-outline" },
+    { id: "exams", label: "Exam dates", icon: "calendar-outline" },
     { id: "gpa", label: "GPA", icon: "school-outline" },
     { id: "streak", label: "Streak", icon: "flame-outline" },
     { id: "timetable", label: "Schedule", icon: "time-outline" },
   ];
 
-  const [activeTab, setActiveTab] = useState("tasks");
+  const [activeTab, setActiveTab] = useState("plan");
+  const storeKey = useCallback((name) => `fwf:planner:${user?.uid || "guest"}:${name}`, [user]);
+
+  async function setPlan(examPlan) {
+    if (!user) return;
+    try {
+      await data.saveProfile({ examPlan: examPlan || null });
+    } catch (e) {
+      notify("Error", "Could not save your exam. Check your connection.");
+    }
+  }
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Student Planner 📚</Text>
-        <Text style={styles.headerSubtitle}>Stay organized & achieve your goals</Text>
+        <Text style={styles.headerSubtitle}>A study plan built from your own progress, plus your tasks and dates</Text>
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 10 }}>
@@ -408,13 +510,20 @@ export default function PlannerScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16 }}>
-        {activeTab === "tasks" && <TaskTracker />}
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+        {!user && activeTab !== "timer" && activeTab !== "gpa" ? (
+          <Text style={styles.noClassText}>Sign in to use your planner.</Text>
+        ) : (
+          <>
+            {activeTab === "plan" && <StudyPlan data={data} onOpen={(r) => router.push(r)} onExamDates={() => setActiveTab("exams")} />}
+            {activeTab === "tasks" && <TaskTracker storeKey={storeKey} />}
+            {activeTab === "exams" && <ExamCountdown storeKey={storeKey} examPlan={data.profile?.examPlan || null} onPlan={setPlan} />}
+            {activeTab === "streak" && <StudyStreak activity={data.profile?.activity} />}
+            {activeTab === "timetable" && <Timetable storeKey={storeKey} />}
+          </>
+        )}
         {activeTab === "timer" && <PomodoroTimer />}
-        {activeTab === "exams" && <ExamCountdown />}
         {activeTab === "gpa" && <GPACalculator />}
-        {activeTab === "streak" && <StudyStreak />}
-        {activeTab === "timetable" && <Timetable />}
       </ScrollView>
     </View>
   );
@@ -465,6 +574,14 @@ const styles = StyleSheet.create({
   daysBox: { alignItems: "center", borderRadius: 10, padding: 8, marginRight: 10 },
   daysNum: { fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
   daysLabel: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular },
+  noteText: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary, fontFamily: Fonts.regular, lineHeight: 18, marginBottom: 10 },
+  errorText: { fontSize: Fonts.sizes.xs, color: Colors.error, fontFamily: Fonts.medium, marginBottom: 8 },
+  planToggle: { fontSize: Fonts.sizes.xs, color: Colors.primary, fontFamily: Fonts.semiBold, marginTop: 4 },
+  basisBox: { backgroundColor: Colors.background, borderRadius: 12, padding: 12, marginBottom: 12 },
+  planDay: { borderTopWidth: 1, borderTopColor: Colors.border, paddingVertical: 10 },
+  planDayTitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6 },
+  planItem: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 5 },
+  planItemText: { flex: 1, fontSize: Fonts.sizes.sm, color: Colors.textPrimary, fontFamily: Fonts.regular },
   addExamForm: { backgroundColor: Colors.background, borderRadius: 12, padding: 12, marginBottom: 14 },
   addExamInput: { backgroundColor: Colors.white, borderRadius: 10, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, paddingVertical: 8, fontSize: Fonts.sizes.sm, color: Colors.textPrimary, marginBottom: 8 },
   addExamBtn: { backgroundColor: Colors.primary, borderRadius: 10, paddingVertical: 10, alignItems: "center" },

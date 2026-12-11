@@ -15,6 +15,8 @@ const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const engine = require("./engine");
 const {activityPatch} = require("./practice");
 const {subjectLabel} = require("./subjects");
+const {recordStats} = require("./stats");
+const {recordProgress, recordMistakes} = require("./learning");
 
 const ACTIVE = "active";
 const SUBMITTED = "submitted";
@@ -289,7 +291,11 @@ async function submitExam(db, uid, data, now = Date.now()) {
 async function finalise(db, uid, sessionId, reason, now) {
   const ref = db.collection("examSessions").doc(sessionId);
   const resultRef = db.collection("examResults").doc(sessionId);
-  return db.runTransaction(async (tx) => {
+  let scored = null;
+  let scoredTopics = null;
+  const id = await db.runTransaction(async (tx) => {
+    scored = null;
+    scoredTopics = null;
     const snap = await tx.get(ref);
     if (!snap.exists || snap.get("userId") !== uid) throw fail("not-found", "Exam not found.");
     const s = snap.data();
@@ -303,6 +309,8 @@ async function finalise(db, uid, sessionId, reason, now) {
     });
 
     const {summary, review} = engine.score(s, keys);
+    scored = review;
+    scoredTopics = summary.topics || [];
     const startedAt = ms(s.startedAt);
     const endsAt = ms(s.endsAt);
     const finishedAt = Math.min(now, endsAt);
@@ -355,6 +363,17 @@ async function finalise(db, uid, sessionId, reason, now) {
     });
     return sessionId;
   });
+  // Only the call that actually scored the exam records question statistics.
+  if (scored) {
+    await Promise.all([
+      recordStats(db, scored.map((r) => ({id: r.id, selected: r.selected, correct: r.correct})), "exam"),
+      recordProgress(db, uid, scoredTopics.map((t) => ({
+        subject: t.subject, topic: t.topic, attempts: t.attempted, correct: t.correct,
+      })), now),
+      recordMistakes(db, uid, scored, "exam", now, id),
+    ]);
+  }
+  return id;
 }
 
 module.exports = {startExam, syncExam, advanceSection, submitExam, finalise, publicSession};

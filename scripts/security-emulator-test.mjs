@@ -53,6 +53,7 @@ function client(name) {
   return {
     app, auth, db, chat: fn("claudeChat"),
     practiceList: fn("practiceList"), practiceCheck: fn("practiceCheck"), migrate: fn("migrateLegacyMcqs"),
+    logOpen: fn("logOpen"), reviewMistake: fn("reviewMistake"),
   };
 }
 async function signUp(c, who, extra = {}) {
@@ -88,6 +89,28 @@ async function main() {
   await denied("a student cannot read another student's profile", () => getDoc(doc(bob.db, "users", aliceUid)));
   await denied("a student cannot edit another student's profile", () => updateDoc(doc(bob.db, "users", aliceUid), { name: "x" }));
   await check("an admin can grant premium", () => updateDoc(doc(admin.db, "users", aliceUid), { isPremium: true }));
+
+  console.log("\nProgress counters (server only)");
+  await denied("a new student cannot start with XP", async () => {
+    await setDoc(doc(eve.db, "users", eve.auth.currentUser.uid), { name: "eve", xp: 500 });
+  });
+  await denied("a new student cannot start with activity", async () => {
+    await setDoc(doc(eve.db, "users", eve.auth.currentUser.uid), { name: "eve", activity: { "2026-01-01": { questions: 99 } } });
+  });
+  await denied("a student cannot give themself XP", () => updateDoc(doc(alice.db, "users", aliceUid), { xp: 1000 }));
+  await denied("a student cannot change their streak", () => updateDoc(doc(alice.db, "users", aliceUid), { streak: 30 }));
+  await denied("a student cannot change their test count", () => updateDoc(doc(alice.db, "users", aliceUid), { testsCompleted: increment(5) }));
+  await denied("a student cannot add answered questions to their activity", () =>
+    setDoc(doc(alice.db, "users", aliceUid), { activity: { "2026-12-11": { questions: increment(50) } } }, { merge: true }));
+  await check("a student can still save their daily goal and schedule", () =>
+    setDoc(doc(alice.db, "users", aliceUid), { dailyGoal: 30, schedule: [{ day: "Mon", task: "Biology" }] }, { merge: true }));
+  await check("opening a note is counted by the server", async () => {
+    await alice.logOpen({ route: "notes", title: "Cell biology", subject: "Biology", url: "https://example.com/n.pdf" });
+    const u = (await root.doc("users/" + aliceUid).get()).data();
+    const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
+    assert(u.activity?.[today]?.opens >= 1 && u.lastResource?.title === "Cell biology", JSON.stringify(u.lastResource));
+  });
+  await rejects("an unknown resource type is refused", "invalid-argument", () => alice.logOpen({ route: "admin", title: "x" }));
 
   console.log("\nLocker");
   const lockerDoc = { title: "Matric certificate", type: "certificate", url: "https://example.com/c.pdf", description: "", date: "2024" };
@@ -253,8 +276,11 @@ async function main() {
     assert(r.correct === false && r.correctOption === "B" && r.explanation === "Aerobic respiration.", JSON.stringify(r));
   });
   await check("a right answer is marked right and both count in today's activity", async () => {
+    const xpBefore = (await root.doc("users/" + aliceUid).get()).get("xp") || 0;
     const r = await alice.practiceCheck({ id: id1, answer: "B" });
     assert(r.correct === true, "not correct");
+    const xpAfter = (await root.doc("users/" + aliceUid).get()).get("xp") || 0;
+    assert(xpAfter === xpBefore + 1, `xp ${xpBefore} -> ${xpAfter}`);
     const act = (await root.doc("users/" + aliceUid).get()).data().activity || {};
     const today = act[new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10)] || {};
     assert(today.questions >= 2 && today.correct >= 1 && today.subjects && today.subjects.Biology, JSON.stringify(today));
@@ -264,6 +290,63 @@ async function main() {
   await rejects("a draft's answer cannot be revealed", "not-found", () => alice.practiceCheck({ id: id2, answer: "A" }));
   await rejects("an invalid option is refused", "invalid-argument", () => alice.practiceCheck({ id: id1, answer: "Z" }));
   await rejects("signed-out users cannot list practice questions", "unauthenticated", () => anon.practiceList({}));
+
+  console.log("\nMistake notebook and topic progress");
+  await check("the wrong answer went into the notebook and the right one cleared it", async () => {
+    const m = (await root.doc(`users/${aliceUid}/mistakes/${id1}`).get()).data();
+    assert(m && m.chosen === "A" && m.correct === "B" && m.resolved === true && m.wrongCount === 1, JSON.stringify(m));
+  });
+  await check("topic progress counts both answers", async () => {
+    const t = Object.values((await root.doc(`users/${aliceUid}/progress/topics`).get()).get("topics") || {});
+    assert(t.some((x) => x.attempts >= 2 && x.correct >= 1), JSON.stringify(t));
+  });
+  await check("a student reads their own notebook", () => getDoc(doc(alice.db, "users", aliceUid, "mistakes", id1)));
+  await denied("another student cannot read it", () => getDoc(doc(bob.db, "users", aliceUid, "mistakes", id1)));
+  await denied("a student cannot write their own notebook", () =>
+    setDoc(doc(alice.db, "users", aliceUid, "mistakes", "fake-" + run), { questionId: "x", correct: "A" }));
+  await denied("a student cannot write topic progress", () =>
+    setDoc(doc(alice.db, "users", aliceUid, "progress", "topics"), { topics: {} }));
+  await check("re-trying a notebook question is checked on the server", async () => {
+    await alice.practiceCheck({ id: id1, answer: "C" });
+    const wrong = await alice.reviewMistake({ id: id1, answer: "A" });
+    assert(wrong.correct === false && wrong.correctOption === "B", JSON.stringify(wrong));
+    const right = await alice.reviewMistake({ id: id1, answer: "B" });
+    assert(right.correct === true, JSON.stringify(right));
+    const m = (await root.doc(`users/${aliceUid}/mistakes/${id1}`).get()).data();
+    assert(m.resolved === true && m.reviews === 2 && m.wrongCount === 2, JSON.stringify(m));
+  });
+  await rejects("re-trying a question that is not in your notebook is refused", "not-found", () =>
+    bob.reviewMistake({ id: id1, answer: "B" }));
+  await check("a student removes a question from their notebook", () =>
+    deleteDoc(doc(alice.db, "users", aliceUid, "mistakes", id1)));
+
+  console.log("\nQuestion review and statistics");
+  await check("answers are counted per question for the quality review", async () => {
+    const st = (await root.doc("examQuestionStats/" + id1).get()).data();
+    assert(st && st.attempts === 3 && st.correct === 1 && st.picks.A === 1 && st.picks.B === 1 && st.picks.C === 1, JSON.stringify(st));
+  });
+  await denied("a student cannot read question statistics", () => getDoc(doc(alice.db, "examQuestionStats", id1)));
+  await denied("an admin cannot write question statistics", () => setDoc(doc(admin.db, "examQuestionStats", id1), { attempts: 0 }));
+  await check("an admin can read question statistics", async () => {
+    assert((await getDoc(doc(admin.db, "examQuestionStats", id1))).exists(), "missing");
+  });
+  await denied("a question status must be draft, review, verified or published", () =>
+    updateDoc(doc(admin.db, "examQuestions", id1), { status: "live" }));
+  await check("an admin moves a question through review", async () => {
+    for (const st of ["review", "verified", "published"]) await updateDoc(doc(admin.db, "examQuestions", id2), { status: st });
+  });
+
+  console.log("\nProfile revisions");
+  const rev = { id: "rev-" + run, name: "Test revision", workflow: { status: "draft" } };
+  await denied("a student cannot create a profile revision", () => setDoc(doc(alice.db, "examProfileDrafts", rev.id), rev));
+  await check("an admin creates a profile revision", () => setDoc(doc(admin.db, "examProfileDrafts", rev.id), rev));
+  await denied("a student cannot read profile revisions", () => getDoc(doc(alice.db, "examProfileDrafts", rev.id)));
+  await denied("a revision cannot claim to be published", () =>
+    updateDoc(doc(admin.db, "examProfileDrafts", rev.id), { "workflow.status": "published" }));
+  await check("an admin verifies and discards a revision", async () => {
+    await updateDoc(doc(admin.db, "examProfileDrafts", rev.id), { "workflow.status": "verified" });
+    await deleteDoc(doc(admin.db, "examProfileDrafts", rev.id));
+  });
 
   await Promise.all([alice, bob, admin, eve, anon].map((c) => signOut(c.auth)));
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -157,6 +157,14 @@ export default function ExamResult() {
         )}
       </View>
 
+      <Pressable
+        onPress={() => router.push({ pathname: "/mentor", params: { mode: "analyse", resultId: id } })}
+        style={({ focused }) => [st.btn, st.btnGhost, { alignSelf: "flex-start", marginTop: 16 }, webPress, focused && focusRing]}
+        accessibilityRole="button"
+      >
+        <Text style={[st.btnText, { color: Colors.primary }]}>Ask the AI Mentor to analyse this result</Text>
+      </Pressable>
+
       <Text style={st.h2}>Answer review</Text>
       <View style={st.filters}>
         {[["all", "All"], ["incorrect", "Incorrect"], ["unattempted", "Unattempted"], ["correct", "Correct"]].map(([k, label]) => (
@@ -173,7 +181,9 @@ export default function ExamResult() {
       </View>
       {!review ? <ActivityIndicator color={Colors.primary} /> : (
         <>
-          {filtered.slice(0, shown).map((q) => <ReviewItem key={q.id} q={q} />)}
+          {filtered.slice(0, shown).map((q) => (
+            <ReviewItem key={q.id} q={q} onExplain={q.outcome === "unscorable" ? null : () => router.push({ pathname: "/mentor", params: { mode: "explain", questionId: q.id, resultId: id } })} />
+          ))}
           {filtered.length === 0 && <Text style={st.p}>No questions in this group.</Text>}
           {filtered.length > shown && (
             <Pressable onPress={() => setShown((n) => n + PAGE)} style={({ focused }) => [st.more, webPress, focused && focusRing]} accessibilityRole="button">
@@ -251,7 +261,7 @@ function Areas({ title, icon, color, items, empty }) {
   );
 }
 
-function ReviewItem({ q }) {
+function ReviewItem({ q, onExplain }) {
   const tag = { correct: ["Correct", Colors.success], incorrect: ["Incorrect", Colors.error], unattempted: ["Not attempted", Colors.textMuted], unscorable: ["No answer key", Colors.warning] }[q.outcome];
   return (
     <View style={[st.panel, shadowSm, { marginBottom: 10 }]}>
@@ -283,6 +293,11 @@ function ReviewItem({ q }) {
           <Text style={st.explainHead}>Explanation</Text>
           <MathText style={st.optText}>{q.explanation}</MathText>
         </View>
+      )}
+      {!!onExplain && q.outcome !== "correct" && (
+        <Pressable onPress={onExplain} style={({ focused }) => [{ marginTop: 10, alignSelf: "flex-start" }, webPress, focused && focusRing]} accessibilityRole="button">
+          <Text style={{ color: Colors.primary, fontFamily: Fonts.semiBold }}>Explain step by step with the AI Mentor</Text>
+        </Pressable>
       )}
     </View>
   );

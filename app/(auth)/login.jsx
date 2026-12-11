@@ -4,21 +4,21 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, TextInput, ActivityIndicator,
 } from "react-native";
 import { useState } from "react";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { loginUser, resendVerificationEmail } from "../../firebase/auth";
+import { loginUser } from "../../firebase/auth";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const params = useLocalSearchParams();
+  const [email, setEmail] = useState(typeof params.email === "string" ? params.email : "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
-  const [showVerifyBanner, setShowVerifyBanner] = useState(false);
 
   function validate() {
     let valid = true;
@@ -35,11 +35,8 @@ export default function LoginScreen() {
     if (!validate()) return;
     setLoading(true);
     try {
-      const result = await loginUser(email.trim(), password);
-      if (!result.user.emailVerified) {
-        setShowVerifyBanner(true);
-        return;
-      }
+      // Unverified accounts may log in: sign-up already lets them in, and Home shows a reminder to verify.
+      await loginUser(email.trim(), password);
       router.replace("/(tabs)");
     } catch (error) {
       notify("Login Failed", error.message);
@@ -48,14 +45,6 @@ export default function LoginScreen() {
     }
   }
 
-  async function handleResend() {
-    try {
-      await resendVerificationEmail();
-      notify("Email Sent!", "Check your inbox, verify, then log in again.");
-    } catch (e) {
-      notify("Error", e.message);
-    }
-  }
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -66,13 +55,6 @@ export default function LoginScreen() {
           <Text style={styles.subtitle}>Log in to continue your journey</Text>
         </View>
 
-        {showVerifyBanner && (
-          <View style={styles.banner}>
-            <Ionicons name="mail-outline" size={20} color={Colors.warning} />
-            <Text style={styles.bannerText}>Email not verified. Please verify first.</Text>
-            <TouchableOpacity onPress={handleResend}><Text style={styles.resend}>Resend</Text></TouchableOpacity>
-          </View>
-        )}
 
         <Text style={styles.label}>Email Address</Text>
         <View style={[styles.inputRow, !!emailError && styles.inputError]}>
@@ -106,7 +88,7 @@ export default function LoginScreen() {
         </View>
         {!!passwordError && <Text style={styles.error}>{passwordError}</Text>}
 
-        <TouchableOpacity onPress={() => router.push("/(auth)/forgot-password")} style={styles.forgot}>
+        <TouchableOpacity onPress={() => router.push({ pathname: "/(auth)/forgot-password", params: { email: email.trim() } })} style={styles.forgot}>
           <Text style={styles.forgotText}>Forgot Password?</Text>
         </TouchableOpacity>
 

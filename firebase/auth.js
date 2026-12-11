@@ -13,16 +13,17 @@ import { auth, db } from "./config";
 function getFriendlyError(code) {
   const errors = {
     "auth/user-not-found": "No account found with this email address.",
-    "auth/wrong-password": "Incorrect password. Please try again.",
+    "auth/wrong-password": "Incorrect password. Try again, or tap Forgot Password to set a new one.",
     "auth/email-already-in-use": "An account with this email already exists.",
     "auth/weak-password": "Password must be at least 6 characters.",
     "auth/invalid-email": "Please enter a valid email address.",
     "auth/too-many-requests": "Too many attempts. Please wait a few minutes and try again.",
     "auth/network-request-failed": "No internet connection. Please check your network.",
-    "auth/invalid-credential": "Incorrect email or password. Please try again.",
+    "auth/invalid-credential": "Incorrect email or password. Check both, or use Forgot Password to set a new one.",
+    "auth/missing-email": "Please enter your email address.",
     "auth/user-disabled": "This account has been disabled. Please contact support.",
   };
-  return errors[code] || ("Error: " + code);;
+  return errors[code] || "Something went wrong. Please try again.";
 }
 
 export async function registerUser(email, password, name) {
@@ -33,10 +34,7 @@ export async function registerUser(email, password, name) {
     // Set display name
     await updateProfile(user, { displayName: name });
 
-    // Send verification email
-    await sendEmailVerification(user);
-
-    // Create Firestore profile
+    // Create Firestore profile first, so a failed email below never leaves an account without one
     await setDoc(doc(db, "users", user.uid), {
       name: name.trim(),
       email: email.toLowerCase().trim(),
@@ -49,12 +47,17 @@ export async function registerUser(email, password, name) {
       emailVerified: false,
     });
 
+    // Verification email is a nice-to-have: the account works without it
+    try { await sendEmailVerification(user); } catch { /* resend is offered in the app */ }
+
     return {
       user,
       message: "Account created! Please check your email to verify your account.",
     };
   } catch (error) {
-    throw new Error(getFriendlyError(error.code));
+    const e = new Error(getFriendlyError(error.code));
+    e.code = error.code;
+    throw e;
   }
 }
 

@@ -184,6 +184,18 @@ async function main() {
     const today = (u.activity || {})[new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10)] || {};
     assert(today.tests === 1 && today.questions >= 1 && u.testsCompleted >= 1, JSON.stringify({ today, t: u.testsCompleted }));
   });
+  await check("answered exam questions are counted for the quality review", async () => {
+    const d = (await root.doc("examResults/" + resultId + "/detail/review").get()).data();
+    const answered = d.questions.filter((q) => q.selected);
+    assert(answered.length > 0, "nothing answered");
+    const st = (await root.doc("examQuestionStats/" + answered[0].id).get()).data();
+    assert(st && st.attempts >= 1 && st.examAttempts >= 1, JSON.stringify(st));
+  });
+  await check("correct exam answers earn XP", async () => {
+    const u = (await root.doc("users/" + aliceUid).get()).data();
+    const r = (await root.doc("examResults/" + resultId).get()).data();
+    assert((u.xp || 0) === r.correct, `xp ${u.xp} vs correct ${r.correct}`);
+  });
   await check("answer review is available after submission and has explanations", async () => {
     const rv = (await getDoc(doc(alice.db, "examResults", resultId, "detail", "review"))).data();
     assert(rv.questions.length === qs.length && rv.questions[0].correct && "explanation" in rv.questions[0], "review incomplete");

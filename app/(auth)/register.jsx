@@ -38,11 +38,12 @@ export default function RegisterScreen() {
       await registerUser(email.trim(), password, name.trim());
       router.replace("/(tabs)");
     } catch (error) {
-      const msg =
-        error.code === "auth/email-already-in-use" ? "Email already registered." :
-        error.code === "auth/weak-password" ? "Password is too weak." :
-        "Registration failed. Try again.";
-      notify("Sign Up Failed", msg);
+      if (error.code === "auth/email-already-in-use") {
+        notify("Account already exists", "This email is already registered. Log in with it instead, or use Forgot Password if you can't remember the password.");
+        router.replace({ pathname: "/(auth)/login", params: { email: email.trim() } });
+      } else {
+        notify("Sign Up Failed", error.message || "Registration failed. Try again.");
+      }
     } finally {
       setLoading(false);
     }

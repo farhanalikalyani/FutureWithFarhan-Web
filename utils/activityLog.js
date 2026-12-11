@@ -1,5 +1,5 @@
-import { doc, setDoc, increment } from "firebase/firestore";
-import { db } from "../firebase/config";
+import { getFunctions, httpsCallable } from "firebase/functions";
+import app from "../firebase/config";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -14,28 +14,20 @@ export function cleanSubject(s) {
   return t || "Other";
 }
 
-function write(uid, patch) {
-  if (!uid) return Promise.resolve();
-  return setDoc(doc(db, "users", uid), patch, { merge: true }).catch((e) => {
-    console.log("Activity not saved:", e && e.code ? e.code : e);
-  });
-}
-
 // Answered questions and finished tests are recorded by the Cloud Functions
-// (functions/exam/practice.js and handlers.js) in the same shape.
+// (functions/exam/practice.js and handlers.js). Progress fields on the user
+// profile are server-only (firestore.rules), so opens go through logOpen too.
 
-// A note, paper or video opened
+// A note, paper or video opened. Fire and forget: a failure only loses a count.
 export function logOpen(uid, info) {
+  if (!uid) return Promise.resolve();
   const i = info || {};
-  const url = typeof i.url === "string" && /^https?:\/\//i.test(i.url) ? i.url.slice(0, 500) : "";
-  return write(uid, {
-    lastResource: {
-      route: String(i.route || "").slice(0, 30),
-      title: String(i.title || "Untitled").slice(0, 120),
-      subject: i.subject ? cleanSubject(i.subject) : "",
-      url,
-      at: Date.now(),
-    },
-    activity: { [dayKey()]: { opens: increment(1) } },
+  return httpsCallable(getFunctions(app), "logOpen")({
+    route: String(i.route || ""),
+    title: String(i.title || "Untitled").slice(0, 120),
+    subject: i.subject ? cleanSubject(i.subject) : "",
+    url: typeof i.url === "string" ? i.url.slice(0, 500) : "",
+  }).catch((e) => {
+    console.log("Activity not saved:", e && e.code ? e.code : e);
   });
 }

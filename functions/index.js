@@ -55,3 +55,5 @@ exports.practiceList = examCall(practice.practiceList);
 exports.practiceCheck = examCall(practice.practiceCheck);
 // Admin: move the old "mcqs" bank into the protected bank.
 exports.migrateLegacyMcqs = examCall(practice.migrateLegacyMcqs);
+exports.logOpen = examCall(require("./activity").logOpen);
+exports.reviewMistake = examCall(require("./exam/learning").reviewMistake);

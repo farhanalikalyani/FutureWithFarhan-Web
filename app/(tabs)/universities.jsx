@@ -2,6 +2,11 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Activi
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
+import { getFunctions, httpsCallable } from "firebase/functions";
+import app from "../../firebase/config";
+import { verification } from "../../utils/insights";
+
+const claudeChat = httpsCallable(getFunctions(app), "claudeChat", { timeout: 60000 });
 import { db } from "../../firebase/config";
 import { router } from "expo-router";
 import { Colors } from "../../constants/colors";
@@ -10,103 +15,12 @@ import { Fonts } from "../../constants/fonts";
 const CITIES = ["All", "Islamabad", "Lahore", "Karachi", "Peshawar", "Quetta", "Faisalabad", "Multan"];
 const SECTORS = ["All", "Public", "Private", "Semi-Government"];
 
-const SAMPLE_UNIS = [
-  {
-    id: "nust", name: "NUST", fullName: "National University of Sciences & Technology",
-    city: "Islamabad", sector: "Semi-Government", ranking: 1, color: "#EF4444",
-    fee: 150000, hostelFee: 25000, admissionOpen: true, deadline: "Jul 30, 2025",
-    merit: { engineering: 82, cs: 85, business: 78 },
-    programs: ["BE Software", "BE Electrical", "BE Mechanical", "BS CS", "MBA", "MS"],
-    faculties: ["SEECS", "SMME", "NUST Business School", "CAE"],
-    website: "https://nust.edu.pk", hostel: true,
-    description: "Pakistan's leading S&T university with world-class research facilities.",
-    reviews: [
-      { name: "Ahmed K", rating: 5, text: "Best university in Pakistan! Amazing faculty and facilities.", year: "2024" },
-      { name: "Sara M", rating: 4, text: "Great environment for learning but fees are high.", year: "2023" },
-    ],
-    merits2024: { engineering: 84.5, cs: 87.2, business: 79.1 },
-    merits2023: { engineering: 83.1, cs: 86.4, business: 78.5 },
-    scholarships: ["NUST Need-Based Scholarship", "HEC Scholarship", "Merit Scholarship"],
-    mapLocation: "H-12, Islamabad",
-    entryTest: "NET (NUST Entry Test)",
-  },
-  {
-    id: "lums", name: "LUMS", fullName: "Lahore University of Management Sciences",
-    city: "Lahore", sector: "Private", ranking: 2, color: "#3B82F6",
-    fee: 350000, hostelFee: 40000, admissionOpen: true, deadline: "Mar 15, 2025",
-    merit: { business: 90, law: 88, cs: 87 },
-    programs: ["BSc CS", "BSc Economics", "BSc Math", "LLB", "MBA", "MS"],
-    faculties: ["SDSB", "SBASSE", "Shaikh Ahmad Hassan School of Law"],
-    website: "https://lums.edu.pk", hostel: true,
-    description: "Pakistan's premier business and social sciences university.",
-    reviews: [
-      { name: "Usman A", rating: 5, text: "World-class education and amazing alumni network!", year: "2024" },
-      { name: "Hina B", rating: 4, text: "Expensive but worth every penny for the exposure.", year: "2023" },
-    ],
-    merits2024: { business: 91.2, law: 89.0, cs: 88.5 },
-    merits2023: { business: 90.1, law: 88.2, cs: 87.3 },
-    scholarships: ["LUMS National Outreach Program", "HEC Scholarship", "Need-Based Grant"],
-    mapLocation: "DHA, Lahore",
-    entryTest: "SAT / LSAT / LUMS Test",
-  },
-  {
-    id: "fast", name: "FAST-NUCES", fullName: "National University of Computer & Emerging Sciences",
-    city: "Islamabad", sector: "Private", ranking: 3, color: "#8B5CF6",
-    fee: 120000, hostelFee: 20000, admissionOpen: true, deadline: "Aug 1, 2025",
-    merit: { cs: 80, engineering: 78, business: 72 },
-    programs: ["BS CS", "BS SE", "BS AI", "BE Electrical", "BBA", "MS CS"],
-    faculties: ["Computer Science", "Electrical Engineering", "Business Administration"],
-    website: "https://nu.edu.pk", hostel: true,
-    description: "Top computer science university with campuses in 6 major cities.",
-    reviews: [
-      { name: "Bilal H", rating: 4, text: "Best CS university in Pakistan. Very practical education.", year: "2024" },
-      { name: "Ayesha R", rating: 4, text: "Great faculty, good placement opportunities.", year: "2023" },
-    ],
-    merits2024: { cs: 81.5, engineering: 79.2, business: 73.0 },
-    merits2023: { cs: 80.2, engineering: 77.8, business: 72.1 },
-    scholarships: ["FAST Merit Scholarship", "HEC Need-Based", "Sports Scholarship"],
-    mapLocation: "A.K. Brohi Road, Islamabad",
-    entryTest: "FAST Entry Test (NU-FAST)",
-  },
-  {
-    id: "uet", name: "UET Lahore", fullName: "University of Engineering & Technology",
-    city: "Lahore", sector: "Public", ranking: 4, color: "#10B981",
-    fee: 60000, hostelFee: 15000, admissionOpen: true, deadline: "Aug 20, 2025",
-    merit: { engineering: 75, cs: 78, architecture: 70 },
-    programs: ["BE Civil", "BE Electrical", "BE Mechanical", "BE CS", "BE Chemical", "BS Architecture"],
-    faculties: ["Civil Engineering", "Electrical Engineering", "Mechanical", "CS & IT", "Architecture"],
-    website: "https://uet.edu.pk", hostel: true,
-    description: "Pakistan's oldest engineering university producing world-class engineers since 1921.",
-    reviews: [
-      { name: "Kamran S", rating: 4, text: "Excellent engineering education at affordable fee.", year: "2024" },
-      { name: "Zara T", rating: 3, text: "Good university but infrastructure needs improvement.", year: "2023" },
-    ],
-    merits2024: { engineering: 76.5, cs: 79.1, architecture: 71.0 },
-    merits2023: { engineering: 75.2, cs: 78.0, architecture: 70.5 },
-    scholarships: ["UET Merit Scholarship", "HEC Scholarship", "Government Scholarship"],
-    mapLocation: "GT Road, Lahore",
-    entryTest: "ECAT (Engineering College Admission Test)",
-  },
-  {
-    id: "pu", name: "University of Punjab", fullName: "University of the Punjab",
-    city: "Lahore", sector: "Public", ranking: 5, color: "#F59E0B",
-    fee: 30000, hostelFee: 10000, admissionOpen: false, deadline: "Closed",
-    merit: { arts: 65, sciences: 70, commerce: 68 },
-    programs: ["BS Physics", "BS Chemistry", "BS Math", "BCom", "MA English", "LLB", "BS IT"],
-    faculties: ["Sciences", "Arts & Humanities", "Commerce", "Law", "Education", "IT"],
-    website: "https://pu.edu.pk", hostel: true,
-    description: "The oldest and largest university in Pakistan established in 1882.",
-    reviews: [
-      { name: "Nabeel A", rating: 3, text: "Good for arts students. Science labs could be better.", year: "2024" },
-      { name: "Maria K", rating: 4, text: "Huge campus, diverse programs, affordable fees.", year: "2023" },
-    ],
-    merits2024: { arts: 66.0, sciences: 71.2, commerce: 69.0 },
-    merits2023: { arts: 65.1, sciences: 70.5, commerce: 68.2 },
-    scholarships: ["Punjab Government Scholarship", "HEC Scholarship", "Sports Scholarship"],
-    mapLocation: "Canal Bank Road, Lahore",
-    entryTest: "PU Entry Test",
-  },
-];
+// University data comes only from Firestore (added and checked by admins in
+// app/admin/universities.jsx). There is no built-in sample list.
+
+// Fees are numbers when an admin entered an exact amount, text for ranges ("PKR 50,000 - 150,000").
+const num = (v) => (v !== "" && v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+const feeText = (v) => (num(v) != null ? `PKR ${(num(v) / 1000).toFixed(0)}K` : v ? String(v) : "Check website");
 
 const HUB_SECTIONS = [
   { id: "explorer", label: "Explorer", icon: "business-outline", color: "#3B82F6" },
@@ -212,8 +126,8 @@ function UniversityComparison({ universities }) {
   const COMPARE_FIELDS = [
     { label: "City", key: "city", format: v => v },
     { label: "Sector", key: "sector", format: v => v },
-    { label: "Ranking", key: "ranking", format: v => `#${v}` },
-    { label: "Fee/Semester", key: "fee", format: v => `PKR ${(v/1000).toFixed(0)}K` },
+    { label: "Ranking", key: "ranking", format: v => (v ? `#${v}` : "–") },
+    { label: "Fee/Semester", key: "fee", format: v => feeText(v) },
     { label: "Hostel", key: "hostel", format: v => v ? "✅ Yes" : "❌ No" },
     { label: "Entry Test", key: "entryTest", format: v => v },
   ];
@@ -496,20 +410,26 @@ function HostelInfo({ universities }) {
 }
 
 // ─── Fee Calculator ───────────────────────────────────────
-function FeeCalculator({ universities }) {
-  const [selectedUni, setSelectedUni] = useState(universities[0]);
+function FeeCalculator({ universities: all }) {
+  // Only universities with an exact fee can be totalled.
+  const universities = all.filter((u) => num(u.fee) != null);
+  const [picked, setSelectedUni] = useState(null);
+  const selectedUni = picked || universities[0] || null;
   const [semesters, setSemesters] = useState("8");
   const [includeHostel, setIncludeHostel] = useState(false);
 
   const totalFee = selectedUni ? (
-    (selectedUni.fee * parseInt(semesters || 0)) +
-    (includeHostel && selectedUni.hostel ? selectedUni.hostelFee * parseInt(semesters || 0) : 0)
+    (num(selectedUni.fee) * parseInt(semesters || 0)) +
+    (includeHostel && selectedUni.hostel ? (num(selectedUni.hostelFee) || 0) * parseInt(semesters || 0) : 0)
   ) : 0;
 
   return (
     <View style={styles.sectionCard}>
       <Text style={styles.sectionCardTitle}>💰 Fee Calculator</Text>
       <Text style={styles.sectionCardSubtitle}>Estimate total cost of your education</Text>
+      {universities.length === 0 && (
+        <Text style={styles.verifyText}>No university has an exact semester fee listed yet. Check fees on each university's official website.</Text>
+      )}
 
       <Text style={styles.inputLabel}>Select University</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
@@ -541,12 +461,12 @@ function FeeCalculator({ universities }) {
           <Text style={styles.feeBreakdownTitle}>Cost Breakdown</Text>
           <View style={styles.feeRow}>
             <Text style={styles.feeLabel}>Tuition Fee/Semester</Text>
-            <Text style={styles.feeValue}>PKR {selectedUni.fee.toLocaleString()}</Text>
+            <Text style={styles.feeValue}>PKR {num(selectedUni.fee).toLocaleString()}</Text>
           </View>
           {includeHostel && selectedUni.hostel && (
             <View style={styles.feeRow}>
               <Text style={styles.feeLabel}>Hostel Fee/Semester</Text>
-              <Text style={styles.feeValue}>PKR {selectedUni.hostelFee.toLocaleString()}</Text>
+              <Text style={styles.feeValue}>{num(selectedUni.hostelFee) != null ? `PKR ${num(selectedUni.hostelFee).toLocaleString()}` : "Not listed"}</Text>
             </View>
           )}
           <View style={styles.feeRow}>
@@ -631,26 +551,18 @@ function AIAdmissionCounselor() {
     setInput("");
     setLoading(true);
     try {
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": "YOUR_CLAUDE_API_KEY",
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true",
-        },
-        body: JSON.stringify({
-          model: "claude-haiku-4-5-20251001",
-          max_tokens: 800,
-          system: "You are an expert AI Admission Counselor for Pakistani universities. Help students with university selection, merit calculation, admission process, scholarships, and program choices. Be concise, practical and encouraging. Focus on Pakistani universities like NUST, LUMS, FAST, UET, Punjab University, etc.",
-          messages: updated.map(m => ({ role: m.role, content: m.text })),
-        }),
+      // Goes through the server-side FWF Mentor (functions/mentor.js): the API key,
+      // prompt and daily limits stay on the server.
+      const result = await claudeChat({
+        messages: updated.map(m => ({ role: m.role, text: m.role === "user" && m === userMsg ? "Admissions question: " + m.text : m.text })),
       });
-      const data = await response.json();
-      const aiText = data.content?.[0]?.text || "Sorry, I couldn't respond. Please try again.";
+      const aiText = result.data?.text || "Sorry, I couldn't respond. Please try again.";
       setMessages(prev => [...prev, { role: "assistant", text: aiText }]);
     } catch (e) {
-      setMessages(prev => [...prev, { role: "assistant", text: "Sorry, connection failed. Please check your internet." }]);
+      const code = String(e?.code || "").replace("functions/", "");
+      const text = code === "resource-exhausted" || code === "failed-precondition" || code === "invalid-argument" || code === "unavailable"
+        ? e.message : "Sorry, the counselor could not answer. Check your connection and try again.";
+      setMessages(prev => [...prev, { role: "assistant", text }]);
     } finally {
       setLoading(false);
     }
@@ -695,7 +607,8 @@ function AIAdmissionCounselor() {
 
 // ─── Main Screen ──────────────────────────────────────────
 export default function UniversitiesScreen() {
-  const [universities, setUniversities] = useState(SAMPLE_UNIS);
+  const [universities, setUniversities] = useState([]);
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [activeSection, setActiveSection] = useState("explorer");
   const [search, setSearch] = useState("");
@@ -708,12 +621,17 @@ export default function UniversitiesScreen() {
   useEffect(() => { loadUniversities(); }, []);
 
   async function loadUniversities() {
-    setLoading(false);
+    setLoading(true);
+    setLoadError("");
     try {
       const snapshot = await getDocs(query(collection(db, "universities"), orderBy("ranking")));
-      const dbUnis = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-      if (dbUnis.length > 0) setUniversities(dbUnis);
-    } catch (e) { console.log(e); }
+      setUniversities(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+    } catch (e) {
+      console.log(e);
+      setLoadError("Could not load universities. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   const filtered = universities.filter(u => {
@@ -734,8 +652,8 @@ export default function UniversitiesScreen() {
         <View style={styles.headerStats}>
           {[
             { label: "Universities", value: universities.length },
-            { label: "Programs", value: "500+" },
-            { label: "Scholarships", value: "50+" },
+            { label: "Programs", value: universities.reduce((n, u) => n + programs(u).length, 0) },
+            { label: "Checked", value: universities.filter((u) => verification(u).state === "verified").length },
           ].map((s, i) => (
             <View key={i} style={styles.headerStat}>
               <Text style={styles.headerStatValue}>{s.value}</Text>
@@ -781,6 +699,10 @@ export default function UniversitiesScreen() {
                 </TouchableOpacity>
               ))}
             </ScrollView>
+            {!loading && loadError ? <Text style={styles.verifyText}>{loadError}</Text> : null}
+            {!loading && !loadError && universities.length === 0 && (
+              <Text style={styles.verifyText}>No universities have been added yet. The FWF team adds each one with its official details; check back soon.</Text>
+            )}
             {loading ? <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} /> : (
               filtered.map(uni => (
                 <TouchableOpacity key={uni.id} style={styles.uniCard} onPress={() => { setSelected(uni); setActiveDetailTab("overview"); setShowDetail(true); }} activeOpacity={0.8}>
@@ -803,11 +725,11 @@ export default function UniversitiesScreen() {
                       ) : (
                         <View style={styles.closedBadge}><Text style={styles.closedText}>🔴 Closed</Text></View>
                       )}
-                      <Text style={styles.deadlineText}>📅 {uni.deadline}</Text>
+                      <Text style={styles.deadlineText}>📅 {uni.deadline || "Deadline not set"}</Text>
                     </View>
                     <Text style={styles.uniCardDesc} numberOfLines={2}>{uni.description}</Text>
                     <View style={styles.uniCardStats}>
-                      <Text style={styles.uniCardStat}>💰 PKR {(uni.fee/1000).toFixed(0)}K/sem</Text>
+                      <Text style={styles.uniCardStat}>💰 {feeText(uni.fee)}{num(uni.fee) != null ? "/sem" : ""}</Text>
                       <Text style={styles.uniCardStat}>🏠 {uni.hostel ? "Hostel ✅" : "No Hostel"}</Text>
                     </View>
                     <TouchableOpacity style={[styles.viewDetailBtn, { backgroundColor: uni.color || Colors.primary }]} onPress={() => { setSelected(uni); setShowDetail(true); }}>
@@ -866,12 +788,26 @@ export default function UniversitiesScreen() {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16 }}>
               {activeDetailTab === "overview" && (
                 <View>
-                  <Text style={styles.aboutText}>{selected.description}</Text>
+                  {(() => {
+                    const v = verification(selected);
+                    return (
+                      <View style={[styles.verifyBox, { borderColor: v.state === "verified" ? Colors.success : Colors.warning }]}>
+                        <Ionicons name={v.state === "verified" ? "shield-checkmark-outline" : "alert-circle-outline"} size={18} color={v.state === "verified" ? Colors.success : Colors.warning} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.verifyText}>{v.text} Fees, deadlines and merit change every year.</Text>
+                          {!!v.source && (
+                            <TouchableOpacity onPress={() => Linking.openURL(v.source)}><Text style={styles.verifyLink}>Official source</Text></TouchableOpacity>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })()}
+                  {!!selected.description && <Text style={styles.aboutText}>{selected.description}</Text>}
                   {[
-                    { icon: "trophy-outline", label: "National Ranking", value: `#${selected.ranking}`, color: Colors.gold },
-                    { icon: "cash-outline", label: "Tuition Fee", value: `PKR ${selected.fee?.toLocaleString()}/semester`, color: Colors.success },
-                    { icon: "home-outline", label: "Hostel Fee", value: selected.hostel ? `PKR ${selected.hostelFee?.toLocaleString()}/semester` : "Not Available", color: Colors.info },
-                    { icon: "time-outline", label: "Deadline", value: selected.deadline, color: Colors.error },
+                    { icon: "trophy-outline", label: "National Ranking", value: selected.ranking ? `#${selected.ranking}` : "Not set", color: Colors.gold },
+                    { icon: "cash-outline", label: "Tuition Fee", value: !selected.fee ? "Check website" : Number.isFinite(Number(selected.fee)) ? `PKR ${Number(selected.fee).toLocaleString()}/semester` : String(selected.fee), color: Colors.success },
+                    { icon: "home-outline", label: "Hostel Fee", value: selected.hostel ? (!selected.hostelFee ? "Check website" : Number.isFinite(Number(selected.hostelFee)) ? `PKR ${Number(selected.hostelFee).toLocaleString()}/semester` : String(selected.hostelFee)) : "Not Available", color: Colors.info },
+                    { icon: "time-outline", label: "Deadline", value: selected.deadline || "Check website", color: Colors.error },
                     { icon: "star-outline", label: "Entry Test", value: selected.entryTest || "Check website", color: Colors.primary },
                   ].map((item, i) => (
                     <View key={i} style={styles.infoRow}>
@@ -1009,6 +945,9 @@ export default function UniversitiesScreen() {
 }
 
 const styles = StyleSheet.create({
+  verifyBox: { flexDirection: "row", gap: 10, alignItems: "flex-start", borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 14 },
+  verifyText: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, lineHeight: 20, marginBottom: 10 },
+  verifyLink: { color: Colors.primary, fontFamily: Fonts.semiBold, fontSize: Fonts.sizes.sm },
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 20, paddingHorizontal: 20 },
   headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },

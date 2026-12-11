@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from "react-native";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { Colors } from "../../constants/colors";
@@ -32,6 +33,40 @@ export default function AIMentorScreen() {
   const [loading, setLoading] = useState(false);
   const [remaining, setRemaining] = useState(null);
   const scrollRef = useRef(null);
+  const params = useLocalSearchParams();
+  const router = useRouter();
+  const startedTask = useRef("");
+
+  // Guided tasks opened from the notebook, a result or the planner:
+  // /mentor?mode=explain&questionId=..[&resultId=..], ?mode=analyse&resultId=.., ?mode=plan
+  useEffect(() => {
+    const mode = typeof params.mode === "string" ? params.mode : "";
+    if (!["explain", "analyse", "plan"].includes(mode)) return;
+    const sig = [mode, params.questionId, params.resultId].join("|");
+    if (startedTask.current === sig) return;
+    startedTask.current = sig;
+    runTask({ mode, questionId: params.questionId || undefined, resultId: params.resultId || undefined });
+  }, [params.mode, params.questionId, params.resultId]);
+
+  async function runTask(task) {
+    if (loading) return;
+    const placeholder = { id: Date.now(), role: "user", text: "…", hidden: true };
+    setMessages((prev) => [...prev, { ...placeholder, text: task.mode === "plan" ? "Make me a study plan for this week" : task.mode === "analyse" ? "Analyse my test result" : "Explain this question" }]);
+    setLoading(true);
+    try {
+      const result = await claudeChat(task);
+      if (typeof result.data?.remaining === "number") setRemaining(result.data.remaining);
+      // The server's full request text is kept so follow-up questions carry the context.
+      setMessages((prev) => prev.map((m) => (m.id === placeholder.id ? { ...m, text: result.data.label || m.text, send: result.data.prompt } : m))
+        .concat({ id: Date.now() + 1, role: "assistant", text: result.data?.text || "Sorry, no response generated." }));
+    } catch (error) {
+      showError(error);
+    } finally {
+      setLoading(false);
+      router.setParams({ mode: "", questionId: "", resultId: "" });
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    }
+  }
 
   async function sendMessage(text) {
     const userText = text || input.trim();
@@ -46,7 +81,7 @@ export default function AIMentorScreen() {
     try {
       // Call secure Firebase Function — API key never exposed
       const result = await claudeChat({
-        messages: updatedMessages.map(m => ({ role: m.role, text: m.text })),
+        messages: updatedMessages.map(m => ({ role: m.role, text: m.send || m.text })),
       });
       if (typeof result.data?.remaining === "number") setRemaining(result.data.remaining);
 
@@ -56,6 +91,15 @@ export default function AIMentorScreen() {
         { id: Date.now() + 1, role: "assistant", text: aiText },
       ]);
     } catch (error) {
+      showError(error);
+    } finally {
+      setLoading(false);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    }
+  }
+
+  function showError(error) {
+    {
       console.log("Mentor error:", error);
       let errorMessage = "Sorry, something went wrong. Please try again.";
       if (error.code === "functions/unauthenticated") {
@@ -63,7 +107,7 @@ export default function AIMentorScreen() {
       } else if (error.code === "functions/resource-exhausted" || error.code === "functions/invalid-argument") {
         errorMessage = error.message;
         if (error.code === "functions/resource-exhausted") setRemaining(0);
-      } else if (error.code === "functions/failed-precondition" || error.code === "functions/unavailable") {
+      } else if (["functions/failed-precondition", "functions/unavailable", "functions/permission-denied", "functions/not-found"].includes(error.code)) {
         errorMessage = error.message;
       } else if (error.code === "functions/internal") {
         errorMessage = "AI service is temporarily unavailable. Please try again later.";
@@ -72,9 +116,6 @@ export default function AIMentorScreen() {
         ...prev,
         { id: Date.now() + 1, role: "assistant", text: errorMessage },
       ]);
-    } finally {
-      setLoading(false);
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
     }
   }
 

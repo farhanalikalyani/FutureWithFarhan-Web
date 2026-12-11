@@ -15,21 +15,37 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Fields only an admin may set on a user profile.
+    // Fields a student may not set on their own profile: roles (admins only)
+    // and progress (written only by Cloud Functions, so it cannot be inflated).
     function privilegedUserFields() {
-      return ['isAdmin', 'isPremium'];
+      return ['isAdmin', 'isPremium', 'xp', 'streak', 'testsCompleted', 'activity'];
     }
 
     // Users — students read/update own profile but cannot grant themselves
-    // admin or premium; admins can manage users.
+    // admin or premium or change their progress; admins can manage users.
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId) &&
         request.resource.data.get('isAdmin', false) == false &&
-        request.resource.data.get('isPremium', false) == false;
+        request.resource.data.get('isPremium', false) == false &&
+        request.resource.data.get('xp', 0) == 0 &&
+        request.resource.data.get('streak', 0) == 0 &&
+        request.resource.data.get('testsCompleted', 0) == 0 &&
+        !('activity' in request.resource.data);
       allow update: if (isOwner(userId) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedUserFields())) || isAdmin();
       allow delete: if isAdmin();
+
+      // Learning records written by Cloud Functions (functions/exam/learning.js).
+      // Students read them and may remove a question from their notebook.
+      match /mistakes/{questionId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if false;
+      }
+      match /progress/{docId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if false;
+      }
     }
 
     // Educational content — read by any authenticated user, write by admin only
@@ -154,11 +170,27 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow write: if isAdmin();
     }
+    // Profile revisions being edited and reviewed before they replace the live
+    // profile in examProfiles. Students never see them.
+    match /examProfileDrafts/{profileId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.workflow.status in ['draft', 'review', 'verified'];
+    }
 
     // Question bank and answer keys: admins only. Students receive questions
     // (never answers) inside their own exam session, written by Cloud Functions.
+    // Draft -> Under review -> Verified -> Published. Only published questions
+    // are served to students (by Cloud Functions).
     match /examQuestions/{questionId} {
-      allow read, write: if isAdmin();
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.status in ['draft', 'review', 'verified', 'published'];
+    }
+    // Answer statistics per question, written by Cloud Functions.
+    match /examQuestionStats/{questionId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
     match /examAnswerKeys/{questionId} {
       allow read, write: if isAdmin();
