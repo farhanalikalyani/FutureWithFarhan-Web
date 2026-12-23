@@ -1,5 +1,7 @@
 # FWF audit and implementation plan
 
+> **Changed on 24 December 2026.** AI Mentor and the AI admission counselor were removed, app and server, because they are not part of the free version. The exam server now also runs on Netlify, so Blaze is not needed to launch. The AI Mentor sections below are history; the code is in git before this change.
+
 Audit date: 11 December 2026, branch `feature/exam-simulator`.
 
 ## 1. Active routes

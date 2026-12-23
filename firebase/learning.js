@@ -1,10 +1,10 @@
 // Client side of the learning records (mistake notebook, topic progress).
 // Both are written only by Cloud Functions (functions/exam/learning.js).
 import { collection, doc, getDoc, getDocs, deleteDoc, query, where, limit } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import app, { db } from "./config";
+import { db } from "./config";
+import { serverCall } from "./server";
 
-const fnReview = httpsCallable(getFunctions(app), "reviewMistake", { timeout: 30000 });
+const fnReview = serverCall("reviewMistake");
 
 const ms = (t) => (t?.toMillis ? t.toMillis() : 0);
 

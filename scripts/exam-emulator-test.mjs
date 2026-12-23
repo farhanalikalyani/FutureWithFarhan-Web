@@ -13,7 +13,7 @@ import {
   getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, updateDoc, collection,
   writeBatch, deleteField, query, limit,
 } from "firebase/firestore";
-import { getFunctions, connectFunctionsEmulator, httpsCallable } from "firebase/functions";
+import { getFunctions, connectFunctionsEmulator, httpsCallable, httpsCallableFromURL } from "firebase/functions";
 import { DEFAULT_PROFILES } from "../constants/examProfiles.js";
 import { SAMPLE_QUESTIONS } from "../constants/sampleExamQuestions.js";
 
@@ -45,7 +45,9 @@ function client(name) {
   connectFirestoreEmulator(db, "127.0.0.1", 8080);
   const fns = getFunctions(app);
   connectFunctionsEmulator(fns, "127.0.0.1", 5001);
-  const call = (n) => async (data) => (await httpsCallable(fns, n)(data)).data;
+  // FWF_SERVER=http://127.0.0.1:9999 tests the Netlify host instead of Cloud Functions.
+  const target = (n) => (process.env.FWF_SERVER ? httpsCallableFromURL(fns, `${process.env.FWF_SERVER}/api/${n}`) : httpsCallable(fns, n));
+  const call = (n) => async (data) => (await target(n)(data)).data;
   return { app, auth, db, start: call("examStart"), sync: call("examSync"), advance: call("examAdvanceSection"), submit: call("examSubmit") };
 }
 

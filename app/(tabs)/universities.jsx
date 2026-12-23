@@ -2,11 +2,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Activi
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import app from "../../firebase/config";
 import { verification } from "../../utils/insights";
-
-const claudeChat = httpsCallable(getFunctions(app), "claudeChat", { timeout: 60000 });
 import { db } from "../../firebase/config";
 import { router } from "expo-router";
 import { Colors } from "../../constants/colors";
@@ -33,7 +29,6 @@ const HUB_SECTIONS = [
   { id: "hostel", label: "Hostels", icon: "home-outline", color: "#6366F1" },
   { id: "fees", label: "Fee Calc", icon: "cash-outline", color: "#F59E0B" },
   { id: "reviews", label: "Reviews", icon: "star-outline", color: "#F5A623" },
-  { id: "counselor", label: "AI Counselor", icon: "sparkles-outline", color: "#EF4444" },
 ];
 
 // ─── Merit Calculator ─────────────────────────────────────
@@ -527,84 +522,6 @@ function StudentReviews({ universities }) {
   );
 }
 
-// ─── AI Admission Counselor ───────────────────────────────
-function AIAdmissionCounselor() {
-  const [messages, setMessages] = useState([
-    { role: "assistant", text: "Assalam o Alaikum! 🎓 I'm your AI Admission Counselor. I can help you with:\n\n• Choosing the right university\n• Understanding admission requirements\n• Merit calculation help\n• Scholarship guidance\n• Program selection\n\nWhat would you like to know?" }
-  ]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const QUICK_QUESTIONS = [
-    "Which university is best for CS?",
-    "How to calculate aggregate merit?",
-    "What is the fee structure of NUST?",
-    "How to get scholarship in Pakistan?",
-  ];
-
-  async function sendMessage(text) {
-    const userText = text || input.trim();
-    if (!userText) return;
-    const userMsg = { role: "user", text: userText };
-    const updated = [...messages, userMsg];
-    setMessages(updated);
-    setInput("");
-    setLoading(true);
-    try {
-      // Goes through the server-side FWF Mentor (functions/mentor.js): the API key,
-      // prompt and daily limits stay on the server.
-      const result = await claudeChat({
-        messages: updated.map(m => ({ role: m.role, text: m.role === "user" && m === userMsg ? "Admissions question: " + m.text : m.text })),
-      });
-      const aiText = result.data?.text || "Sorry, I couldn't respond. Please try again.";
-      setMessages(prev => [...prev, { role: "assistant", text: aiText }]);
-    } catch (e) {
-      const code = String(e?.code || "").replace("functions/", "");
-      const text = code === "resource-exhausted" || code === "failed-precondition" || code === "invalid-argument" || code === "unavailable"
-        ? e.message : "Sorry, the counselor could not answer. Check your connection and try again.";
-      setMessages(prev => [...prev, { role: "assistant", text }]);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <View style={styles.sectionCard}>
-      <Text style={styles.sectionCardTitle}>🤖 AI Admission Counselor</Text>
-      <Text style={styles.sectionCardSubtitle}>Get personalized university guidance powered by AI</Text>
-      <View style={styles.chatContainer}>
-        <ScrollView style={styles.chatMessages} showsVerticalScrollIndicator={false}>
-          {messages.map((msg, i) => (
-            <View key={i} style={[styles.chatBubble, msg.role === "user" ? styles.chatBubbleUser : styles.chatBubbleAI]}>
-              <Text style={[styles.chatBubbleText, msg.role === "user" && styles.chatBubbleTextUser]}>{msg.text}</Text>
-            </View>
-          ))}
-          {loading && (
-            <View style={styles.chatBubbleAI}>
-              <ActivityIndicator size="small" color={Colors.primary} />
-            </View>
-          )}
-        </ScrollView>
-        <View style={styles.quickQuestions}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {QUICK_QUESTIONS.map((q, i) => (
-              <TouchableOpacity key={i} style={styles.quickQ} onPress={() => sendMessage(q)}>
-                <Text style={styles.quickQText}>{q}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-        <View style={styles.chatInputRow}>
-          <TextInput style={styles.chatInput} placeholder="Ask about admissions..." value={input} onChangeText={setInput} placeholderTextColor={Colors.textMuted} />
-          <TouchableOpacity style={[styles.chatSendBtn, (!input.trim() || loading) && styles.chatSendBtnDisabled]} onPress={() => sendMessage()} disabled={!input.trim() || loading}>
-            <Ionicons name="send" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-      </View>
-    </View>
-  );
-}
-
 // ─── Main Screen ──────────────────────────────────────────
 export default function UniversitiesScreen() {
   const [universities, setUniversities] = useState([]);
@@ -752,7 +669,6 @@ export default function UniversitiesScreen() {
         {activeSection === "hostel" && <HostelInfo universities={universities} />}
         {activeSection === "fees" && <FeeCalculator universities={universities} />}
         {activeSection === "reviews" && <StudentReviews universities={universities} />}
-        {activeSection === "counselor" && <AIAdmissionCounselor />}
       </ScrollView>
 
       {/* Detail Modal */}
@@ -1115,20 +1031,6 @@ const styles = StyleSheet.create({
   reviewYear: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary },
   reviewStars: { flexDirection: "row" },
   reviewText: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, lineHeight: 20 },
-  chatContainer: { backgroundColor: Colors.background, borderRadius: 14, overflow: "hidden" },
-  chatMessages: { height: 200, padding: 10 },
-  chatBubble: { backgroundColor: Colors.white, borderRadius: 14, padding: 10, marginBottom: 8, maxWidth: "85%", alignSelf: "flex-start" },
-  chatBubbleUser: { backgroundColor: Colors.primary, alignSelf: "flex-end" },
-  chatBubbleAI: { backgroundColor: Colors.white, alignSelf: "flex-start", borderRadius: 14, padding: 10, marginBottom: 8 },
-  chatBubbleText: { fontSize: Fonts.sizes.sm, color: Colors.textPrimary, lineHeight: 18 },
-  chatBubbleTextUser: { color: "#FFFFFF" },
-  quickQuestions: { paddingVertical: 8, paddingHorizontal: 10, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.border },
-  quickQ: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: Colors.primary + "15", marginRight: 8 },
-  quickQText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.primary },
-  chatInputRow: { flexDirection: "row", gap: 8, padding: 10, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.border },
-  chatInput: { flex: 1, backgroundColor: Colors.background, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, fontSize: Fonts.sizes.sm, color: Colors.textPrimary, borderWidth: 1, borderColor: Colors.border },
-  chatSendBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
-  chatSendBtnDisabled: { backgroundColor: Colors.textMuted },
   detailContainer: { flex: 1, backgroundColor: Colors.background },
   detailHeader: { paddingTop: 56, paddingBottom: 24, paddingHorizontal: 20, alignItems: "center" },
   backBtn: { alignSelf: "flex-start", marginBottom: 12 },

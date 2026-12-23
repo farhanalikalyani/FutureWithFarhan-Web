@@ -1,5 +1,4 @@
-import { getFunctions, httpsCallable } from "firebase/functions";
-import app from "../firebase/config";
+import { serverCall } from "../firebase/server";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -22,7 +21,7 @@ export function cleanSubject(s) {
 export function logOpen(uid, info) {
   if (!uid) return Promise.resolve();
   const i = info || {};
-  return httpsCallable(getFunctions(app), "logOpen")({
+  return serverCall("logOpen")({
     route: String(i.route || ""),
     title: String(i.title || "Untitled").slice(0, 120),
     subject: i.subject ? cleanSubject(i.subject) : "",

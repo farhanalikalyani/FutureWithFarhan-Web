@@ -147,12 +147,6 @@ service cloud.firestore {
         && validLockerDoc(request.resource.data);
     }
 
-    // AI Mentor daily usage: kept by Cloud Functions; a student may read their own.
-    match /aiUsage/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
-      allow write: if false;
-    }
-
     // Results from the old Tests screen. They were scored in the browser, so no
     // new ones may be written; students keep reading their own as history.
     // New results are examResults, written only by Cloud Functions.

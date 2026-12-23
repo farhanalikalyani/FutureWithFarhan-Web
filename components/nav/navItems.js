@@ -37,7 +37,6 @@ export const NAV_GROUPS = [
     id: "growth", title: "Growth", color: "#F7652A",
     items: [
       { name: "career", label: "Career Guidance", icon: "briefcase", desc: "Roadmaps and interview prep" },
-      { name: "mentor", label: "AI Mentor", icon: "sparkles", desc: "Ask for guidance and study plans" },
       { name: "community", label: "Community", icon: "people", desc: "Discussions with other students" },
     ],
   },
@@ -65,7 +64,7 @@ export const MOBILE_TABS = [
 // Screens that count as "learning" for Continue Learning
 export const LEARNING_ROUTES = [
   "notes", "papers", "videos", "exams", "simulator", "mcqs", "mocktests", "mistakes",
-  "mentor", "universities", "merit", "scholarships", "career",
+  "universities", "merit", "scholarships", "career",
 ];
 
 const GROUP_TO_TAB = {

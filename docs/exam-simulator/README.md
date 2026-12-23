@@ -8,7 +8,8 @@ Exam-style practice for NUST NET, UET ECAT, PMDC MDCAT, NTS NAT, FAST-NU and COM
 |---|---|
 | Exam profiles (patterns, timing, marking, navigation) | `constants/examProfiles.js` (defaults) → Firestore `examProfiles` (live, editable in Admin) |
 | Paper planning, timing and scoring (pure, unit-tested) | `functions/exam/engine.js` |
-| Server API: start, sync, next section, submit | `functions/exam/handlers.js`, exported from `functions/index.js` as `examStart`, `examSync`, `examAdvanceSection`, `examSubmit` |
+| Server API: start, sync, next section, submit | `functions/exam/handlers.js`, listed in `functions/api.js` as `examStart`, `examSync`, `examAdvanceSection`, `examSubmit` |
+| Server hosts | `functions/netlify` through `functions/http.js` (free, used for launch) or `functions/index.js` (Firebase Cloud Functions, needs Blaze) |
 | Client data layer | `firebase/exam.js` |
 | Student pages | `/simulator` (hub), `/exam-start` (instructions), `/exam-room` (the exam), `/exam-result` (results and review) |
 | Exam interfaces | `components/exam/CbtLayout.jsx` (NET/ECAT/NTS), `FastLayout.jsx` (FAST sectional), `OmrLayout.jsx` (MDCAT paper + OMR) |

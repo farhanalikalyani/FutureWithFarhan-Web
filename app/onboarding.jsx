@@ -14,7 +14,7 @@ const SLIDES = [
     emoji: "🎓",
     title: "Welcome to FWF",
     subtitle: "Future With Farhan",
-    desc: "Pakistan's #1 student success platform. Built to help you ace exams, find scholarships, and build your dream career.",
+    desc: "Built to help you ace exams, find scholarships, and build your dream career.",
     color: Colors.primary,
   },
   {
@@ -35,14 +35,6 @@ const SLIDES = [
   },
   {
     id: 4,
-    emoji: "🤖",
-    title: "AI Mentor",
-    subtitle: "Your Personal Guide",
-    desc: "Get personalized guidance, study plans, CV reviews, and answers to all your academic and career questions.",
-    color: "#EF4444",
-  },
-  {
-    id: 5,
     emoji: "🚀",
     title: "Ready to Begin?",
     subtitle: "Your future starts now",

@@ -456,9 +456,6 @@ function StudyPlan({ data, onOpen, onExamDates }) {
         </View>
       ))}
       <Text style={styles.noteText}>The plan updates as you practise: it follows your weakest topics, your notebook and how long ago your last mock was.</Text>
-      <TouchableOpacity style={styles.addExamBtn} onPress={() => onOpen("/mentor?mode=plan")}>
-        <Text style={styles.addExamBtnText}>Talk this plan through with the AI Mentor</Text>
-      </TouchableOpacity>
     </View>
   );
 }

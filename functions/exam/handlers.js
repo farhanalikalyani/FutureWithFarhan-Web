@@ -11,6 +11,7 @@
 //   examResults/{id}/detail/review   per-question review, written only here
 
 const crypto = require("crypto");
+const {cached, clearCache} = require("./cache");
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const engine = require("./engine");
 const {activityPatch} = require("./practice");
@@ -92,20 +93,30 @@ async function startExam(db, uid, data, now = Date.now()) {
   }
 
   const tags = Array.from(new Set([...(profile.questionTags || []), "ALL"])).slice(0, 10);
-  const pools = await Promise.all(plan.sections.map((s) => loadPool(db, s.subjects, tags)));
-  const picked = engine.pickQuestions(plan.sections, pools, {
-    rand: secureRand,
-    difficultyMix: mode === "full" ? profile.difficultyMix || null : null,
-  });
-  const timing = engine.finaliseTiming(picked, now);
+  const pick = async () => {
+    const pools = await Promise.all(plan.sections.map((s) => loadPool(db, s.subjects, tags)));
+    const picked = engine.pickQuestions(plan.sections, pools, {
+      rand: secureRand,
+      difficultyMix: mode === "full" ? profile.difficultyMix || null : null,
+    });
+    const timing = engine.finaliseTiming(picked, now);
+    const refs = timing.sections.flatMap((s) => s.ids).map((id) => db.collection("examQuestions").doc(id));
+    const docs = refs.length ? await db.getAll(...refs) : [];
+    return {timing, docs};
+  };
+  const live = (d) => d.exists && d.get("status") === "published";
+  let {timing, docs} = await pick();
+  if (!docs.every(live)) {
+    // The remembered lists are out of date: a question was withdrawn. Read them again.
+    clearCache();
+    ({timing, docs} = await pick());
+  }
   if (timing.total === 0) {
     throw fail("failed-precondition",
         "There are no published questions for this paper yet. Try another subject or check back later.");
   }
 
-  const ids = timing.sections.flatMap((s) => s.ids);
-  const docs = await db.getAll(...ids.map((id) => db.collection("examQuestions").doc(id)));
-  const byId = new Map(docs.filter((d) => d.exists).map((d) => [d.id, d.data()]));
+  const byId = new Map(docs.filter(live).map((d) => [d.id, d.data()]));
 
   const questions = [];
   const sectionQuestionIds = {};
@@ -183,13 +194,13 @@ async function startExam(db, uid, data, now = Date.now()) {
 async function loadPool(db, subjects, tags) {
   const seen = new Map();
   for (const subject of subjects || []) {
-    const snap = await db.collection("examQuestions")
+    const list = await cached(`pool|${subject}|${tags.join()}`, async () => (await db.collection("examQuestions")
         .where("subject", "==", subject)
         .where("status", "==", "published")
         .where("exams", "array-contains-any", tags)
         .select("topic", "difficulty")
-        .get();
-    snap.docs.forEach((d) => seen.set(d.id, {id: d.id, topic: d.get("topic"), difficulty: d.get("difficulty")}));
+        .get()).docs.map((d) => ({id: d.id, topic: d.get("topic"), difficulty: d.get("difficulty")})));
+    list.forEach((q) => seen.set(q.id, q));
   }
   return Array.from(seen.values());
 }

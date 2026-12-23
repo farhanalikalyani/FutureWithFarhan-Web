@@ -8,6 +8,7 @@
 // A question with usage "exam" is kept out of practice, so its answer is never
 // revealed before an exam is submitted.
 
+const {cached} = require("./cache");
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const {subjectKey, categoryTags, subjectLabel} = require("./subjects");
 const {recordStats} = require("./stats");
@@ -82,11 +83,10 @@ async function practiceList(db, uid, data) {
   let q = db.collection("examQuestions").where("status", "==", "published");
   if (tag) q = q.where("exams", "array-contains-any", tag === "ALL" ? ["ALL"] : [tag, "ALL"]);
   if (subject) q = q.where("subject", "==", subject);
-  const snap = await q.limit(400).get();
-  const questions = snap.docs
+  const questions = await cached(`practice|${tag}|${subject}`, async () => (await q.limit(400).get()).docs
       .filter((d) => d.get("usage") !== "exam")
       .map((d) => publicQuestion(d.id, d.data()))
-      .sort((a, b) => b.createdAt - a.createdAt);
+      .sort((a, b) => b.createdAt - a.createdAt));
   return {questions};
 }
 

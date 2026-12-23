@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Linking } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { collection, addDoc, getDocs, query, where, orderBy, deleteDoc, doc, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, where, deleteDoc, doc, serverTimestamp } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
@@ -34,9 +34,11 @@ export default function LockerScreen() {
   async function loadDocs() {
     setLoading(true);
     try {
-      const q = query(collection(db, "locker"), where("userId", "==", user.uid), orderBy("createdAt", "desc"));
+      const q = query(collection(db, "locker"), where("userId", "==", user.uid));
       const snapshot = await getDocs(q);
-      setDocs(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+      // Newest first, sorted here so the database needs no extra index.
+      const time = (d) => d.createdAt?.toMillis?.() || 0;
+      setDocs(snapshot.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => time(b) - time(a)));
     } catch (e) { console.log(e); }
     finally { setLoading(false); }
   }

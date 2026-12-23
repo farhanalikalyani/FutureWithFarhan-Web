@@ -43,7 +43,6 @@ const MODULES = [
   { id: "career", label: "Career Guidance", desc: "Roadmaps and tips", icon: "briefcase-outline", route: "/career", color: "#6366F1" },
   { id: "exams", label: "Exams", desc: "Exam guides", icon: "book-outline", route: "/exams", color: "#173746" },
   { id: "community", label: "Community", desc: "Student discussions", icon: "people-outline", route: "/community", color: "#F7652A" },
-  { id: "mentor", label: "AI Mentor", desc: "Ask for guidance", icon: "sparkles-outline", route: "/mentor", color: "#8B5CF6" },
   { id: "planner", label: "Planner", desc: "Tasks, timer, GPA", icon: "calendar-outline", route: "/planner", color: "#3B82F6" },
   { id: "results", label: "Results", desc: "Your test history", icon: "stats-chart-outline", route: "/results", color: "#20A779" },
   { id: "bookmarks", label: "Saved Resources", desc: "Items you saved", icon: "bookmark-outline", route: "/bookmarks", color: "#E5A00D" },
@@ -52,7 +51,7 @@ const MODULES = [
 ];
 
 const MODE_IDS = {
-  study: ["notes", "papers", "videos", "exams", "mentor"],
+  study: ["notes", "papers", "videos", "exams"],
   test: ["simulator", "mcqs", "mocktests", "results", "merit"],
 };
 

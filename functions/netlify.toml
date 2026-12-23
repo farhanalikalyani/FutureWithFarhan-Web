@@ -1,0 +1,9 @@
+# Free host for the exam server. See docs/LAUNCH.md.
+[build]
+  publish = "netlify/public"
+  command = ""
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  external_node_modules = ["firebase-admin"]

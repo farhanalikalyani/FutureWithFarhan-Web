@@ -6,7 +6,7 @@ import { Fonts } from "../constants/fonts";
 
 // Public page: opens without logging in, so students and parents can read it
 // before signing up. Keep it true to the code. If the data the app stores
-// (firestore.rules) or sends to the AI service (functions/mentor.js) changes,
+// (firestore.rules) or the services it uses change,
 // change this page in the same commit.
 const UPDATED = "24 December 2026";
 const CONTACT = "support@futurewithfarhan.com";
@@ -26,18 +26,8 @@ const SECTIONS = [
     items: [
       "To run your account, mark your tests and show your progress.",
       "To suggest what to study next and match scholarships to your profile.",
-      "To keep the app fair and safe, for example by limiting how many AI messages can be sent each day.",
+      "To keep exams fair, by marking them on our server.",
       "We do not sell your data, and the app shows no advertising.",
-    ],
-  },
-  {
-    title: "AI Mentor",
-    items: [
-      "When you use the AI Mentor or the admissions counselor, your messages go to an outside AI company that writes the replies.",
-      "We also send your first name and a short summary of your recent exam results, so the answers fit you.",
-      "If you ask for a study plan, a result analysis or help with a question, we send the study records needed for that request.",
-      "We do not add your email address or password. Please don't type private information, such as phone or CNIC numbers, into the chat.",
-      "AI answers can be wrong. Check important facts, dates and fees on official websites.",
     ],
   },
   {
@@ -45,7 +35,7 @@ const SECTIONS = [
     items: [
       "Other students can see your community posts and the name on them. They cannot see your results, profile or locker.",
       "FWF administrators can see student profiles and test results, to support students and run the app.",
-      "Google Firebase stores our data and runs our servers, and GitHub hosts this website. These companies may keep data outside Pakistan.",
+      "Google Firebase stores our data and handles sign-in, Netlify runs our exam server, and GitHub hosts this website. These companies may keep data outside Pakistan.",
     ],
   },
   {

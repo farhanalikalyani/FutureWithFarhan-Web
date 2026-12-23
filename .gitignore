@@ -55,3 +55,8 @@ out/
 
 # Backup files
 *.bak
+
+# Netlify CLI and service account keys: NEVER commit these
+.netlify/
+*service-account*.json
+*firebase-adminsdk*.json

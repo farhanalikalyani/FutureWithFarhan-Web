@@ -225,9 +225,6 @@ export default function MistakesScreen() {
                         <Text style={styles.primaryText}>{res.correct ? "Done" : "Try later"}</Text>
                       </Pressable>
                     )}
-                    <Pressable onPress={() => router.push({ pathname: "/mentor", params: { mode: "explain", questionId: m.id } })} style={[styles.ghost, webPress]} accessibilityRole="button">
-                      <Text style={[styles.ghostText, { color: Colors.primary }]}>Explain with AI Mentor</Text>
-                    </Pressable>
                     <Pressable onPress={() => remove(m)} style={[styles.ghost, webPress]} accessibilityRole="button">
                       <Text style={styles.ghostText}>Remove</Text>
                     </Pressable>

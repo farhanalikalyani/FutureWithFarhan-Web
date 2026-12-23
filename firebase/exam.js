@@ -1,26 +1,24 @@
 // Client side of the Exam Simulator.
 // Students never read answer keys: sessions, timing and scoring go through the
-// Cloud Functions in functions/exam. Admin helpers at the bottom write the
+// exam server (functions/exam). Admin helpers at the bottom write the
 // question bank and keys directly; firestore.rules lets only admins do that.
 import {
   collection, doc, getDoc, getDocs, query, where, limit, orderBy,
   updateDoc, setDoc, writeBatch, serverTimestamp, deleteField, arrayUnion,
   waitForPendingWrites, documentId, deleteDoc,
 } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import app, { db, auth } from "./config";
+import { db, auth } from "./config";
+import { serverCall } from "./server";
 import { DEFAULT_PROFILES } from "../constants/examProfiles";
 import { LIVE_ONLY_FIELDS } from "../utils/examProfileValidate";
 
-const functions = getFunctions(app);
-const call = (name) => httpsCallable(functions, name, { timeout: 30000 });
-const fnStart = call("examStart");
-const fnSync = call("examSync");
-const fnAdvance = call("examAdvanceSection");
-const fnSubmit = call("examSubmit");
-const fnPracticeList = call("practiceList");
-const fnPracticeCheck = call("practiceCheck");
-const fnMigrate = httpsCallable(functions, "migrateLegacyMcqs", { timeout: 120000 });
+const fnStart = serverCall("examStart");
+const fnSync = serverCall("examSync");
+const fnAdvance = serverCall("examAdvanceSection");
+const fnSubmit = serverCall("examSubmit");
+const fnPracticeList = serverCall("practiceList");
+const fnPracticeCheck = serverCall("practiceCheck");
+const fnMigrate = serverCall("migrateLegacyMcqs", 120000);
 
 // Turns a Functions error into a message a student can act on.
 export function examErrorMessage(e) {

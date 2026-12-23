@@ -19,7 +19,7 @@
 
 ## 📱 About FWF
 
-**Future With Farhan (FWF)** is a comprehensive educational platform built specifically for Pakistani students. It helps students prepare for competitive exams (MDCAT, ECAT, NTS, CSS), discover scholarships, explore universities, get AI-powered guidance, and build successful careers — all in one place.
+**Future With Farhan (FWF)** is a comprehensive educational platform built specifically for Pakistani students. It helps students prepare for competitive exams (MDCAT, ECAT, NTS, CSS), discover scholarships, explore universities, and build successful careers — all in one place.
 
 ### 🎯 Who Is This For?
 - FSC / Pre-Medical / Pre-Engineering students
@@ -55,7 +55,6 @@
 | 🏠 Hostel Info | On-campus accommodation details |
 | 💰 Fee Calculator | Estimate total education cost |
 | ⭐ Student Reviews | Real student experiences |
-| 🤖 AI Counselor | AI-powered admission guidance |
 
 ### 🚀 Career Hub
 - Career roadmaps for 8+ professions
@@ -63,14 +62,6 @@
 - Step-by-step freelancing guide
 - Interview preparation tips
 - Common interview questions
-
-### 🤖 AI Mentor
-Powered by Claude AI:
-- Explain difficult topics
-- Create personalized study plans
-- Career guidance
-- Scholarship advice
-- CV review assistance
 
 ### 📅 Student Planner (6 Tools)
 - ✅ Task Tracker with priorities
@@ -113,7 +104,6 @@ Securely store important documents:
 Frontend:     React Native (Expo SDK 54)
 Navigation:   Expo Router (file-based routing)
 Backend:      Firebase (Firestore, Auth, Storage)
-AI:           Claude API (Anthropic)
 Styling:      StyleSheet (Custom Design System)
 Fonts:        Poppins (Regular, Medium, SemiBold, Bold)
 Icons:        Expo Vector Icons (Ionicons)
@@ -146,7 +136,6 @@ FutureWithFarhan/
 │   │   ├── opportunities.jsx  # Opportunity Hub
 │   │   ├── locker.jsx         # Student Locker
 │   │   ├── planner.jsx        # Student Planner
-│   │   ├── mentor.jsx         # AI Mentor
 │   │   ├── notifications.jsx  # Notifications
 │   │   ├── results.jsx        # Test Results
 │   │   ├── bookmarks.jsx      # Saved Items
@@ -203,7 +192,6 @@ FutureWithFarhan/
 - npm or yarn
 - Expo CLI
 - Firebase account
-- Anthropic API key (for AI Mentor)
 
 ### Installation
 
@@ -241,14 +229,6 @@ const firebaseConfig = {
 
 Copy the secure rules from `firestore.rules` to your Firebase Console → Firestore → Rules.
 
-### AI Mentor Setup
-
-Add your Claude API key in `firebase/functions/index.js` (server-side only — never in client code):
-
-```bash
-firebase functions:config:set anthropic.key="YOUR_CLAUDE_API_KEY"
-```
-
 ### Running the App
 
 ```bash
@@ -269,7 +249,6 @@ eas build --platform android --profile preview
 
 - ✅ Firebase Security Rules protect all data
 - ✅ Admin panel protected by server-side role check
-- ✅ Claude API key stored in Firebase Functions (never in client)
 - ✅ Email verification required for new accounts
 - ✅ User data isolated — students can only access their own data
 - ✅ Admin role stored in Firestore with write protection
@@ -334,9 +313,8 @@ The admin panel is accessible only to users with `isAdmin: true` in Firestore.
 - [x] Complete authentication system
 - [x] Notes, MCQs, Papers, Videos
 - [x] Mock Tests with Firebase
-- [x] University Hub (11 sections)
+- [x] University Hub (10 sections)
 - [x] Merit Calculator
-- [x] AI Mentor
 - [x] Career Hub
 - [x] Community
 - [x] Student Planner
@@ -367,7 +345,6 @@ The admin panel is accessible only to users with `isAdmin: true` in Firestore.
 
 **Premium (Coming Soon)** — PKR 299/month or PKR 1,999/year
 - Unlimited MCQs & Mock Tests
-- AI Mentor unlimited messages
 - Full Past Papers library
 - Student Locker (50 documents)
 - Offline access
