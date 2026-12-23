@@ -303,8 +303,8 @@ function LegacyMcqPanel({ onMoved }) {
           <Text style={st.p}>
             {info.waiting} of {info.total} MCQs in the old bank still store their answers where students could read them.
             Moving them copies each question here (same id, so bookmarks keep working), stores the answer separately,
-            and removes the answer and explanation from the old copy. Questions with a subject the app does not recognise
-            arrive as drafts marked "Needs review".
+            and removes the answer and explanation from the old copy. They all arrive as drafts,
+            so students cannot see them until you verify and publish them.
           </Text>
           <SmallBtn icon="swap-horizontal-outline" label={busy ? "Moving…" : "Move them into the question bank"} primary onPress={busy ? undefined : run} />
           {busy && progress ? <Text style={st.small}>Checked {progress.checked}, moved {progress.moved}…</Text> : null}
@@ -313,7 +313,7 @@ function LegacyMcqPanel({ onMoved }) {
       {done ? (
         <View style={{ marginTop: 8 }}>
           <Text style={st.p}>
-            Moved {done.moved} ({done.drafts} as drafts to review). {done.alreadyMoved} were already moved. {done.skipped.length} could not be moved.
+            Moved {done.moved} as drafts. {done.flagged} have a subject to correct. {done.alreadyMoved} were already moved. {done.skipped.length} could not be moved.
           </Text>
           {done.skipped.slice(0, 20).map((x) => <Text key={x.id} style={st.small}>• {x.preview || x.id}: {x.reason}</Text>)}
         </View>

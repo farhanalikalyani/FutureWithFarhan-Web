@@ -216,21 +216,22 @@ async function main() {
 
   let moved;
   await check("an admin moves the old MCQs into the protected bank", async () => {
-    moved = { moved: 0, drafts: 0, skipped: [] };
+    moved = { moved: 0, flagged: 0, skipped: [] };
     let after = null;
     do {
       const r = await admin.migrate({ after });
-      moved.moved += r.moved; moved.drafts += r.drafts; moved.skipped.push(...r.skipped);
+      moved.moved += r.moved; moved.flagged += r.flagged; moved.skipped.push(...r.skipped);
       after = r.next;
     } while (after);
     assert(moved.moved >= 2, "moved " + moved.moved);
+    assert(moved.flagged >= 1 && moved.flagged < moved.moved, "flagged " + moved.flagged);
     assert(moved.skipped.some((x) => x.id === id3), "broken MCQ was not skipped");
   });
   await check("the moved question keeps its id and has no answer in it", async () => {
     const q = (await root.doc("examQuestions/" + id1).get()).data();
     assert(q && q.statement.startsWith("Which organelle"), "question missing");
     assert(!("correct" in q) && !("explanation" in q) && !("correctAnswer" in q), "answer leaked");
-    assert(q.subject === "biology" && q.exams.includes("MDCAT") && q.status === "published", JSON.stringify(q));
+    assert(q.subject === "biology" && q.exams.includes("MDCAT") && q.status === "draft", JSON.stringify(q));
     const k = (await root.doc("examAnswerKeys/" + id1).get()).data();
     assert(k.correct === "B" && k.explanation === "Aerobic respiration.", "key wrong");
   });
@@ -238,7 +239,7 @@ async function main() {
     const m = (await root.doc("mcqs/" + id1).get()).data();
     assert(!("correctAnswer" in m) && !("explanation" in m), "answer still in mcqs");
   });
-  await check("an unrecognised subject arrives as a draft for review", async () => {
+  await check("an unrecognised subject arrives with a review note", async () => {
     const q = (await root.doc("examQuestions/" + id2).get()).data();
     assert(q.status === "draft" && q.reviewNotes.length === 1, JSON.stringify(q));
   });
@@ -254,6 +255,15 @@ async function main() {
     subject: "biology", topic: "Cells", difficulty: "easy", exams: ["MDCAT"], status: "published", usage: "exam",
   });
   await root.doc("examAnswerKeys/examonly-" + run).set({ correct: "A", explanation: "" });
+  await check("a moved question is hidden from practice until it is published", async () => {
+    const before = (await alice.practiceList({ tag: "MDCAT" })).questions;
+    assert(!before.some((x) => x.id === id1), "unreviewed question listed");
+  });
+  await rejects("a moved question's answer cannot be revealed before review", "not-found", () => alice.practiceCheck({ id: id1, answer: "A" }));
+  await check("an admin verifies and publishes a moved question", async () => {
+    await updateDoc(doc(admin.db, "examQuestions", id1), { status: "verified" });
+    await updateDoc(doc(admin.db, "examQuestions", id1), { status: "published" });
+  });
   let list;
   await check("practice lists published questions without answers", async () => {
     list = (await alice.practiceList({ tag: "MDCAT" })).questions;

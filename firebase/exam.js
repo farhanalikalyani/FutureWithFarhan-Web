@@ -114,13 +114,13 @@ export async function checkPracticeAnswer(id, answer) {
 
 // Admin: moves the old "mcqs" bank, 200 at a time. onProgress gets running totals.
 export async function migrateLegacyMcqs(onProgress) {
-  const total = { checked: 0, moved: 0, drafts: 0, alreadyMoved: 0, skipped: [] };
+  const total = { checked: 0, moved: 0, flagged: 0, alreadyMoved: 0, skipped: [] };
   let after = null;
   do {
     const r = (await fnMigrate({ after })).data;
     total.checked += r.checked;
     total.moved += r.moved;
-    total.drafts += r.drafts;
+    total.flagged += r.flagged;
     total.alreadyMoved += r.alreadyMoved;
     total.skipped.push(...r.skipped);
     if (onProgress) onProgress({ ...total });

@@ -108,7 +108,7 @@ What changed:
 - Old MCQs (`mcqs`):
   - The admin Question Bank page shows a "Move them" panel while any old MCQ still holds its answer.
   - The move keeps each question's id, so bookmarks keep working, and removes the answer from the old copy.
-  - Questions with an unknown subject arrive as drafts marked "Needs review".
+  - All moved questions arrive as drafts (changed 24 Dec 2026). Ones with an unknown subject also carry a review note.
   - Students can no longer read `mcqs`.
 - The Tests tab is the Exam Simulator. `utils/testExams.js` is removed.
   - CSS and PPSC are practice profiles labelled "FWF practice format", with scoring marked unverified.

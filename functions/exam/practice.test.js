@@ -21,12 +21,13 @@ test("converts an old MCQ to the exam bank format with the key kept apart", () =
   assert.strictEqual(r.question.subject, "biology");
   assert.deepStrictEqual(r.question.exams, ["MDCAT"]);
   assert.strictEqual(r.question.difficulty, "medium");
-  assert.strictEqual(r.question.status, "published");
+  assert.strictEqual(r.question.status, "draft");
+  assert.deepStrictEqual(r.question.reviewNotes, []);
   assert.ok(!("correct" in r.question) && !("explanation" in r.question), "answer leaked into the question");
   assert.deepStrictEqual(r.key, {correct: "B", explanation: "Mitochondria carry out aerobic respiration."});
 });
 
-test("an unknown subject becomes a draft for review", () => {
+test("an unknown subject is flagged with a review note", () => {
   const r = convertLegacy(legacy({subject: "Astrology"}));
   assert.strictEqual(r.question.status, "draft");
   assert.match(r.question.reviewNotes[0], /Astrology/);

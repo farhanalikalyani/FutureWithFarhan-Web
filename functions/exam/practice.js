@@ -162,8 +162,8 @@ function convertLegacy(m) {
       image: typeof m.image === "string" && /^https:\/\//.test(m.image) ? m.image : null,
       source: "FWF question bank",
       sourceType: "original",
-      // Questions that need a look are kept back as drafts.
-      status: problems.length ? "draft" : "published",
+      // Always a draft: nothing goes live until a reviewer verifies it.
+      status: "draft",
       reviewNotes: problems,
       legacy: {category: m.category || "", subject: m.subject || ""},
     },
@@ -181,7 +181,7 @@ async function migrateLegacyMcqs(db, uid, data, now = Date.now()) {
   if (after) q = q.startAfter(after);
   const snap = await q.get();
 
-  const out = {checked: snap.size, moved: 0, drafts: 0, alreadyMoved: 0, skipped: [], next: null};
+  const out = {checked: snap.size, moved: 0, flagged: 0, alreadyMoved: 0, skipped: [], next: null};
   const topics = {};
   let batch = db.batch();
   let writes = 0;
@@ -208,7 +208,7 @@ async function migrateLegacyMcqs(db, uid, data, now = Date.now()) {
     });
     writes += 3;
     out.moved += 1;
-    if (r.question.status === "draft") out.drafts += 1;
+    if (r.question.reviewNotes.length) out.flagged += 1;
     (topics[r.question.subject] = topics[r.question.subject] || new Set()).add(r.question.topic);
     if (writes >= 450) {
       await batch.commit();

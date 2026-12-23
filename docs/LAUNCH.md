@@ -63,8 +63,9 @@ Until this is done, the new exam screens may be refused. After it, any browser s
 
 1. Admin → Exam Profiles → Install default profiles.
 2. Admin → Exam Question Bank → "Move them into the question bank".
-   - Moved questions are **published at once**, without a recorded expert check. Only ones with an unknown subject become drafts.
-   - If they have not been checked by a subject expert, unpublish them until they have.
+   - Every moved question arrives as a **draft**. MCQ practice stays empty until some are published.
+   - A subject expert checks each one, then an admin marks it verified and publishes it. Start with the most popular exam.
+   - Questions with an unknown subject carry a note and are filed under General Knowledge. Correct the subject first.
 3. Import and review new questions. Do not leave the 64 sample questions published.
 
 ## 7. Check the live site
