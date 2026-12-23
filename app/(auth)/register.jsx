@@ -54,7 +54,7 @@ export default function RegisterScreen() {
       <LinearGradient colors={Colors.gradientBlue} style={styles.header}>
         <Logo size={48} floating style={{ marginBottom: 10 }} />
         <Text style={styles.headerTitle}>Create Account</Text>
-        <Text style={styles.headerSubtitle}>Join thousands of students building their future</Text>
+        <Text style={styles.headerSubtitle}>Start building your future today</Text>
       </LinearGradient>
       <View style={styles.form}>
         <Text style={styles.title}>Let's Get Started 🚀</Text>
@@ -64,6 +64,9 @@ export default function RegisterScreen() {
         <Input label="Password" placeholder="Create a password" value={password} onChangeText={setPassword} secureTextEntry error={errors.password} />
         <Input label="Confirm Password" placeholder="Repeat your password" value={confirm} onChangeText={setConfirm} secureTextEntry error={errors.confirm} />
         <Button title="Create Account" onPress={handleRegister} loading={loading} style={{ marginTop: 8 }} />
+        <TouchableOpacity onPress={() => router.push("/privacy")} accessibilityRole="link" style={styles.privacy}>
+          <Text style={styles.privacyText}>Under 18? Ask a parent first. Read our <Text style={styles.privacyLink}>Privacy Policy</Text></Text>
+        </TouchableOpacity>
         <View style={styles.row}>
           <Text style={styles.rowText}>Already have an account? </Text>
           <TouchableOpacity onPress={() => router.replace("/(auth)/login")}>
@@ -87,4 +90,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 24 },
   rowText: { color: Colors.textSecondary, fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular },
   rowLink: { color: Colors.primary, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  privacy: { minHeight: 44, justifyContent: "center", marginTop: 8 },
+  privacyText: { fontFamily: Fonts.regular, fontSize: 14, color: Colors.textSecondary, textAlign: "center" },
+  privacyLink: { fontFamily: Fonts.semiBold, color: Colors.primary, textDecorationLine: "underline" },
 });

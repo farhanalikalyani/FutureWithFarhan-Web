@@ -163,7 +163,7 @@ export default function ProfileScreen() {
       items: [
         { icon: "help-circle-outline", label: "Help & Support", color: "#EC4899", action: () => notify("Help & Support", "Email us at: support@futurewithfarhan.com") },
         { icon: "information-circle-outline", label: "About FWF", color: "#14B8A6", action: () => setShowAbout(true) },
-        { icon: "shield-outline", label: "Privacy Policy", color: "#20A779", action: () => notify("Privacy Policy", "Your data is secure and never shared with third parties.") },
+        { icon: "shield-outline", label: "Privacy Policy", color: "#20A779", action: () => router.push("/privacy") },
       ],
     },
   ];

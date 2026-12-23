@@ -23,17 +23,7 @@ Exam-style practice for NUST NET, UET ECAT, PMDC MDCAT, NTS NAT, FAST-NU and COM
 
 ## Before going live
 
-1. **Blaze plan**: Cloud Functions need the pay-as-you-go plan.
-2. **Anthropic key for the AI Mentor**: `claudeChat` now reads a secret instead of the removed `functions.config()`:
-   ```
-   npx firebase-tools functions:secrets:set ANTHROPIC_API_KEY
-   ```
-3. Deploy rules, indexes and functions:
-   ```
-   npx firebase-tools deploy --only firestore:rules,firestore:indexes,functions
-   ```
-4. In the app, as an admin: **Admin → Exam Profiles → Install default profiles**, then **Admin → Exam Question Bank → Import** to add questions. "Load FWF sample questions" adds 64 labelled sample questions for testing; replace them with real content before launch.
-5. Rebuild and publish the website as usual (`npm run deploy`).
+Follow [LAUNCH.md](../LAUNCH.md) step by step. The order matters: deploying the rules before the new website breaks practice on the old one.
 
 ## Adding questions
 
@@ -46,7 +36,7 @@ If the bank has fewer questions than a paper needs, the paper is shortened and i
 - Engine unit tests: `npm --prefix functions test`
 - End-to-end against the Firebase Emulator Suite (needs Java 21+):
   ```
-  npx firebase-tools emulators:start --project demo-fwf --only auth,firestore,functions
+  npx -y firebase-tools@15.39.0 emulators:start --project demo-fwf --only auth,firestore,functions
   node scripts/exam-emulator-test.mjs
   ```
   On Windows, if the Firestore emulator exits with "Unable to establish loopback connection", set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Users\Public` (the default temp path contains a space).

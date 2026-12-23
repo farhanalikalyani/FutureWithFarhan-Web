@@ -22,7 +22,7 @@ const SLIDES = [
     emoji: "📚",
     title: "Study Smarter",
     subtitle: "Complete Exam Preparation",
-    desc: "Access thousands of MCQs, past papers, video lectures, and notes for MDCAT, ECAT, NTS, CSS, and more.",
+    desc: "Practise with MCQs, past papers, video lectures, and notes for MDCAT, ECAT, NTS, CSS, and more.",
     color: "#8B5CF6",
   },
   {
@@ -46,7 +46,7 @@ const SLIDES = [
     emoji: "🚀",
     title: "Ready to Begin?",
     subtitle: "Your future starts now",
-    desc: "Join thousands of Pakistani students already using FWF to unlock their potential and achieve their dreams.",
+    desc: "Create your free account and take your first step towards the university and career you want.",
     color: Colors.gold,
   },
 ];
