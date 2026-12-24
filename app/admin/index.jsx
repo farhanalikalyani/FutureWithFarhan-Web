@@ -11,7 +11,7 @@ import { focusRing, ResponsiveGrid, shadowSm, webPress } from "../../components/
 
 const MENU_ITEMS = [
   { label: "Users", icon: "people-outline", route: "/admin/users", color: "#3B82F6", desc: "Manage student accounts & roles" },
-  { label: "Universities", icon: "business-outline", route: "/admin/universities", color: "#6366F1", desc: "Add & edit university profiles" },
+  { label: "Universities", icon: "business-outline", route: "/admin/universities", color: "#6366F1", desc: "Review, verify and publish University Explorer records" },
   { label: "Notes", icon: "document-text-outline", route: "/admin/notes", color: "#20A779", desc: "Publish & organize study notes" },
   { label: "Past Papers", icon: "archive-outline", route: "/admin/papers", color: "#F59E0B", desc: "Manage exam past papers" },
   { label: "Exam Profiles", icon: "timer-outline", route: "/admin/exam-profiles", color: "#1F6FB2", desc: "Exam patterns, timing & marking" },

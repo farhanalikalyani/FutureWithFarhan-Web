@@ -27,7 +27,7 @@ export const NAV_GROUPS = [
   {
     id: "explore", title: "Explore", color: "#3B82F6",
     items: [
-      { name: "universities", label: "Universities", icon: "business", desc: "Explore, compare and plan admissions" },
+      { name: "universities", label: "Universities", icon: "business", desc: "University Explorer: degrees, admissions, fees and scholarships" },
       { name: "merit", label: "Merit Calculator", icon: "calculator", desc: "Aggregate by university formula" },
       { name: "scholarships", label: "Scholarships", icon: "ribbon", desc: "Funding opportunities" },
       { name: "opportunities", label: "Opportunities", icon: "star", desc: "Competitions and workshops" },

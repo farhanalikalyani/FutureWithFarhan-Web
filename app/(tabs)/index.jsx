@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { doc, getDoc, setDoc, collection, getDocs, query, orderBy, limit } from "firebase/firestore";
 import { loadTestHistory } from "../../firebase/exam";
 import { db } from "../../firebase/config";
+import { getAdmissionDeadlines } from "../../firebase/universities";
+import { todayIso } from "../../utils/uniExplorer";
 import ThemeToggle from "../../components/ui/ThemeToggle";
 import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
@@ -125,7 +127,7 @@ export default function Dashboard() {
       getDoc(doc(db, "users", user.uid)),
       loadTestHistory(user.uid),
       getDocs(query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(4))),
-      getDocs(query(collection(db, "universities"), limit(40))),
+      getAdmissionDeadlines(todayIso()),
       getDocs(query(collection(db, "scholarships"), limit(40))),
       getVisits(user.uid),
     ]);
@@ -133,7 +135,12 @@ export default function Dashboard() {
     if (r.status === "fulfilled") setResults(r.value);
     if (n.status === "fulfilled") setUpdates(n.value.docs.map((d) => ({ id: d.id, ...d.data() })));
     const dl = [];
-    if (u.status === "fulfilled") dl.push(...deadlinesFrom(u.value.docs, "Admission", "/universities"));
+    if (u.status === "fulfilled") {
+      dl.push(...u.value.map((x) => ({
+        key: "Admission" + x.uniId + x.label + x.end, title: `${x.name}: ${x.label}${x.tentative ? " (tentative)" : ""}`,
+        category: "Admission", date: new Date(x.end + "T00:00:00"), route: `/universities/profile?id=${x.uniId}&tab=admission`,
+      })));
+    }
     if (sc.status === "fulfilled") dl.push(...deadlinesFrom(sc.value.docs, "Scholarship", "/scholarships"));
     setDeadlines(dl);
     if (v.status === "fulfilled") setVisits(v.value);

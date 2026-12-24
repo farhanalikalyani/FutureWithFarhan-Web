@@ -84,6 +84,45 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ── University Explorer ───────────────────────────────────────
+    // Research records: one sourced fact group per document, admins only.
+    // Pending review -> Verified -> Published. A record is created as pending
+    // review, any change to its content sends it back there, and it can only be
+    // published after an admin has verified it against at least one source.
+    match /uniRecords/{recordId} {
+      function sameContent() {
+        return request.resource.data.data == resource.data.data
+          && request.resource.data.sources == resource.data.sources
+          && request.resource.data.get('note', '') == resource.data.get('note', '');
+      }
+      function validRecord(d) {
+        return d.uniId is string && d.uniId.size() > 0
+          && d.type is string && d.data is map && d.sources is list
+          && d.status in ['review', 'verified', 'published', 'rejected', 'needs_update'];
+      }
+      function verifiedNow(d) {
+        return d.verifiedAt == request.time && d.verifiedBy == request.auth.uid && d.sources.size() > 0;
+      }
+      allow read, delete: if isAdmin();
+      allow create: if isAdmin() && validRecord(request.resource.data)
+        && request.resource.data.status == 'review'
+        && !('verifiedAt' in request.resource.data);
+      allow update: if isAdmin() && validRecord(request.resource.data)
+        && request.resource.data.uniId == resource.data.uniId
+        && request.resource.data.type == resource.data.type
+        && (sameContent() || request.resource.data.status == 'review')
+        && (request.resource.data.status != 'verified' || verifiedNow(request.resource.data))
+        && (request.resource.data.status != 'published'
+          || (resource.data.status in ['verified', 'published']
+            && (request.resource.data.verifiedAt == resource.data.verifiedAt || verifiedNow(request.resource.data))));
+    }
+    // What students read: one document per university, plus "index" and
+    // "general", built from published records only (firebase/universities.js).
+    match /uniPublic/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
     match /notifications/{docId} {
       allow read: if isAuthenticated();
       allow write: if isAdmin();
