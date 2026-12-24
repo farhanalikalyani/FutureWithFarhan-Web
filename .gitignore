@@ -60,3 +60,6 @@ out/
 .netlify/
 *service-account*.json
 *firebase-adminsdk*.json
+
+# Question bank working files hold answer keys. This repository is public: never commit them.
+question-bank/

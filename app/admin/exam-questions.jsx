@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   listExamQuestions, getAnswerKey, saveExamQuestion, deleteExamQuestion,
-  importExamQuestions, setExamQuestionStatus, setExamQuestionsStatus, countLegacyMcqs, migrateLegacyMcqs,
+  importExamQuestions, setExamQuestionsStatus, rejectExamQuestion, getExamQuestion, countLegacyMcqs, migrateLegacyMcqs,
   getAnswerKeys, getQuestionStats,
 } from "../../firebase/exam";
 import { SUBJECTS, EXAM_TAGS, DIFFICULTIES } from "../../constants/examProfiles";
@@ -23,7 +23,7 @@ import MathText from "../../components/exam/MathText";
 
 const EMPTY = {
   statement: "", options: ["", "", "", ""], correct: "A", explanation: "",
-  subject: "math", topic: "", difficulty: "medium", exams: ["ALL"],
+  subject: "math", chapter: "", topic: "", difficulty: "medium", exams: ["ALL"],
   image: "", source: "", sourceType: "original", status: "review", usage: "both",
 };
 
@@ -55,6 +55,9 @@ export default function AdminExamQuestions() {
   const [subject, setSubject] = useState("");
   const [exam, setExam] = useState("");
   const [status, setStatus] = useState("");
+  const [topic, setTopic] = useState("");
+  const [difficulty, setDifficulty] = useState("");
+  const [rejecting, setRejecting] = useState(null); // question being rejected
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(null); // { id?, ...fields }
   const [importOpen, setImportOpen] = useState(false);
@@ -80,7 +83,19 @@ export default function AdminExamQuestions() {
       setItems([]);
     }
   }
-  useEffect(() => { load(); }, [subject, exam, status]);
+  useEffect(() => { setTopic(""); load(); }, [subject, exam, status]);
+
+  // Reads one changed question again instead of the whole list, which would
+  // use up the free daily database reads during a long review.
+  async function refresh(id) {
+    try {
+      const [q, k] = await Promise.all([getExamQuestion(id), getAnswerKeys([id])]);
+      setKeys((old) => ({ ...old, ...k }));
+      setItems((l) => (l || []).flatMap((x) => (x.id !== id ? [x] : q && (!status || q.status === status) ? [q] : [])));
+    } catch (e) {
+      notify("Error", e.message);
+    }
+  }
 
   // Quality issues per question. Duplicates are found among the loaded list.
   const issues = useMemo(() => {
@@ -97,9 +112,17 @@ export default function AdminExamQuestions() {
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (items || []).filter((x) => (!q || x.statement?.toLowerCase().includes(q) || x.topic?.toLowerCase().includes(q))
+    return (items || []).filter((x) => (!q || x.statement?.toLowerCase().includes(q) || x.topic?.toLowerCase().includes(q)
+      || x.chapter?.toLowerCase().includes(q) || x.id.toLowerCase().includes(q))
+      && (!topic || x.topic === topic) && (!difficulty || x.difficulty === difficulty)
       && (!problemsOnly || (issues[x.id] || []).length > 0));
-  }, [items, search, problemsOnly, issues]);
+  }, [items, search, problemsOnly, issues, topic, difficulty]);
+
+  const topics = useMemo(() => {
+    const n = {};
+    (items || []).forEach((q) => { if (q.topic) n[q.topic] = (n[q.topic] || 0) + 1; });
+    return Object.keys(n).sort().map((t) => [t, `${t} (${n[t]})`]);
+  }, [items]);
 
   const blocked = (q) => (issues[q.id] || []).filter((i) => i.level === "block");
 
@@ -122,8 +145,8 @@ export default function AdminExamQuestions() {
 
   async function apply(item, next) {
     try {
-      await setExamQuestionStatus(item.id, next);
-      load();
+      await setExamQuestionsStatus([item], next);
+      await refresh(item.id);
     } catch (e) {
       notify("Error", e.message);
     }
@@ -142,7 +165,7 @@ export default function AdminExamQuestions() {
     confirmAction(`${verb} ${ok.length} question(s)?`, (skipped ? `${skipped} with blocking problems are left out.` : "") + warn, async () => {
       setBulkBusy(true);
       try {
-        await setExamQuestionsStatus(ok.map((q) => q.id), to);
+        await setExamQuestionsStatus(ok, to);
         await load();
       } catch (e) {
         notify("Error", e.message);
@@ -194,10 +217,12 @@ export default function AdminExamQuestions() {
       </View>
 
       <View style={st.filters}>
-        <TextInput value={search} onChangeText={setSearch} placeholder="Search text or topic" placeholderTextColor={Colors.textMuted} style={[st.input, { flex: 1, minWidth: 180 }]} accessibilityLabel="Search" />
+        <TextInput value={search} onChangeText={setSearch} placeholder="Search text, topic, chapter or id" placeholderTextColor={Colors.textMuted} style={[st.input, { flex: 1, minWidth: 180 }]} accessibilityLabel="Search" />
         <Select label="Subject" value={subject} onChange={setSubject} options={[["", "All subjects"], ...Object.entries(SUBJECTS)]} />
         <Select label="Exam" value={exam} onChange={setExam} options={[["", "All exams"], ...EXAM_TAGS.map((t) => [t, t])]} />
         <Select label="Status" value={status} onChange={setStatus} options={[["", "Any status"], ...Object.entries(QUESTION_STATUSES)]} />
+        <Select label="Topic" value={topic} onChange={setTopic} options={[["", "All topics"], ...topics]} />
+        <Select label="Difficulty" value={difficulty} onChange={setDifficulty} options={[["", "Any difficulty"], ...DIFFICULTIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)])]} />
         <Pressable onPress={() => setProblemsOnly((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: problemsOnly }} style={({ focused }) => [st.select, problemsOnly && { borderColor: Colors.warning }, webPress, focused && focusRing]}>
           <Ionicons name={problemsOnly ? "checkbox" : "square-outline"} size={15} color={problemsOnly ? Colors.warning : Colors.textSecondary} />
           <Text style={st.selectText}>Only questions with problems</Text>
@@ -221,6 +246,7 @@ export default function AdminExamQuestions() {
           <View key={q.id} style={[st.panel, shadowSm]}>
             <View style={st.tags}>
               <Tag text={SUBJECTS[q.subject] || q.subject} />
+              <Tag text={q.chapter} />
               <Tag text={q.topic} />
               <Tag text={q.difficulty} />
               <Tag text={(q.exams || []).join(", ")} />
@@ -237,22 +263,62 @@ export default function AdminExamQuestions() {
             <View style={[st.row, { gap: 14 }]}>
               {(q.options || []).map((o) => <MathText key={o.id} style={st.small}>{`${o.id}. ${o.text}`}</MathText>)}
             </View>
+            {!!keys[q.id]?.explanation && (
+              <View style={st.preview}>
+                <MathText style={st.p}>{`Answer ${keys[q.id].correct}. ${keys[q.id].explanation}`}</MathText>
+              </View>
+            )}
             <QuestionMeta q={q} stats={stats[q.id]} keyLetter={keys[q.id]?.correct} />
             <View style={[st.row, { marginTop: 8 }]}>
               <SmallBtn icon="create-outline" label="Edit" onPress={() => openEdit(q)} />
               {(NEXT_STEPS[q.status] || NEXT_STEPS.draft).map(([to, label, icon]) => (
                 <SmallBtn key={to} icon={icon} label={label} primary={to === "verified" || to === "published"} onPress={() => step(q, to)} />
               ))}
+              {q.status !== "draft" && <SmallBtn icon="close-circle-outline" label="Reject" danger onPress={() => setRejecting(q)} />}
               <SmallBtn icon="trash-outline" label="Delete" danger onPress={() => remove(q)} />
             </View>
           </View>
         ))}
-        {items && items.length >= 300 && <Text style={st.small}>Showing the first 300. Use the filters to narrow the list.</Text>}
+        {items && items.length >= 500 && <Text style={st.small}>Showing the first 500. Use the filters to narrow the list.</Text>}
       </ScrollView>
 
-      {form && <QuestionForm form={form} setForm={setForm} onDone={() => { setForm(null); load(); }} />}
+      {form && <QuestionForm form={form} setForm={setForm} onDone={() => { const id = form.id; setForm(null); if (id) refresh(id); else load(); }} />}
+      {rejecting && <RejectPanel item={rejecting} onClose={() => setRejecting(null)} onDone={(id) => { setRejecting(null); refresh(id); }} />}
       {importOpen && <ImportPanel onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); load(); }} />}
     </View>
+  );
+}
+
+// Asks why a question is rejected, then sends it back to draft with that note.
+function RejectPanel({ item, onClose, onDone }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const r = reason.trim().slice(0, 300);
+    if (r.length < 3) { notify("Reason needed", "Write what is wrong, so it can be fixed."); return; }
+    setBusy(true);
+    try {
+      await rejectExamQuestion(item.id, r);
+      onDone(item.id);
+    } catch (e) {
+      notify("Error", e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+      <View style={st.backdrop}>
+        <View style={[st.panel, { width: "100%", maxWidth: 460 }]}>
+          <Text style={st.h3}>Reject this question?</Text>
+          <Text style={[st.p, { marginTop: 4 }]}>It goes back to draft and cannot be verified until it is edited.{item.status === "published" ? " Students will no longer get it." : ""}</Text>
+          <TextInput value={reason} onChangeText={setReason} multiline autoFocus placeholder="What is wrong with it?" placeholderTextColor={Colors.textMuted} style={[st.input, { minHeight: 70 }]} accessibilityLabel="Reason for rejecting" />
+          <View style={[st.row, { marginTop: 10, justifyContent: "flex-end" }]}>
+            <SmallBtn label="Cancel" onPress={onClose} />
+            <SmallBtn label={busy ? "Saving…" : "Reject"} danger onPress={busy ? undefined : save} />
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -385,6 +451,8 @@ function QuestionForm({ form, setForm, onDone }) {
 
           <Text style={st.label}>Subject</Text>
           <Chips options={Object.entries(SUBJECTS)} value={[form.subject]} onToggle={(k) => set("subject", k)} />
+          <Text style={st.label}>Chapter</Text>
+          <TextInput value={form.chapter || ""} onChangeText={(v) => set("chapter", v)} style={st.input} accessibilityLabel="Chapter" />
           <Text style={st.label}>Topic</Text>
           <TextInput value={form.topic} onChangeText={(v) => set("topic", v)} style={st.input} accessibilityLabel="Topic" />
           <Text style={st.label}>Difficulty</Text>

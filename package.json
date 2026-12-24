@@ -10,7 +10,7 @@
     "export:web": "expo export --platform web",
     "test": "echo \"Error: no test specified\" && exit 1",
     "predeploy": "expo export -p web",
-    "deploy": "gh-pages --nojekyll -d dist"
+    "deploy": "gh-pages-clean && gh-pages --nojekyll -d dist"
   },
   "keywords": [],
   "author": "",

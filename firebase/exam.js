@@ -334,7 +334,7 @@ export async function publishProfileDraft(id) {
 
 // ── admin: question bank ──
 
-export async function listExamQuestions({ subject, exam, status, max = 300 } = {}) {
+export async function listExamQuestions({ subject, exam, status, max = 500 } = {}) {
   const parts = [collection(db, "examQuestions")];
   if (subject) parts.push(where("subject", "==", subject));
   if (exam) parts.push(where("exams", "array-contains", exam));
@@ -381,12 +381,12 @@ export async function saveExamQuestion(q, id) {
   }, { merge: true });
   batch.set(doc(db, "examAnswerKeys", ref.id), { correct, explanation: explanation || "", updatedAt: serverTimestamp() });
   await batch.commit();
-  await addTopics([q]);
   return ref.id;
 }
 
 // Topic list per subject, so students can choose a topic test without being
-// able to read the question bank. Kept in examMeta/topics.
+// able to read the question bank. Kept in examMeta/topics. Filled in when
+// questions are published, so a topic never appears before it has any.
 export async function addTopics(questions) {
   const bySubject = {};
   questions.forEach((q) => {
@@ -433,7 +433,6 @@ export async function importExamQuestions(questions, onProgress) {
     done = Math.min(questions.length, i + 200);
     onProgress?.(done);
   }
-  await addTopics(questions);
   return done;
 }
 
@@ -456,16 +455,25 @@ function statusPatch(status, note) {
   return patch;
 }
 
-export async function setExamQuestionStatus(id, status, note) {
-  await updateDoc(doc(db, "examQuestions", id), statusPatch(status, note));
-}
-
-export async function setExamQuestionsStatus(ids, status, note) {
-  for (let i = 0; i < ids.length; i += 400) {
+export async function setExamQuestionsStatus(questions, status, note) {
+  for (let i = 0; i < questions.length; i += 400) {
     const batch = writeBatch(db);
-    ids.slice(i, i + 400).forEach((id) => batch.update(doc(db, "examQuestions", id), statusPatch(status, note)));
+    questions.slice(i, i + 400).forEach((q) => batch.update(doc(db, "examQuestions", q.id), statusPatch(status, note)));
     await batch.commit();
   }
+  if (status === "published") await addTopics(questions);
+}
+
+// Sends a question back to draft with the reason. The reason blocks
+// verification until someone edits the question.
+export async function rejectExamQuestion(id, reason) {
+  await updateDoc(doc(db, "examQuestions", id), { ...statusPatch("draft", "Rejected: " + reason), reviewNotes: [reason] });
+}
+
+// One question as stored now, to refresh a list without reading all of it.
+export async function getExamQuestion(id) {
+  const snap = await getDoc(doc(db, "examQuestions", id));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
 // Reads documents by id, 30 at a time (the limit for an "in" query).

@@ -7,7 +7,9 @@
 //   "correct": "B",                            // option letter (or 0-based index)
 //   "explanation": "f'(x)=2x, so f'(3)=6.",
 //   "subject": "math",                         // a key from SUBJECTS in constants/examProfiles.js
+//   "chapter": "Calculus",                     // optional, groups topics
 //   "topic": "Differentiation",
+//   "stream": "Engineering/Computing",         // optional
 //   "difficulty": "easy",                      // easy | medium | hard
 //   "exams": ["NET", "ECAT"],                  // or "ALL"
 //   "image": "https://...",                    // optional
@@ -18,7 +20,7 @@
 // }
 //
 // CSV import: a header row with
-// statement,optionA,optionB,optionC,optionD,optionE,correct,explanation,subject,topic,difficulty,exams,image,source,sourceType,status,usage
+// statement,optionA,optionB,optionC,optionD,optionE,correct,explanation,subject,chapter,topic,difficulty,exams,image,source,sourceType,status,usage
 // "exams" holds several tags separated by | (for example NET|ECAT).
 //
 // Maths: write LaTeX between $...$ (inline) or $$...$$ (display).
@@ -51,7 +53,7 @@ function unbalancedMath(t) {
 
 // Normalised statement, for spotting the same question entered twice.
 export function statementKey(q) {
-  return norm(q && q.statement).slice(0, 300);
+  return norm(q && q.statement);
 }
 
 // Problems an admin should see before verifying a question.
@@ -67,7 +69,8 @@ export function qualityIssues(q, { key, stats, duplicateOf } = {}) {
 
   if (String(q.statement || "").trim().length < 10) block("The question text is very short.");
   if (options.length < 2) block("Fewer than two options.");
-  const texts = options.map((o) => norm(o.text));
+  // Signs and brackets matter in options: 3 and -3, or (1, 2) and [1, 2), differ.
+  const texts = options.map((o) => String(o.text || "").replace(/\s+/g, " ").trim());
   if (new Set(texts).size !== texts.length) block("Two options have the same text.");
   if ([q.statement, ...options.map((o) => o.text)].some(unbalancedMath)) block("A formula is not closed (odd number of $ signs).");
   if (q.image && !/^https:\/\//.test(q.image)) block("The image link is not https.");
@@ -100,7 +103,7 @@ export function qualityIssues(q, { key, stats, duplicateOf } = {}) {
 }
 
 export const CSV_HEADER =
-  "statement,optionA,optionB,optionC,optionD,optionE,correct,explanation,subject,topic,difficulty,exams,image,source,sourceType,status,usage";
+  "statement,optionA,optionB,optionC,optionD,optionE,correct,explanation,subject,chapter,topic,difficulty,exams,image,source,sourceType,status,usage";
 
 const clean = (v) => (v == null ? "" : String(v).trim());
 
@@ -166,7 +169,9 @@ export function normaliseQuestion(raw) {
     correct,
     explanation: clean(raw.explanation),
     subject,
+    chapter: clean(raw.chapter).slice(0, 80),
     topic: clean(raw.topic) || "General",
+    stream: clean(raw.stream).slice(0, 60),
     difficulty,
     exams,
     image: image || null,
