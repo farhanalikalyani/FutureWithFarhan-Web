@@ -1,16 +1,18 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, Platform } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { getAllNotes, addNote, deleteNote, updateNote } from "../../firebase/admin";
+import { importNotes } from "../../firebase/content";
+import { parseNotes, pickJsonFile } from "../../utils/contentImport";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { notify, confirmAction } from "../../utils/notify";
 
-const CATEGORIES = ["MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FPSC", "General"];
-const SUBJECTS = ["Biology", "Chemistry", "Physics", "Mathematics", "English", "General Knowledge", "Current Affairs", "Pakistan Studies", "Urdu"];
+const CATEGORIES = ["NET", "MDCAT", "ECAT", "FAST", "NTS", "CSS", "PPSC", "FPSC", "General"];
+const SUBJECTS = ["Biology", "Chemistry", "Physics", "Mathematics", "English", "Computer Science", "Statistics", "Logical Reasoning", "Commerce", "Islamiyat", "General Knowledge", "Current Affairs", "Pakistan Studies", "Urdu"];
 
-const emptyForm = { title: "", fileURL: "", category: "MDCAT", subject: "Biology", description: "", pages: "", fileSize: "" };
+const emptyForm = { title: "", fileURL: "", category: "MDCAT", subject: "Biology", description: "", pages: "", fileSize: "", content: "" };
 
 export default function AdminNotes() {
   const router = useRouter();
@@ -34,7 +36,7 @@ export default function AdminNotes() {
   }
 
   async function handleSave() {
-    if (!form.title || !form.fileURL) { notify("Error", "Title and URL are required"); return; }
+    if (!form.title || !(form.fileURL || form.content)) { notify("Error", "A title is required, and either note text or a URL"); return; }
     setSaving(true);
     try {
       if (editingId) {
@@ -52,6 +54,17 @@ export default function AdminNotes() {
     finally { setSaving(false); }
   }
 
+  async function handleImport(raw) {
+    setLoading(true);
+    try {
+      const r = await importNotes(parseNotes(raw));
+      notify("Success", `${r.added} added, ${r.updated} updated.`);
+    } catch (e) {
+      notify("Import failed", e instanceof SyntaxError ? "This is not a valid JSON file." : e.message);
+    }
+    loadNotes();
+  }
+
   async function handleDelete(id) {
     confirmAction("Delete Note", "Are you sure?", async () => {
       try { await deleteNote(id); loadNotes(); }
@@ -60,7 +73,7 @@ export default function AdminNotes() {
   }
 
   function openEdit(note) {
-    setForm({ title: note.title || "", fileURL: note.fileURL || "", category: note.category || "MDCAT", subject: note.subject || "Biology", description: note.description || "", pages: note.pages || "", fileSize: note.fileSize || "" });
+    setForm({ title: note.title || "", fileURL: note.fileURL || "", category: note.category || "MDCAT", subject: note.subject || "Biology", description: note.description || "", pages: note.pages || "", fileSize: note.fileSize || "", content: note.content || "" });
     setEditingId(note.id);
     setShowModal(true);
   }
@@ -75,6 +88,11 @@ export default function AdminNotes() {
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notes Management</Text>
+        {Platform.OS === "web" && (
+          <TouchableOpacity style={[styles.addBtn, { marginRight: 8 }]} onPress={() => pickJsonFile(handleImport)} accessibilityRole="button" accessibilityLabel="Import from a file">
+            <Ionicons name="cloud-upload-outline" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyForm); setEditingId(null); setShowModal(true); }}>
           <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
@@ -134,8 +152,11 @@ export default function AdminNotes() {
               <Text style={styles.label}>Title *</Text>
               <TextInput style={styles.input} placeholder="Note title" value={form.title} onChangeText={v => setForm(p => ({ ...p, title: v }))} />
 
-              <Text style={styles.label}>PDF/Drive URL *</Text>
+              <Text style={styles.label}>PDF/Drive URL (optional when the note has text)</Text>
               <TextInput style={styles.input} placeholder="https://drive.google.com/..." value={form.fileURL} onChangeText={v => setForm(p => ({ ...p, fileURL: v }))} autoCapitalize="none" />
+
+              <Text style={styles.label}>Note text (read on the site)</Text>
+              <TextInput style={[styles.input, { height: 160 }]} multiline placeholder={"## Heading\n- point\n**bold**  $x^2$"} value={form.content} onChangeText={v => setForm(p => ({ ...p, content: v }))} />
 
               <Text style={styles.label}>Category</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>

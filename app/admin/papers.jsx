@@ -1,8 +1,10 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, Platform } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { getAllPastPapers, addPastPaper, deletePastPaper, updatePastPaper } from "../../firebase/admin";
+import { importPapers } from "../../firebase/content";
+import { parsePapers, pickJsonFile } from "../../utils/contentImport";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { notify, confirmAction } from "../../utils/notify";
@@ -54,6 +56,17 @@ export default function AdminPapers() {
     }
   }
 
+  async function handleImport(raw) {
+    setLoading(true);
+    try {
+      const r = await importPapers(parsePapers(raw));
+      notify("Success", `${r.added} added, ${r.updated} updated.`);
+    } catch (e) {
+      notify("Import failed", e instanceof SyntaxError ? "This is not a valid JSON file." : e.message);
+    }
+    load();
+  }
+
   async function handleDelete(id) {
     confirmAction("Delete", "Are you sure?", async () => {
       await deletePastPaper(id);
@@ -70,6 +83,11 @@ export default function AdminPapers() {
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Past Papers</Text>
+        {Platform.OS === "web" && (
+          <TouchableOpacity style={[styles.addBtn, { marginRight: 8 }]} onPress={() => pickJsonFile(handleImport)} accessibilityRole="button" accessibilityLabel="Import from a file">
+            <Ionicons name="cloud-upload-outline" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyForm); setEditingId(null); setShowModal(true); }}>
           <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
@@ -97,7 +115,7 @@ export default function AdminPapers() {
                 </View>
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemTitle} numberOfLines={1}>{item.title}</Text>
-                  <Text style={styles.itemMeta}>{item.category} • {item.year}</Text>
+                  <Text style={styles.itemMeta}>{item.category} • {item.year}{item.online ? ` • Online, ${item.online.questions} questions` : ""}</Text>
                 </View>
               </View>
               <View style={styles.itemActions}>

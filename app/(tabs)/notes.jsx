@@ -1,22 +1,24 @@
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, TextInput, Platform } from "react-native";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { logOpen } from "../../utils/activityLog";
 import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
-import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
+import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 
-const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FPSC", "General"];
+const CATEGORIES = ["All", "NET", "MDCAT", "ECAT", "FAST", "NTS", "CSS", "PPSC", "FPSC", "General"];
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function NotesScreen() {
   const { user } = useAuth();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [notes, setNotes] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
@@ -24,18 +26,12 @@ export default function NotesScreen() {
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
 
-  useEffect(() => { loadNotes(); }, [category, user]);
+  useEffect(() => { loadNotes(); }, [user]);
 
   async function loadNotes() {
     setLoading(true);
     try {
-      let q;
-      if (category === "All") {
-        q = query(collection(db, "notes"), orderBy("createdAt", "desc"));
-      } else {
-        q = query(collection(db, "notes"), where("category", "==", category));
-      }
-      const snapshot = await getDocs(q);
+      const snapshot = await getDocs(query(collection(db, "notes"), orderBy("createdAt", "desc")));
       setNotes(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
       if (user) {
         const bms = await getUserBookmarks(user.uid, "note").catch(() => []);
@@ -63,17 +59,20 @@ export default function NotesScreen() {
     }
   }
 
-  const filtered = notes.filter((n) =>
-    n.title?.toLowerCase().includes(search.toLowerCase()) ||
-    n.subject?.toLowerCase().includes(search.toLowerCase())
-  );
+  // One note can serve several exams, so the filter looks at both fields.
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return notes
+      .filter((n) => category === "All" || n.category === category || (n.exams || []).includes(category))
+      .filter((n) => !q || n.title?.toLowerCase().includes(q) || n.subject?.toLowerCase().includes(q));
+  }, [notes, category, search]);
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={[styles.header, { paddingTop: insets.top + 28 }]}>
         <View style={styles.inner}>
           <Text style={styles.headerTitle} accessibilityRole="header">Study Notes</Text>
-          <Text style={styles.headerSubtitle}>Download notes and chapter materials for all exams</Text>
+          <Text style={styles.headerSubtitle}>Read notes here or save them as PDF, for all exams</Text>
         </View>
       </View>
 
@@ -141,13 +140,15 @@ export default function NotesScreen() {
                   webPress,
                 ]}
                 onPress={() => {
-                  if (note.fileURL) {
+                  if (note.content) {
+                    router.push({ pathname: "/note", params: { id: note.id } });
+                  } else if (note.fileURL) {
                     logOpen(user ? user.uid : null, { route: "notes", title: note.title, subject: note.subject, url: note.fileURL });
                     Linking.openURL(note.fileURL);
                   }
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={"Download " + note.title}
+                accessibilityLabel={(note.content ? "Read " : "Download ") + note.title}
               >
                 <View style={styles.noteLeft}>
                   <View style={styles.noteIcon}>
@@ -155,7 +156,7 @@ export default function NotesScreen() {
                   </View>
                   <View style={styles.noteInfo}>
                     <Text style={styles.noteTitle}>{note.title}</Text>
-                    <Text style={styles.noteMeta}>{note.subject} • {note.category}</Text>
+                    <Text style={styles.noteMeta}>{note.subject} • {note.exams?.length ? note.exams.join(", ") : note.category}</Text>
                     {note.description ? <Text style={styles.noteDesc} numberOfLines={2}>{note.description}</Text> : null}
                     <View style={styles.noteTags}>
                       {note.pages ? (
@@ -183,7 +184,7 @@ export default function NotesScreen() {
                     <Ionicons name={isSaved ? "bookmark" : "bookmark-outline"} size={19} color={isSaved ? Colors.orange : Colors.textMuted} />
                   </Pressable>
                   <View style={styles.downloadBtn}>
-                    <Ionicons name="download-outline" size={18} color="#FFFFFF" />
+                    <Ionicons name={note.content ? "book-outline" : "download-outline"} size={18} color="#FFFFFF" />
                   </View>
                 </View>
               </Pressable>

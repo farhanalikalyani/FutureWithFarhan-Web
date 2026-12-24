@@ -52,10 +52,27 @@ function sessionTiming(data) {
 
 // ── start ────────────────────────────────────────────────────────────
 
+// A past paper that can be taken online. Its document holds the question ids of
+// each section, never the answers:
+//   online: {profileId, variantId, sections: [{id, ids: [questionId, ...]}]}
+async function loadPaper(db, paperId) {
+  const snap = /^[\w-]{1,60}$/.test(paperId) ? await db.collection("pastPapers").doc(paperId).get() : null;
+  const online = snap && snap.exists ? snap.get("online") : null;
+  if (!online || !Array.isArray(online.sections)) throw fail("not-found", "This paper cannot be taken online.");
+  const used = new Set();
+  const ids = {};
+  online.sections.forEach((s) => {
+    ids[s.id] = (s.ids || []).filter((id) => str(id) && !used.has(id) && used.add(id)).slice(0, 300);
+  });
+  const title = str(snap.get("title"), 200) || "Practice paper";
+  return {id: paperId, title, profileId: online.profileId, variantId: online.variantId, ids};
+}
+
 async function startExam(db, uid, data, now = Date.now()) {
-  const profileId = str(data && data.profileId, 60);
-  const variantId = str(data && data.variantId, 60);
-  const mode = str(data && data.mode, 20) || "full";
+  const paper = data && data.paperId ? await loadPaper(db, String(data.paperId)) : null;
+  const profileId = str(paper ? paper.profileId : data && data.profileId, 60);
+  const variantId = str(paper ? paper.variantId : data && data.variantId, 60);
+  const mode = paper ? "full" : str(data && data.mode, 20) || "full";
   if (!profileId || !variantId) throw fail("invalid-argument", "Choose an exam and a paper.");
   if (!["full", "subject", "topic"].includes(mode)) throw fail("invalid-argument", "Unknown test mode.");
 
@@ -93,18 +110,29 @@ async function startExam(db, uid, data, now = Date.now()) {
   }
 
   const tags = Array.from(new Set([...(profile.questionTags || []), "ALL"])).slice(0, 10);
+  const live = (d) => d.exists && d.get("status") === "published";
+  const readQuestions = (ids) => ids.length ? db.getAll(...ids.map((id) => db.collection("examQuestions").doc(id))) : [];
+  // A fixed paper: the same questions in the same order for everyone. A question
+  // that has been withdrawn since is left out.
+  const pickPaper = async () => {
+    const docs = (await readQuestions(plan.sections.flatMap((s) => paper.ids[s.id] || []))).filter(live);
+    const ok = new Set(docs.map((d) => d.id));
+    const picked = plan.sections.map((s) => {
+      const ids = (paper.ids[s.id] || []).filter((id) => ok.has(id));
+      return {...s, ids, count: ids.length};
+    });
+    return {timing: engine.finaliseTiming(picked, now), docs};
+  };
   const pick = async () => {
+    if (paper) return pickPaper();
     const pools = await Promise.all(plan.sections.map((s) => loadPool(db, s.subjects, tags)));
     const picked = engine.pickQuestions(plan.sections, pools, {
       rand: secureRand,
       difficultyMix: mode === "full" ? profile.difficultyMix || null : null,
     });
     const timing = engine.finaliseTiming(picked, now);
-    const refs = timing.sections.flatMap((s) => s.ids).map((id) => db.collection("examQuestions").doc(id));
-    const docs = refs.length ? await db.getAll(...refs) : [];
-    return {timing, docs};
+    return {timing, docs: await readQuestions(timing.sections.flatMap((s) => s.ids))};
   };
-  const live = (d) => d.exists && d.get("status") === "published";
   let {timing, docs} = await pick();
   if (!docs.every(live)) {
     // The remembered lists are out of date: a question was withdrawn. Read them again.
@@ -123,7 +151,7 @@ async function startExam(db, uid, data, now = Date.now()) {
   const sectional = profile.navigation && profile.navigation.mode === "sectional";
   timing.sections.forEach((s, si) => {
     let list = s.ids.filter((id) => byId.has(id));
-    if (profile.shuffleQuestions === false) list = list.slice().sort();
+    if (profile.shuffleQuestions === false && !paper) list = list.slice().sort();
     list.forEach((id) => {
       const q = byId.get(id);
       let options = (q.options || []).map((o) => ({id: String(o.id), text: String(o.text || "")}));
@@ -160,7 +188,8 @@ async function startExam(db, uid, data, now = Date.now()) {
     exam: profile.exam || "",
     profileName: profile.name || "",
     shortName: profile.shortName || profile.name || "",
-    variantName: variant.name || "",
+    variantName: paper ? paper.title : variant.name || "",
+    paperId: paper ? paper.id : null,
     layout: profile.layout || "cbt",
     officialFormat: profile.officialFormat || "",
     navigation: profile.navigation || {mode: "free"},
@@ -336,6 +365,7 @@ async function finalise(db, uid, sessionId, reason, now) {
       profileName: s.profileName,
       shortName: s.shortName,
       variantName: s.variantName,
+      paperId: s.paperId || null,
       layout: s.layout,
       mode: s.mode,
       sectionId: s.sectionId || null,

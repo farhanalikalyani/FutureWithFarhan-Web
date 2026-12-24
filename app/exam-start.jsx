@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { getExamProfile, startExamSession, examErrorMessage } from "../firebase/exam";
+import { getPaper } from "../firebase/content";
 import { STATUS_LABEL, subjectLabel } from "../constants/examProfiles";
 import { Fonts } from "../constants/fonts";
 import { X, Btn, SummaryTable, pointer, focus } from "../components/exam/ExamKit";
@@ -17,6 +18,7 @@ export default function ExamStart() {
   const { user, loading: authLoading } = useAuth();
   const { width } = useWindowDimensions();
   const [profile, setProfile] = useState(null);
+  const [paper, setPaper] = useState(null); // set when this is a fixed past paper (?paper=...)
   const [loading, setLoading] = useState(true);
   const [agreed, setAgreed] = useState(false);
   const [fullscreen, setFullscreen] = useState(Platform.OS === "web" && width >= 900);
@@ -30,15 +32,22 @@ export default function ExamStart() {
 
   useEffect(() => {
     let live = true;
-    getExamProfile(String(p.profile || ""))
-      .then((pr) => { if (live) setProfile(pr); })
+    if (authLoading || !user) return undefined;
+    const load = p.paper
+      ? getPaper(String(p.paper)).then(async (pp) => {
+        if (!pp?.online) return;
+        const pr = await getExamProfile(pp.online.profileId);
+        if (live) { setPaper(pp); setProfile(pr); }
+      })
+      : getExamProfile(String(p.profile || "")).then((pr) => { if (live) setProfile(pr); });
+    load
       .catch((e) => { if (live) setError(examErrorMessage(e)); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [p.profile]);
+  }, [p.profile, p.paper, authLoading, user]);
 
-  const variant = profile?.variants?.find((v) => v.id === p.variant);
-  const mode = ["full", "subject", "topic"].includes(p.mode) ? p.mode : "full";
+  const variant = profile?.variants?.find((v) => v.id === (paper ? paper.online.variantId : p.variant));
+  const mode = paper ? "full" : ["full", "subject", "topic"].includes(p.mode) ? p.mode : "full";
 
   const plan = useMemo(() => {
     if (!profile || !variant) return null;
@@ -48,6 +57,8 @@ export default function ExamStart() {
       return { error: e.message };
     }
   }, [profile, variant, mode, p.section, p.topic, p.count]);
+
+  const home = p.paper ? "/papers" : "/simulator";
 
   async function start() {
     if (!agreed || starting) return;
@@ -60,6 +71,7 @@ export default function ExamStart() {
     }
     try {
       const { sessionId } = await startExamSession({
+        ...(paper ? { paperId: paper.id } : {}),
         profileId: profile.id, variantId: variant.id, mode,
         sectionId: p.section || null, topic: p.topic || null, count: p.count ? Number(p.count) : null,
       });
@@ -80,7 +92,8 @@ export default function ExamStart() {
     return (
       <View style={st.center}>
         <Text style={st.h2}>This exam is not available.</Text>
-        <Btn label="Back to Exam Simulator" onPress={() => router.replace("/simulator")} style={{ marginTop: 16 }} />
+        {!!error && <Text style={st.note}>{error}</Text>}
+        <Btn label={p.paper ? "Back to Past Papers" : "Back to Exam Simulator"} onPress={() => router.replace(home)} style={{ marginTop: 16 }} />
       </View>
     );
   }
@@ -97,7 +110,7 @@ export default function ExamStart() {
   return (
     <View style={{ flex: 1, backgroundColor: X.bg }}>
       <View style={st.top}>
-        <Pressable onPress={() => router.replace("/simulator")} accessibilityRole="button" accessibilityLabel="Back" style={({ focused }) => [pointer, focused && focus]}>
+        <Pressable onPress={() => router.replace(home)} accessibilityRole="button" accessibilityLabel="Back" style={({ focused }) => [pointer, focused && focus]}>
           <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
         </Pressable>
         <Text style={st.topTitle} numberOfLines={1}>Examination instructions</Text>
@@ -106,7 +119,7 @@ export default function ExamStart() {
         <Text style={st.kicker}>{profile.category} · {profile.conductedBy}</Text>
         <Text style={st.h1} accessibilityRole="header">{profile.name}</Text>
         <Text style={st.variant}>
-          {variant.name}
+          {paper ? paper.title : variant.name}
           {mode === "subject" && sections[0] ? ` · subject test: ${sections[0].name}` : ""}
           {mode === "topic" && sections[0] ? ` · topic test: ${sections[0].name}` : ""}
         </Text>
@@ -145,7 +158,10 @@ export default function ExamStart() {
                 the test is shortened and the time is reduced in proportion.
               </Text>
             )}
-            {mode === "full" && (
+            {paper ? (
+              <Text style={st.note}>Everyone gets the same questions in this paper, in the same order as the PDF. It is an FWF practice paper, not an official past paper.</Text>
+            ) : null}
+            {mode === "full" && !paper && (
               <Text style={st.note}>If the question bank does not yet have enough questions for the full paper, you will get a shortened paper with proportionally less time. The result will say so.</Text>
             )}
           </>

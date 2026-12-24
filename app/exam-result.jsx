@@ -64,7 +64,7 @@ export default function ExamResult() {
   const r = result;
   const narrow = width < 720;
   const submitted = r.submittedAt?.toDate?.();
-  const modeLabel = r.mode === "full" ? "Full paper" : r.mode === "subject" ? "Subject test" : `Topic test: ${r.topic}`;
+  const modeLabel = r.paperId ? "Past paper" : r.mode === "full" ? "Full paper" : r.mode === "subject" ? "Subject test" : `Topic test: ${r.topic}`;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: Colors.background }} contentContainerStyle={[st.page, { paddingTop: insets.top + 16 }]}>
@@ -187,7 +187,7 @@ export default function ExamResult() {
 
       <View style={{ flexDirection: "row", gap: 10, marginTop: 24, flexWrap: "wrap" }}>
         <Pressable
-          onPress={() => router.push({ pathname: "/exam-start", params: { profile: r.profileId, variant: r.variantId, mode: r.mode, section: r.sectionId || "", topic: r.topic || "" } })}
+          onPress={() => router.push({ pathname: "/exam-start", params: r.paperId ? { paper: r.paperId } : { profile: r.profileId, variant: r.variantId, mode: r.mode, section: r.sectionId || "", topic: r.topic || "" } })}
           style={({ focused }) => [st.btn, webPress, focused && focusRing]}
           accessibilityRole="button"
         >
