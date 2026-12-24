@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const {convertLegacy} = require("./practice");
+const {convertLegacy, practiceList} = require("./practice");
 const {subjectKey, categoryTags} = require("./subjects");
 
 const legacy = (over = {}) => ({
@@ -83,4 +83,17 @@ test("topic progress groups answers by subject and topic with safe keys", () => 
   assert.deepEqual(Object.keys(p.topics), ["math__Integration"]);
   assert.equal(topicKey("bio", "Cells/Tissues"), "bio__Cells Tissues");
   assert.equal(progressPatch([], 0), null);
+});
+
+test("practice lists every published question of an exam, not only the first 400", async () => {
+  const docs = Array.from({length: 903}, (_, i) => {
+    const data = {statement: "Q" + i, subject: "math", exams: ["NET"], usage: i < 3 ? "exam" : "both"};
+    return {id: "q" + i, data: () => data, get: (k) => data[k]};
+  });
+  let max = Infinity;
+  const q = {where: () => q, limit: (n) => {
+    max = n; return q;
+  }, get: async () => ({docs: docs.slice(0, max)})};
+  const {questions} = await practiceList({collection: () => q}, "u1", {tag: "NET"});
+  assert.strictEqual(questions.length, 900, "exam-only questions stay out, all others are listed");
 });

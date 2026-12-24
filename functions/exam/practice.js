@@ -15,6 +15,9 @@ const {recordStats} = require("./stats");
 const {recordProgress, recordMistakes} = require("./learning");
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
+// Most questions one practice list can hold. Each one costs a database read when
+// the list is not in the cache, so this only guards against a runaway bank.
+const PRACTICE_MAX = 2000;
 const PRACTICE_TAGS = ["ALL", "NET", "ECAT", "MDCAT", "NAT", "GAT", "FAST", "COMSATS", "CSS", "PPSC", "FPSC"];
 
 function fail(code, message, details) {
@@ -83,7 +86,7 @@ async function practiceList(db, uid, data) {
   let q = db.collection("examQuestions").where("status", "==", "published");
   if (tag) q = q.where("exams", "array-contains-any", tag === "ALL" ? ["ALL"] : [tag, "ALL"]);
   if (subject) q = q.where("subject", "==", subject);
-  const questions = await cached(`practice|${tag}|${subject}`, async () => (await q.limit(400).get()).docs
+  const questions = await cached(`practice|${tag}|${subject}`, async () => (await q.limit(PRACTICE_MAX).get()).docs
       .filter((d) => d.get("usage") !== "exam")
       .map((d) => publicQuestion(d.id, d.data()))
       .sort((a, b) => b.createdAt - a.createdAt));
