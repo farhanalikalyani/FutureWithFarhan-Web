@@ -12,7 +12,7 @@ import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 
-const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FPSC"];
+const CATEGORIES = ["All", "NET", "MDCAT", "ECAT", "FAST", "NTS", "CSS", "PPSC", "FPSC"];
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function PastPapersScreen() {

@@ -7,7 +7,7 @@ import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { notify, confirmAction } from "../../utils/notify";
 
-const CATEGORIES = ["MDCAT", "ECAT", "NTS", "CSS", "PPSC", "FPSC", "General"];
+const CATEGORIES = ["NET", "MDCAT", "ECAT", "FAST", "NTS", "CSS", "PPSC", "FPSC", "General"];
 const emptyForm = { title: "", fileURL: "", category: "MDCAT", year: new Date().getFullYear().toString(), description: "" };
 
 export default function AdminPapers() {
