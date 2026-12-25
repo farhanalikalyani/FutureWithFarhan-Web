@@ -1,13 +1,11 @@
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, TextInput, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Platform } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
-import { logOpen } from "../../utils/activityLog";
 import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
-import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
-import { db } from "../../firebase/config";
+import { getPapersList } from "../../firebase/content";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
@@ -31,23 +29,15 @@ export default function PastPapersScreen() {
   const [search, setSearch] = useState("");
 
   useEffect(() => { if (CATEGORIES.includes(exam)) setCategory(exam); }, [exam]);
-  useEffect(() => { loadPapers(); }, [category, user]);
+  useEffect(() => { loadPapers(); }, [user]);
 
   async function loadPapers() {
     setLoading(true);
     try {
-      let q;
-      if (category === "All") {
-        q = query(collection(db, "pastPapers"), orderBy("createdAt", "desc"));
-      } else {
-        q = query(collection(db, "pastPapers"), where("category", "==", category));
-      }
-      const snapshot = await getDocs(q);
-      setPapers(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
-      if (user) {
-        const bms = await getUserBookmarks(user.uid, "paper").catch(() => []);
-        setSavedIds(new Set(bms.map((b) => b.itemId)));
-      }
+      if (!user) return;
+      const [list, bms] = await Promise.all([getPapersList(), getUserBookmarks(user.uid, "paper").catch(() => [])]);
+      setPapers(list.filter((p) => p.online));
+      setSavedIds(new Set(bms.map((b) => b.itemId)));
     } catch (e) {
       console.log("Papers error:", e);
     } finally {
@@ -70,25 +60,19 @@ export default function PastPapersScreen() {
     }
   }
 
-  function openPdf(paper) {
-    if (!paper.fileURL) return;
-    logOpen(user ? user.uid : null, { route: "papers", title: paper.title, subject: paper.category, url: paper.fileURL });
-    Linking.openURL(paper.fileURL);
-  }
-
   function attempt(paper) {
     router.push({ pathname: "/exam-start", params: { paper: paper.id } });
   }
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return papers.filter((p) =>
+    return papers.filter((p) => (category === "All" || p.category === category) && (
       !q ||
       p.title?.toLowerCase().includes(q) ||
       p.category?.toLowerCase().includes(q) ||
       String(p.year || "").includes(q)
-    );
-  }, [papers, search]);
+    ));
+  }, [papers, category, search]);
 
   const series = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -108,7 +92,7 @@ export default function PastPapersScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 28 }]}>
         <View style={styles.inner}>
           <Text style={styles.headerTitle} accessibilityRole="header">Past Papers</Text>
-          <Text style={styles.headerSubtitle}>Full-length tests with a timer and instant result, and practice papers you can download</Text>
+          <Text style={styles.headerSubtitle}>Full-length tests and practice papers with a timer and an instant result</Text>
         </View>
       </View>
 
@@ -226,9 +210,9 @@ export default function PastPapersScreen() {
                       focused && focusRing,
                       webPress,
                     ]}
-                    onPress={() => (paper.online ? attempt(paper) : openPdf(paper))}
+                    onPress={() => attempt(paper)}
                     accessibilityRole="button"
-                    accessibilityLabel={(paper.online ? "Attempt online: " : "Download ") + paper.title}
+                    accessibilityLabel={"Attempt online: " + paper.title}
                   >
                     <View style={styles.paperIcon}>
                       <Ionicons name="document-text-outline" size={22} color={Colors.error} />
@@ -237,12 +221,10 @@ export default function PastPapersScreen() {
                       <Text style={styles.paperTitle}>{paper.title}</Text>
                       <Text style={styles.paperMeta}>{paper.category}{paper.year ? " • " + paper.year : ""}</Text>
                       {paper.description ? <Text style={styles.paperDesc} numberOfLines={2}>{paper.description}</Text> : null}
-                      {paper.online ? (
-                        <View style={styles.attemptBtn}>
-                          <Ionicons name="play" size={13} color="#FFFFFF" />
-                          <Text style={styles.attemptText}>Attempt online</Text>
-                        </View>
-                      ) : null}
+                      <View style={styles.attemptBtn}>
+                        <Ionicons name={paper.premium ? "lock-closed" : "play"} size={13} color="#FFFFFF" />
+                        <Text style={styles.attemptText}>{paper.premium ? "Premium" : "Attempt online"}</Text>
+                      </View>
                     </View>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                       <Pressable
@@ -253,16 +235,6 @@ export default function PastPapersScreen() {
                       >
                         <Ionicons name={isSaved ? "bookmark" : "bookmark-outline"} size={19} color={isSaved ? Colors.orange : Colors.textMuted} />
                       </Pressable>
-                      {paper.fileURL ? (
-                        <Pressable
-                          onPress={(e) => { e?.stopPropagation?.(); openPdf(paper); }}
-                          accessibilityRole="button"
-                          accessibilityLabel={"Download PDF: " + paper.title}
-                          style={({ focused }) => [styles.downloadBtn, focused && focusRing, webPress]}
-                        >
-                          <Ionicons name="download-outline" size={18} color="#FFFFFF" />
-                        </Pressable>
-                      ) : null}
                     </View>
                   </Pressable>
                 );
@@ -332,8 +304,4 @@ const styles = StyleSheet.create({
   },
   attemptText: { fontSize: 13, fontFamily: Fonts.semiBold, color: "#FFFFFF" },
   bmBtn: { padding: 8, borderRadius: 10 },
-  downloadBtn: {
-    width: 38, height: 38, borderRadius: 11, backgroundColor: Colors.orange,
-    alignItems: "center", justifyContent: "center",
-  },
 });

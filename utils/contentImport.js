@@ -18,8 +18,9 @@ export function parseNotes(raw) {
       title: text(n.title, 200), subject: text(n.subject, 60), category: text(n.category, 30),
       exams: list(n.exams), description: text(n.description, 400), content: text(n.content, 200000), fileURL: text(n.fileURL, 500),
     };
+    if (n.access === "premium" || n.access === "free") row.access = n.access;
     if (!row.title || !row.subject || !row.category) throw new Error(`Item ${i + 1} needs a title, subject and category.`);
-    if (!row.content && !row.fileURL) throw new Error(`"${row.title}" has no text and no link.`);
+    if (!row.content) throw new Error(`"${row.title}" has no text.`);
     return row;
   });
 }

@@ -5,8 +5,7 @@ import { View, Text, ScrollView, Pressable, ActivityIndicator, Platform, Linking
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { getExamProfile, startExamSession, examErrorMessage } from "../firebase/exam";
-import { getPaper } from "../firebase/content";
+import { prepareExam, startExamSession, examErrorMessage } from "../firebase/exam";
 import { STATUS_LABEL, subjectLabel } from "../constants/examProfiles";
 import { Fonts } from "../constants/fonts";
 import { X, Btn, SummaryTable, pointer, focus } from "../components/exam/ExamKit";
@@ -33,20 +32,14 @@ export default function ExamStart() {
   useEffect(() => {
     let live = true;
     if (authLoading || !user) return undefined;
-    const load = p.paper
-      ? getPaper(String(p.paper)).then(async (pp) => {
-        if (!pp?.online) return;
-        const pr = await getExamProfile(pp.online.profileId);
-        if (live) { setPaper(pp); setProfile(pr); }
-      })
-      : getExamProfile(String(p.profile || "")).then((pr) => { if (live) setProfile(pr); });
-    load
+    prepareExam(p.paper ? { paperId: String(p.paper) } : { profileId: String(p.profile || ""), variantId: String(p.variant || "") })
+      .then((r) => { if (live) { setPaper(r.paper); setProfile(r.profile); } })
       .catch((e) => { if (live) setError(examErrorMessage(e)); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [p.profile, p.paper, authLoading, user]);
+  }, [p.profile, p.variant, p.paper, authLoading, user]);
 
-  const variant = profile?.variants?.find((v) => v.id === (paper ? paper.online.variantId : p.variant));
+  const variant = profile?.variants?.find((v) => v.id === (paper ? paper.variantId : p.variant));
   const mode = paper ? "full" : ["full", "subject", "topic"].includes(p.mode) ? p.mode : "full";
 
   const plan = useMemo(() => {
@@ -159,7 +152,7 @@ export default function ExamStart() {
               </Text>
             )}
             {paper ? (
-              <Text style={st.note}>Everyone gets the same questions in this paper{paper.fileURL ? ", in the same order as the PDF" : ""}. It is an FWF practice paper, not an official past paper.</Text>
+              <Text style={st.note}>Everyone gets the same questions in this paper. It is an FWF practice paper, not an official past paper.</Text>
             ) : null}
             {mode === "full" && !paper && (
               <Text style={st.note}>If the question bank does not yet have enough questions for the full paper, you will get a shortened paper with proportionally less time. The result will say so.</Text>

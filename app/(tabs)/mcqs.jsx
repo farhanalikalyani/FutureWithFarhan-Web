@@ -1,5 +1,5 @@
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Platform } from "react-native";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,6 +7,7 @@ import { useAuth } from "../../context/AuthContext";
 import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
 import { getPracticeQuestions, checkPracticeAnswer, examErrorMessage } from "../../firebase/exam";
 import MathText from "../../components/exam/MathText";
+import Protected from "../../components/ui/Protected";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
@@ -33,42 +34,76 @@ export default function MCQsScreen() {
   const insets = useSafeAreaInsets();
   // ?subject=Physics opens practice filtered to one subject (from recommendations and the planner).
   const params = useLocalSearchParams();
-  const wantedSubject = useRef(typeof params.subject === "string" ? params.subject : null);
-  useEffect(() => {
-    if (typeof params.subject === "string") { wantedSubject.current = params.subject; setSubject(params.subject); }
-  }, [params.subject]);
   const [mcqs, setMcqs] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("All");
-  const [subject, setSubject] = useState("All");
+  const [subject, setSubject] = useState(typeof params.subject === "string" ? params.subject : "All");
+  useEffect(() => { if (typeof params.subject === "string") setSubject(params.subject); }, [params.subject]);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState({});
   const [revealed, setRevealed] = useState({}); // id -> { correct, correctOption, explanation }
   const [checking, setChecking] = useState({});
   const [loadError, setLoadError] = useState("");
+  const [subjects, setSubjects] = useState(["All"]);
+  const [total, setTotal] = useState(0);
+  const [next, setNext] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const request = useRef(0);
 
-  useEffect(() => { loadMCQs(); }, [category, user]);
+  // Questions come a page at a time; the server does the filtering.
+  useEffect(() => {
+    const t = setTimeout(loadMCQs, search ? 350 : 0);
+    return () => clearTimeout(t);
+  }, [category, subject, search, user]);
+  useEffect(() => {
+    if (user) getUserBookmarks(user.uid, "mcq").then((bms) => setSavedIds(new Set(bms.map((b) => b.itemId)))).catch(() => {});
+  }, [user]);
 
-  async function loadMCQs() {
-    setLoading(true);
+  function chooseCategory(cat) {
     setSelected({});
     setRevealed({});
-    setSubject(wantedSubject.current || "All");
-    wantedSubject.current = null;
+    setSubject("All");
+    setCategory(cat);
+  }
+
+  const page = (from) => getPracticeQuestions({
+    tag: (CATEGORIES.find((c) => c.label === category) || {}).tag || null,
+    label: subject === "All" ? null : subject, search, from,
+  });
+
+  async function loadMCQs() {
+    const mine = ++request.current; // only the newest request may fill the list
+    if (!user) { setLoading(false); return; }
+    setLoading(true);
     setLoadError("");
     try {
-      const tag = (CATEGORIES.find((c) => c.label === category) || {}).tag || null;
-      setMcqs(user ? await getPracticeQuestions({ tag }) : []);
-      if (user) {
-        const bms = await getUserBookmarks(user.uid, "mcq").catch(() => []);
-        setSavedIds(new Set(bms.map((b) => b.itemId)));
-      }
+      const r = await page(0);
+      if (mine !== request.current) return;
+      setMcqs(r.questions);
+      setTotal(r.total);
+      setNext(r.next);
+      setSubjects(["All", ...r.subjects]);
     } catch (e) {
-      console.log("MCQs error:", e);
-      setLoadError(examErrorMessage(e));
+      if (mine === request.current) setLoadError(examErrorMessage(e));
     } finally {
-      setLoading(false);
+      if (mine === request.current) setLoading(false);
+    }
+  }
+
+  async function loadMore() {
+    if (loadingMore || next == null) return;
+    const mine = request.current;
+    setLoadingMore(true);
+    try {
+      const r = await page(next);
+      if (mine !== request.current) return;
+      setMcqs((p) => [...p, ...r.questions]);
+      setNext(r.next);
+    } catch (e) {
+      notify("Questions could not load", examErrorMessage(e));
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -103,24 +138,9 @@ export default function MCQsScreen() {
     }
   }
 
-  const subjects = useMemo(() => {
-    const s = new Set(mcqs.map((m) => m.subjectLabel).filter(Boolean));
-    return ["All", ...Array.from(s)];
-  }, [mcqs]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return mcqs.filter((m) => {
-      const matchSub = subject === "All" || m.subjectLabel === subject;
-      const matchQ = !q || m.statement?.toLowerCase().includes(q) || m.subjectLabel?.toLowerCase().includes(q)
-        || m.topic?.toLowerCase().includes(q);
-      return matchSub && matchQ;
-    });
-  }, [mcqs, subject, search]);
-
   const score = Object.values(revealed).filter((r) => r.correct).length;
 
-  const total = Object.keys(revealed).length;
+  const answered = Object.keys(revealed).length;
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
@@ -128,10 +148,10 @@ export default function MCQsScreen() {
         <View style={styles.inner}>
           <Text style={styles.headerTitle} accessibilityRole="header">Practice MCQs</Text>
           <Text style={styles.headerSubtitle}>Test your understanding with instant feedback and explanations</Text>
-          {total > 0 && (
+          {answered > 0 && (
             <View style={styles.scoreRow}>
               <View style={styles.scoreBox}>
-                <Text style={styles.scoreText}>Session Score: {score}/{total} ({Math.round((score / total) * 100)}%)</Text>
+                <Text style={styles.scoreText}>Session Score: {score}/{answered} ({Math.round((score / answered) * 100)}%)</Text>
               </View>
               <Pressable
                 onPress={() => { setSelected({}); setRevealed({}); }}
@@ -176,7 +196,7 @@ export default function MCQsScreen() {
                 focused && focusRing,
                 webPress,
               ]}
-              onPress={() => setCategory(cat)}
+              onPress={() => chooseCategory(cat)}
               accessibilityRole="button"
               accessibilityState={{ selected: category === cat }}
             >
@@ -214,7 +234,7 @@ export default function MCQsScreen() {
             <Text style={styles.emptyTitle}>Questions could not load</Text>
             <Text style={styles.emptySubtitle}>{loadError}</Text>
           </View>
-        ) : filtered.length === 0 ? (
+        ) : mcqs.length === 0 ? (
           <View style={styles.emptyBox}>
             <View style={styles.emptyIconWrap}>
               <Ionicons name="help-circle-outline" size={38} color={Colors.orange} />
@@ -223,7 +243,9 @@ export default function MCQsScreen() {
             <Text style={styles.emptySubtitle}>Questions added to this category will appear here</Text>
           </View>
         ) : (
-          filtered.map((mcq, index) => {
+          <Protected seed={category + subject}>
+          <Text style={styles.count}>{total.toLocaleString()} questions</Text>
+          {mcqs.map((mcq, index) => {
             const isSaved = savedIds.has(mcq.id);
             return (
               <View key={mcq.id} style={[styles.mcqCard, shadowSm]}>
@@ -308,7 +330,13 @@ export default function MCQsScreen() {
                 ) : null}
               </View>
             );
-          })
+          })}
+          {next != null && (
+            <Pressable onPress={loadMore} disabled={loadingMore} accessibilityRole="button" style={({ focused }) => [styles.more, focused && focusRing, webPress]}>
+              {loadingMore ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.moreText}>Load more questions</Text>}
+            </Pressable>
+          )}
+          </Protected>
         )}
       </View>
     </ScrollView>
@@ -375,5 +403,8 @@ const styles = StyleSheet.create({
   sampleTag: { alignSelf: "flex-start", fontSize: 11, fontFamily: Fonts.semiBold, color: Colors.warning, marginBottom: 6 },
   explanationBox: { marginTop: 12, backgroundColor: Colors.info + "10", borderRadius: 12, padding: 12, borderWidth: 1, borderColor: Colors.info + "30" },
   explanationTitle: { fontSize: 13, fontFamily: Fonts.semiBold, color: Colors.info },
+  count: { fontSize: 13, fontFamily: Fonts.medium, color: Colors.textSecondary, marginBottom: 10 },
+  more: { backgroundColor: Colors.primary, borderRadius: 12, height: 46, alignItems: "center", justifyContent: "center", marginVertical: 12 },
+  moreText: { color: "#FFFFFF", fontSize: 14, fontFamily: Fonts.semiBold },
   explanationText: { fontSize: 13, fontFamily: Fonts.regular, color: Colors.textPrimary, lineHeight: 20 },
 });

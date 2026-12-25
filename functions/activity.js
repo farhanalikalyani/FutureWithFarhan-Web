@@ -35,7 +35,8 @@ async function logOpen(db, uid, data, now = Date.now()) {
       route,
       title: text(d.title, 120) || "Untitled",
       subject: cleanSubject(d.subject),
-      url: /^https?:\/\//i.test(url) ? url : "",
+      // Videos only: note and paper files are not handed to students.
+      url: route === "videos" && /^https?:\/\//i.test(url) ? url : "",
       at: now,
     },
     activity: {[dayKey(now)]: {opens: FieldValue.increment(1)}},
@@ -43,4 +44,4 @@ async function logOpen(db, uid, data, now = Date.now()) {
   return {ok: true};
 }
 
-module.exports = {logOpen, dayKey};
+module.exports = {logOpen, dayKey, cleanSubject};

@@ -1,14 +1,32 @@
 // Notes that are read on the site and papers that are taken on the site.
-import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
-import { db } from "./config";
+import { addDoc, collection, doc, getDocs, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
+import { db, auth } from "./config";
+import { serverCall } from "./server";
 
-async function getOne(col, id) {
-  const snap = id ? await getDoc(doc(db, col, id)) : null;
-  return snap && snap.exists() ? { id: snap.id, ...snap.data() } : null;
+// Students cannot read these collections; the server sends lists without the
+// text, and one note at a time. Lists stay in memory for 5 minutes and are
+// dropped when the account changes, so nothing passes between two students.
+const FRESH = 5 * 60 * 1000;
+const lists = new Map();
+let owner = null;
+onAuthStateChanged(auth, (u) => {
+  if ((u ? u.uid : null) !== owner) lists.clear();
+  owner = u ? u.uid : null;
+});
+
+function list(name) {
+  const hit = lists.get(name);
+  if (hit && Date.now() - hit.at < FRESH) return hit.value;
+  const value = serverCall(name)({}).then((r) => r.data);
+  lists.set(name, { value, at: Date.now() });
+  value.catch(() => lists.delete(name));
+  return value;
 }
 
-export const getNote = (id) => getOne("notes", id);
-export const getPaper = (id) => getOne("pastPapers", id);
+export const getNotesList = () => list("notesList").then((d) => d.notes);
+export const getPapersList = () => list("papersList").then((d) => d.papers);
+export const openNote = (id) => serverCall("noteOpen")({ id }).then((r) => r.data.note);
 
 // Adds or updates documents, matched by title, so importing a file twice never
 // makes copies. Fields that are not in the file are left as they are.

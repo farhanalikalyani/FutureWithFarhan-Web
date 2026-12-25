@@ -15,11 +15,12 @@ function getFriendlyError(code) {
     "auth/user-not-found": "No account found with this email address.",
     "auth/wrong-password": "Incorrect password. Try again, or tap Forgot Password to set a new one.",
     "auth/email-already-in-use": "An account with this email already exists.",
-    "auth/weak-password": "Password must be at least 6 characters.",
+    "auth/weak-password": "Please choose a longer password (at least 8 characters).",
     "auth/invalid-email": "Please enter a valid email address.",
     "auth/too-many-requests": "Too many attempts. Please wait a few minutes and try again.",
     "auth/network-request-failed": "No internet connection. Please check your network.",
     "auth/invalid-credential": "Incorrect email or password. Check both, or use Forgot Password to set a new one.",
+    "auth/invalid-login-credentials": "Incorrect email or password. Check both, or use Forgot Password to set a new one.",
     "auth/missing-email": "Please enter your email address.",
     "auth/user-disabled": "This account has been disabled. Please contact support.",
   };
@@ -36,7 +37,7 @@ export async function registerUser(email, password, name) {
 
     // Create Firestore profile first, so a failed email below never leaves an account without one
     await setDoc(doc(db, "users", user.uid), {
-      name: name.trim(),
+      name: name.trim().slice(0, 100), // same limit as firestore.rules
       email: email.toLowerCase().trim(),
       isAdmin: false,
       isPremium: false,

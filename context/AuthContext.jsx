@@ -18,7 +18,6 @@ export function AuthProvider({ children }) {
     const unsubscribe = onAuthStateChanged(
       auth,
       (firebaseUser) => {
-        console.log("AUTH: state received, user =", firebaseUser ? firebaseUser.email : "none");
         clearTimeout(timer);
         setUser(firebaseUser);
         setLoading(false);

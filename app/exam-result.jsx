@@ -11,6 +11,7 @@ import { subjectLabel } from "../constants/examProfiles";
 import { Colors } from "../constants/colors";
 import { Fonts } from "../constants/fonts";
 import { focusRing, webPress, shadowSm } from "../components/ui/Cards";
+import Protected from "../components/ui/Protected";
 import MathText from "../components/exam/MathText";
 import { formatDuration } from "../components/exam/format";
 import { isSeriesId } from "../constants/testSeries";
@@ -173,7 +174,7 @@ export default function ExamResult() {
         ))}
       </View>
       {!review ? <ActivityIndicator color={Colors.primary} /> : (
-        <>
+        <Protected seed={String(id)}>
           {filtered.slice(0, shown).map((q) => (
             <ReviewItem key={q.id} q={q} />
           ))}
@@ -183,7 +184,7 @@ export default function ExamResult() {
               <Text style={st.moreText}>Show more ({filtered.length - shown} left)</Text>
             </Pressable>
           )}
-        </>
+        </Protected>
       )}
 
       <View style={{ flexDirection: "row", gap: 10, marginTop: 24, flexWrap: "wrap" }}>

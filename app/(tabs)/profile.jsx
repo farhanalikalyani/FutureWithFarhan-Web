@@ -81,10 +81,10 @@ export default function ProfileScreen() {
     try {
       await updateProfile(auth.currentUser, { displayName: editName.trim() });
       await updateDoc(doc(db, "users", user.uid), {
-        name: editName.trim(),
-        city: editCity.trim(),
-        educationLevel: editEducation.trim(),
-        dreamCareer: editDream.trim(),
+        name: editName.trim().slice(0, 100),
+        city: editCity.trim().slice(0, 100),
+        educationLevel: editEducation.trim().slice(0, 100),
+        dreamCareer: editDream.trim().slice(0, 200),
         updatedAt: new Date().toISOString(),
       });
       setShowEditProfile(false);
@@ -106,8 +106,8 @@ export default function ProfileScreen() {
       notify("Error", "New passwords do not match");
       return;
     }
-    if (newPassword.length < 6) {
-      notify("Error", "Password must be at least 6 characters");
+    if (newPassword.length < 8) {
+      notify("Error", "Password must be at least 8 characters");
       return;
     }
     setSavingPassword(true);
@@ -121,7 +121,7 @@ export default function ProfileScreen() {
       setConfirmNewPassword("");
       notify("Success", "Password changed successfully!");
     } catch (e) {
-      if (e.code === "auth/wrong-password") {
+      if (["auth/wrong-password", "auth/invalid-credential", "auth/invalid-login-credentials"].includes(e.code)) {
         notify("Error", "Current password is incorrect");
       } else {
         notify("Error", "Failed to change password");

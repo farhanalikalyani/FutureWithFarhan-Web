@@ -12,12 +12,15 @@ const {cached} = require("./cache");
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const {subjectKey, categoryTags, subjectLabel} = require("./subjects");
 const {recordStats} = require("./stats");
+const {checkDay} = require("../limits");
 const {recordProgress, recordMistakes} = require("./learning");
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 // Most questions one practice list can hold. Each one costs a database read when
 // the list is not in the cache, so this only guards against a runaway bank.
 const PRACTICE_MAX = 2000;
+// Questions sent in one reply, so nobody can take the whole bank in one request.
+const PAGE = 30;
 const PRACTICE_TAGS = ["ALL", "NET", "ECAT", "MDCAT", "NAT", "GAT", "FAST", "COMSATS", "CSS", "PPSC", "FPSC"];
 
 function fail(code, message, details) {
@@ -92,7 +95,17 @@ async function practiceList(db, uid, data) {
       .filter((d) => d.get("usage") !== "exam")
       .map((d) => publicQuestion(d.id, d.data()))
       .sort((a, b) => b.createdAt - a.createdAt));
-  return {questions};
+
+  const label = data && data.label ? String(data.label).slice(0, 60) : null;
+  const search = String((data && data.search) || "").trim().toLowerCase().slice(0, 80);
+  const from = Math.max(0, Math.floor(Number(data && data.from)) || 0);
+  const match = questions.filter((m) => (!label || m.subjectLabel === label) &&
+    (!search || [m.statement, m.subjectLabel, m.topic].some((t) => String(t).toLowerCase().includes(search))));
+  return {
+    questions: match.slice(from, from + PAGE), total: match.length,
+    next: from + PAGE < match.length ? from + PAGE : null,
+    subjects: Array.from(new Set(questions.map((m) => m.subjectLabel).filter(Boolean))),
+  };
 }
 
 // ── practiceCheck ────────────────────────────────────────────────────
@@ -102,13 +115,24 @@ async function practiceCheck(db, uid, data, now = Date.now()) {
   const answer = data && typeof data.answer === "string" ? data.answer.toUpperCase() : null;
   if (!id || !answer || !LETTERS.includes(answer)) throw fail("invalid-argument", "Choose an option.");
 
-  const [qSnap, kSnap] = await db.getAll(
-      db.collection("examQuestions").doc(id),
-      db.collection("examAnswerKeys").doc(id),
-  );
+  const [[qSnap, kSnap, user], open] = await Promise.all([
+    db.getAll(
+        db.collection("examQuestions").doc(id),
+        db.collection("examAnswerKeys").doc(id),
+        db.collection("users").doc(uid),
+    ),
+    db.collection("examSessions").where("userId", "==", uid).where("status", "==", "active")
+        .select("endsAt", "sectionQuestionIds").limit(10).get(),
+  ]);
+  checkDay(user, dayKey(now), "questions");
   if (!qSnap.exists || qSnap.get("status") !== "published" || qSnap.get("usage") === "exam") {
     throw fail("not-found", "This question is not available.");
   }
+  // Many questions are used in both practice and tests. Never give the answer to
+  // one that is in the student's own running test.
+  const inTest = open.docs.some((s) => now < s.get("endsAt").toMillis() &&
+    Object.values(s.get("sectionQuestionIds") || {}).some((ids) => ids.includes(id)));
+  if (inTest) throw fail("failed-precondition", "This question is in your running test. Submit the test first.");
   if (!kSnap.exists) throw fail("failed-precondition", "This question has no answer key yet.");
 
   const correctOption = String(kSnap.get("correct"));

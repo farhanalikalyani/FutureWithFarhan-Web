@@ -180,7 +180,7 @@ export default function ExamDetailScreen() {
   const data = EXAM_DETAILS[examName] || fallback(examName);
 
   const actions = [
-    { label: "Study Notes", desc: "Download & read notes", icon: "document-text-outline", color: Colors.primary, route: "/notes" },
+    { label: "Study Notes", desc: "Read notes and formulas", icon: "document-text-outline", color: Colors.primary, route: "/notes" },
     { label: "Practice MCQs", desc: "Instant explanations", icon: "help-circle-outline", color: "#8B5CF6", route: "/mcqs" },
     { label: "Past Papers", desc: "Previous years' papers", icon: "archive-outline", color: Colors.success, route: "/papers" },
     { label: "Mock Tests", desc: "Timed exam simulator", icon: "clipboard-outline", color: Colors.orange, route: "/mocktests" },

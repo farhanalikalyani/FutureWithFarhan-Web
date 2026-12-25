@@ -9,6 +9,7 @@ import { useAuth } from "../../context/AuthContext";
 import { getMistakes, reviewMistake, removeMistake } from "../../firebase/learning";
 import { examErrorMessage } from "../../firebase/exam";
 import { subjectLabel } from "../../constants/examProfiles";
+import Protected from "../../components/ui/Protected";
 import MathText from "../../components/exam/MathText";
 import { RefreshableScrollView } from "../../components/ui/PullToRefresh";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -147,7 +148,7 @@ export default function MistakesScreen() {
               <EmptyState icon="trophy-outline" title="No cleared questions yet" subtitle="Re-try a question and answer it right to clear it." />
             )
           ) : (
-            shown.map((m) => {
+            <Protected seed={view} style={{ display: "flex", flexDirection: "column", gap: 14 }}>{shown.map((m) => {
               const res = checked[m.id];
               const mine = picked[m.id];
               const reviewing = view === "open";
@@ -231,7 +232,7 @@ export default function MistakesScreen() {
                   </View>
                 </Card>
               );
-            })
+            })}</Protected>
           )}
         </View>
       </RefreshableScrollView>
@@ -250,10 +251,10 @@ const styles = StyleSheet.create({
   optionRight: { borderColor: Colors.success, backgroundColor: Colors.success + "14" },
   optionWrong: { borderColor: Colors.error, backgroundColor: Colors.error + "12" },
   optionId: { fontFamily: Fonts.bold, color: Colors.textSecondary, width: 18 },
-  optionText: { fontSize: Fonts.sizes.sm, color: Colors.textPrimary, lineHeight: 20 },
+  optionText: { fontFamily: Fonts.regular, fontSize: Fonts.sizes.sm, color: Colors.textPrimary, lineHeight: 20 },
   explain: { marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: Colors.background, gap: 6 },
   verdict: { fontFamily: Fonts.bold, fontSize: Fonts.sizes.sm },
-  explainText: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, lineHeight: 20 },
+  explainText: { fontFamily: Fonts.regular, fontSize: Fonts.sizes.sm, color: Colors.textSecondary, lineHeight: 20 },
   primary: { backgroundColor: Colors.primary, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10, minWidth: 120, alignItems: "center" },
   primaryText: { color: "#FFFFFF", fontFamily: Fonts.semiBold, fontSize: Fonts.sizes.sm },
   ghost: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: Colors.border },

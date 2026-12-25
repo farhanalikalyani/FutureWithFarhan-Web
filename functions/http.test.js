@@ -8,7 +8,12 @@ const auth = {verifyIdToken: async (t) => {
   if (t !== "good") throw new Error("bad token");
   return {uid: "u1"};
 }};
-const db = {}; // no call below may reach the database
+// Every read fails: no call below may get anything from the database.
+const down = async () => {
+  throw new Error("collection was reached");
+};
+const chain = {where: () => chain, limit: () => chain, doc: () => chain, get: down};
+const db = {collection: () => chain, getAll: down};
 const send = (over = {}) => handle({db, auth}, {
   method: "POST", name: "examStart", origin: SITE, authorization: "Bearer good", body: "{\"data\":{}}", ...over,
 });
@@ -46,7 +51,7 @@ test("a handler's own message reaches the student, an unexpected error does not"
   assert.strictEqual(status(await send()), "INVALID_ARGUMENT"); // examStart without an exam
   const log = console.error;
   console.error = () => {};
-  const r = await send({body: "{\"data\":{\"profileId\":\"a\",\"variantId\":\"b\"}}"}); // db is empty, so this throws
+  const r = await send({body: "{\"data\":{\"profileId\":\"a\",\"variantId\":\"b\"}}"}); // every read fails
   console.error = log;
   assert.strictEqual(status(r), "INTERNAL");
   assert.ok(!/collection/.test(r.body), "internal detail leaked");

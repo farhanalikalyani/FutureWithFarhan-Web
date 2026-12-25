@@ -210,7 +210,7 @@ export default function useExamSession(sessionId, { onFinished } = {}) {
     if (!session) return undefined;
     const id = setInterval(resync, RESYNC_MS);
     const onVisible = () => { if (typeof document !== "undefined" && document.visibilityState === "visible") resync(); };
-    const onOnline = () => { setSaveState("saving"); flush(); resync(); };
+    const onOnline = () => { flush(); resync(); }; // flush shows "saving" only if something is waiting
     if (Platform.OS === "web" && typeof document !== "undefined") {
       document.addEventListener("visibilitychange", onVisible);
       window.addEventListener("online", onOnline);

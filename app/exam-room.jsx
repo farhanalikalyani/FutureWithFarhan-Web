@@ -13,6 +13,7 @@ import OmrLayout from "../components/exam/OmrLayout";
 import { X, Btn, Dialog, SummaryTable, Banner } from "../components/exam/ExamKit";
 import { formatClock } from "../components/exam/useExamSession";
 import { useEffect } from "react";
+import Protected from "../components/ui/Protected";
 
 export default function ExamRoom() {
   const { session: sessionId } = useLocalSearchParams();
@@ -87,13 +88,15 @@ function Room({ sessionId, user }) {
   return (
     <View style={{ flex: 1 }}>
       <Banner notice={exam.notice} onClose={exam.dismissNotice} />
-      {layout === "fast" ? (
-        <FastLayout {...props} onShowInstructions={() => setInstructionsOpen(true)} />
-      ) : layout === "omr" ? (
-        <OmrLayout {...props} />
-      ) : (
-        <CbtLayout {...props} />
-      )}
+      <Protected seed={sessionId} style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
+        {layout === "fast" ? (
+          <FastLayout {...props} onShowInstructions={() => setInstructionsOpen(true)} />
+        ) : layout === "omr" ? (
+          <OmrLayout {...props} />
+        ) : (
+          <CbtLayout {...props} />
+        )}
+      </Protected>
 
       {/* Final submission */}
       <Dialog

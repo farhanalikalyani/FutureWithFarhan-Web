@@ -12,7 +12,7 @@ import { notify, confirmAction } from "../../utils/notify";
 const CATEGORIES = ["NET", "MDCAT", "ECAT", "FAST", "NTS", "CSS", "PPSC", "FPSC", "General"];
 const SUBJECTS = ["Biology", "Chemistry", "Physics", "Mathematics", "English", "Computer Science", "Statistics", "Logical Reasoning", "Commerce", "Islamiyat", "General Knowledge", "Current Affairs", "Pakistan Studies", "Urdu", "Test Strategy"];
 
-const emptyForm = { title: "", fileURL: "", category: "MDCAT", subject: "Biology", description: "", pages: "", fileSize: "", content: "" };
+const emptyForm = { title: "", fileURL: "", category: "MDCAT", subject: "Biology", description: "", pages: "", fileSize: "", content: "", access: "free" };
 
 export default function AdminNotes() {
   const router = useRouter();
@@ -36,7 +36,7 @@ export default function AdminNotes() {
   }
 
   async function handleSave() {
-    if (!form.title || !(form.fileURL || form.content)) { notify("Error", "A title is required, and either note text or a URL"); return; }
+    if (!form.title || !form.content) { notify("Error", "A title and note text are required"); return; }
     setSaving(true);
     try {
       if (editingId) {
@@ -73,7 +73,7 @@ export default function AdminNotes() {
   }
 
   function openEdit(note) {
-    setForm({ title: note.title || "", fileURL: note.fileURL || "", category: note.category || "MDCAT", subject: note.subject || "Biology", description: note.description || "", pages: note.pages || "", fileSize: note.fileSize || "", content: note.content || "" });
+    setForm({ title: note.title || "", fileURL: note.fileURL || "", category: note.category || "MDCAT", subject: note.subject || "Biology", description: note.description || "", pages: note.pages || "", fileSize: note.fileSize || "", content: note.content || "", access: note.access || "free" });
     setEditingId(note.id);
     setShowModal(true);
   }
@@ -152,11 +152,20 @@ export default function AdminNotes() {
               <Text style={styles.label}>Title *</Text>
               <TextInput style={styles.input} placeholder="Note title" value={form.title} onChangeText={v => setForm(p => ({ ...p, title: v }))} />
 
-              <Text style={styles.label}>PDF/Drive URL (optional when the note has text)</Text>
+              <Text style={styles.label}>PDF/Drive URL (for admins only, students never see it)</Text>
               <TextInput style={styles.input} placeholder="https://drive.google.com/..." value={form.fileURL} onChangeText={v => setForm(p => ({ ...p, fileURL: v }))} autoCapitalize="none" />
 
               <Text style={styles.label}>Note text (read on the site)</Text>
               <TextInput style={[styles.input, { height: 160 }]} multiline placeholder={"## Heading\n- point\n**bold**  $x^2$"} value={form.content} onChangeText={v => setForm(p => ({ ...p, content: v }))} />
+
+              <Text style={styles.label}>Who can open it</Text>
+              <View style={{ flexDirection: "row", marginBottom: 12 }}>
+                {[["free", "Everyone (free)"], ["premium", "Premium only"]].map(([v, label]) => (
+                  <TouchableOpacity key={v} style={[styles.chip, form.access === v && styles.chipActive]} onPress={() => setForm(p => ({ ...p, access: v }))}>
+                    <Text style={[styles.chipText, form.access === v && styles.chipTextActive]}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
 
               <Text style={styles.label}>Category</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>

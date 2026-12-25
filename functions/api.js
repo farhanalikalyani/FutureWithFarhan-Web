@@ -3,13 +3,20 @@
 // HTTP host, such as Netlify (http.js).
 const exam = require("./exam/handlers");
 const practice = require("./exam/practice");
+const content = require("./content");
+const {checkRate, logLimit} = require("./limits");
 
 const ROUTES = {
   // Exam Simulator: the server owns the clock and the answer keys.
+  examPrepare: exam.prepareExam,
   examStart: exam.startExam,
   examSync: exam.syncExam,
   examAdvanceSection: exam.advanceSection,
   examSubmit: exam.submitExam,
+  // Notes and past papers, after an access check.
+  notesList: content.notesList,
+  noteOpen: content.noteOpen,
+  papersList: content.papersList,
   // MCQ practice from the same bank, answers checked on the server.
   practiceList: practice.practiceList,
   practiceCheck: practice.practiceCheck,
@@ -31,6 +38,12 @@ const HTTP_STATUS = {
 async function run(db, name, uid, data) {
   if (!uid) throw Object.assign(new Error("Please sign in to take a test."), {code: "unauthenticated"});
   try {
+    try {
+      checkRate(name, uid);
+    } catch (e) {
+      await logLimit(db, name, uid);
+      throw e;
+    }
     return await ROUTES[name](db, uid, data || {}, Date.now());
   } catch (e) {
     if (Object.hasOwn(HTTP_STATUS, e.code) && e.code !== "internal") throw e;

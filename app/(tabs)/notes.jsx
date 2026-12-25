@@ -1,13 +1,11 @@
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, TextInput, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Platform } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
-import { logOpen } from "../../utils/activityLog";
 import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
-import { collection, getDocs, query, orderBy } from "firebase/firestore";
-import { db } from "../../firebase/config";
+import { getNotesList } from "../../firebase/content";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
@@ -33,12 +31,10 @@ export default function NotesScreen() {
   async function loadNotes() {
     setLoading(true);
     try {
-      const snapshot = await getDocs(query(collection(db, "notes"), orderBy("createdAt", "desc")));
-      setNotes(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
-      if (user) {
-        const bms = await getUserBookmarks(user.uid, "note").catch(() => []);
-        setSavedIds(new Set(bms.map((b) => b.itemId)));
-      }
+      if (!user) return;
+      const [list, bms] = await Promise.all([getNotesList(), getUserBookmarks(user.uid, "note").catch(() => [])]);
+      setNotes(list);
+      setSavedIds(new Set(bms.map((b) => b.itemId)));
     } catch (e) {
       console.log("Notes error:", e);
     } finally {
@@ -74,7 +70,7 @@ export default function NotesScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 28 }]}>
         <View style={styles.inner}>
           <Text style={styles.headerTitle} accessibilityRole="header">Study Notes</Text>
-          <Text style={styles.headerSubtitle}>Read notes here or save them as PDF, for all exams</Text>
+          <Text style={styles.headerSubtitle}>Short notes, formulas and tricks for every exam</Text>
         </View>
       </View>
 
@@ -141,16 +137,9 @@ export default function NotesScreen() {
                   focused && focusRing,
                   webPress,
                 ]}
-                onPress={() => {
-                  if (note.content) {
-                    router.push({ pathname: "/note", params: { id: note.id } });
-                  } else if (note.fileURL) {
-                    logOpen(user ? user.uid : null, { route: "notes", title: note.title, subject: note.subject, url: note.fileURL });
-                    Linking.openURL(note.fileURL);
-                  }
-                }}
+                onPress={() => router.push({ pathname: "/note", params: { id: note.id } })}
                 accessibilityRole="button"
-                accessibilityLabel={(note.content ? "Read " : "Download ") + note.title}
+                accessibilityLabel={"Read " + note.title + (note.premium ? " (premium)" : "")}
               >
                 <View style={styles.noteLeft}>
                   <View style={styles.noteIcon}>
@@ -167,10 +156,10 @@ export default function NotesScreen() {
                           <Text style={styles.noteTag}>{note.pages} pages</Text>
                         </View>
                       ) : null}
-                      {note.fileSize ? (
+                      {note.premium ? (
                         <View style={styles.tagItem}>
-                          <Ionicons name="save-outline" size={12} color={Colors.textMuted} />
-                          <Text style={styles.noteTag}>{note.fileSize}</Text>
+                          <Ionicons name="lock-closed-outline" size={12} color={Colors.textMuted} />
+                          <Text style={styles.noteTag}>Premium</Text>
                         </View>
                       ) : null}
                     </View>
@@ -186,7 +175,7 @@ export default function NotesScreen() {
                     <Ionicons name={isSaved ? "bookmark" : "bookmark-outline"} size={19} color={isSaved ? Colors.orange : Colors.textMuted} />
                   </Pressable>
                   <View style={styles.downloadBtn}>
-                    <Ionicons name={note.content ? "book-outline" : "download-outline"} size={18} color="#FFFFFF" />
+                    <Ionicons name={note.premium ? "lock-closed-outline" : "book-outline"} size={18} color="#FFFFFF" />
                   </View>
                 </View>
               </Pressable>

@@ -1,11 +1,13 @@
 // Netlify host for the server calls in ../../api.js.
 // Settings (Netlify > Project configuration > Environment variables):
 //   FIREBASE_SERVICE_ACCOUNT  the service account JSON file, base64 encoded. Secret.
-//   FWF_CACHE_SECONDS         how long question lists stay in memory, e.g. 300
+//   FWF_CACHE_SECONDS         how long questions, notes and papers stay in memory: 300 unless set, 0 turns it off
 import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import http from "../../http.js";
+
+process.env.FWF_CACHE_SECONDS ??= "300";
 
 let context;
 function getContext() {

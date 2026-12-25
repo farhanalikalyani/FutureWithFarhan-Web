@@ -19,7 +19,7 @@ export default function ContinueLearning({ visits, lastResult, lastResource, loa
   const hasAnything = recent.length > 0 || !!lastResult || !!res;
 
   function resume() {
-    if (res.url) Linking.openURL(res.url);
+    if (res.url && res.route === "videos") Linking.openURL(res.url);
     else onOpen("/" + res.route);
   }
 

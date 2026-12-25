@@ -11,11 +11,12 @@ import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signOut } from "firebase/auth";
 import {
   getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, addDoc, collection,
-  increment, serverTimestamp, deleteDoc,
+  increment, serverTimestamp, deleteDoc, getDocs,
 } from "firebase/firestore";
 import { getFunctions, connectFunctionsEmulator, httpsCallable, httpsCallableFromURL } from "firebase/functions";
 
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
 const PROJECT = "demo-fwf";
 const require = createRequire(new URL("../functions/package.json", import.meta.url));
 const { initializeApp: adminInit } = require("firebase-admin/app");
@@ -56,6 +57,7 @@ function client(name) {
     app, auth, db,
     practiceList: fn("practiceList"), practiceCheck: fn("practiceCheck"), migrate: fn("migrateLegacyMcqs"),
     logOpen: fn("logOpen"), reviewMistake: fn("reviewMistake"),
+    notesList: fn("notesList"), noteOpen: fn("noteOpen"), papersList: fn("papersList"), examPrepare: fn("examPrepare"), examStart: fn("examStart"), examSubmit: fn("examSubmit"),
   };
 }
 async function signUp(c, who, extra = {}) {
@@ -75,6 +77,8 @@ async function main() {
   const bobUid = await signUp(bob, "bob");
   const adminUid = await signUp(admin, "admin");
   await root.doc("users/" + adminUid).update({ isAdmin: true });
+  await require("firebase-admin/auth").getAuth().updateUser(adminUid, { emailVerified: true });
+  await admin.auth.currentUser.getIdToken(true);
 
   console.log("\nUser roles");
   const eve = client("eve");
@@ -268,6 +272,53 @@ async function main() {
   await rejects("a draft's answer cannot be revealed", "not-found", () => alice.practiceCheck({ id: id2, answer: "A" }));
   await rejects("an invalid option is refused", "invalid-argument", () => alice.practiceCheck({ id: id1, answer: "Z" }));
   await rejects("signed-out users cannot list practice questions", "unauthenticated", () => anon.practiceList({}));
+
+  console.log("\nNotes, past papers and premium content");
+  const [freeId, paidId, paperId, draftQ] = ["free-", "paid-", "paper-", "draftq-"].map((x) => x + run);
+  await check("an admin adds notes and a paper", async () => {
+    await setDoc(doc(admin.db, "notes", freeId), { title: "Free note", subject: "Physics", content: "FREE-TEXT", fileURL: "https://drive.google.com/secret", createdAt: serverTimestamp() });
+    await setDoc(doc(admin.db, "notes", paidId), { title: "Paid note", subject: "Physics", content: "PAID-TEXT", access: "premium", createdAt: serverTimestamp() });
+    await setDoc(doc(admin.db, "examQuestions", draftQ), { status: "draft", statement: "DRAFT-TEXT", subject: "biology", topic: "T", options: [{ id: "A", text: "1" }, { id: "B", text: "2" }], exams: ["SERIES"] });
+    await setDoc(doc(admin.db, "pastPapers", paperId), { title: "Paid paper", category: "NET", access: "premium", fileURL: "https://drive.google.com/secret", createdAt: serverTimestamp(), online: { profileId: "test-" + run, variantId: "v", sections: [{ id: "s", ids: [draftQ, id1] }] } });
+    await setDoc(doc(admin.db, "examProfiles", "test-" + run), { enabled: true, name: "T", exam: "T", navigation: { mode: "free" }, marksPerQuestion: 1, variants: [{ id: "v", name: "V", durationMinutes: 10, sections: [{ id: "s", name: "S", subjects: ["biology"], count: 2 }] }] });
+  });
+  await denied("a student cannot read a note straight from the database", () => getDoc(doc(bob.db, "notes", freeId)));
+  await denied("a student cannot list the notes collection", () => getDocs(collection(bob.db, "notes")));
+  await denied("a student cannot read a paper straight from the database", () => getDoc(doc(bob.db, "pastPapers", paperId)));
+  await denied("a student cannot read a question or its answer", async () => {
+    await getDoc(doc(bob.db, "examQuestions", id1)).then(() => { throw new Error("question was readable"); }, (e) => { if (!/permission/i.test(e.code)) throw e; });
+    await getDoc(doc(bob.db, "examAnswerKeys", id1));
+  });
+  await denied("a student cannot add themself to a paid batch", () => updateDoc(doc(bob.db, "users", bobUid), { batches: ["net-2027"] }));
+  await denied("a student cannot read the security log", () => getDocs(collection(bob.db, "securityLog")));
+  await check("the lists carry no text and no file link", async () => {
+    const text = JSON.stringify([await bob.notesList({}), await bob.papersList({})]);
+    assert(text.includes("Free note") && !/FREE-TEXT|PAID-TEXT|drive\.google|sections/.test(text), "something leaked");
+  });
+  await check("a free student opens a free note", async () => {
+    const r = await bob.noteOpen({ id: freeId });
+    assert(r.note.content === "FREE-TEXT" && !JSON.stringify(r).includes("drive.google"), JSON.stringify(r));
+  });
+  await rejects("a free student cannot open a premium note by its id", "permission-denied", () => bob.noteOpen({ id: paidId }));
+  await rejects("a free student cannot prepare a premium paper", "permission-denied", () => bob.examPrepare({ paperId }));
+  await rejects("a free student cannot start a premium paper", "permission-denied", () => bob.examStart({ paperId }));
+  await check("a premium student opens the premium note", async () => {
+    assert((await alice.noteOpen({ id: paidId })).note.content === "PAID-TEXT", "no text");
+  });
+  await check("preparing a paper sends no questions; starting it sends no answers and no drafts", async () => {
+    assert(!/statement|questions"/.test(JSON.stringify((await alice.examPrepare({ paperId })).paper)), "questions sent early");
+    const r = await alice.examStart({ paperId });
+    const text = JSON.stringify(r);
+    assert(r.session.questions.length === 1 && !/DRAFT-TEXT|"correct|explanation/.test(text), text.slice(0, 300));
+  });
+  await rejects("practice does not give the answer to a question in the running test", "failed-precondition", () =>
+    alice.practiceCheck({ id: id1, answer: "A" }));
+  await check("the test is handed in", async () => {
+    const [open] = (await root.collection("examSessions").where("userId", "==", aliceUid).where("status", "==", "active").get()).docs;
+    await alice.examSubmit({ sessionId: open.id });
+  });
+  await rejects("signed-out visitors cannot list notes", "unauthenticated", () => anon.notesList({}));
+  await rejects("signed-out visitors cannot open a note", "unauthenticated", () => anon.noteOpen({ id: freeId }));
 
   console.log("\nMistake notebook and topic progress");
   await check("the wrong answer went into the notebook and the right one cleared it", async () => {

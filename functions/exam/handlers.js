@@ -11,12 +11,14 @@
 //   examResults/{id}/detail/review   per-question review, written only here
 
 const crypto = require("crypto");
-const {cached, clearCache} = require("./cache");
+const {cached, cachedDocs, clearCache} = require("./cache");
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const engine = require("./engine");
-const {activityPatch} = require("./practice");
+const {activityPatch, dayKey} = require("./practice");
+const {checkDay} = require("../limits");
 const {subjectLabel} = require("./subjects");
 const {recordStats} = require("./stats");
+const {requireAccess, checkAccess} = require("../content");
 const {recordProgress, recordMistakes} = require("./learning");
 
 const ACTIVE = "active";
@@ -56,7 +58,7 @@ function sessionTiming(data) {
 // each section, never the answers:
 //   online: {profileId, variantId, sections: [{id, ids: [questionId, ...]}]}
 async function loadPaper(db, paperId) {
-  const snap = /^[\w-]{1,60}$/.test(paperId) ? await db.collection("pastPapers").doc(paperId).get() : null;
+  const [snap] = /^[\w-]{1,60}$/.test(paperId) ? await cachedDocs(db, "pastPapers", [paperId]) : [];
   const online = snap && snap.exists ? snap.get("online") : null;
   if (!online || !Array.isArray(online.sections)) throw fail("not-found", "This paper cannot be taken online.");
   const used = new Set();
@@ -65,8 +67,41 @@ async function loadPaper(db, paperId) {
     ids[s.id] = (s.ids || []).filter((id) => str(id) && !used.has(id) && used.add(id)).slice(0, 300);
   });
   const title = str(snap.get("title"), 200) || "Practice paper";
-  return {id: paperId, title, profileId: online.profileId, variantId: online.variantId, ids};
+  return {
+    id: paperId, title, profileId: online.profileId, variantId: online.variantId, ids,
+    access: snap.get("access") || "free", batches: snap.get("batches") || [],
+  };
 }
+
+const paperQuestionIds = (paper) => Object.values(paper.ids).flat();
+
+// The instructions page calls this. It returns what that page shows, and gets the
+// server ready (paper, exam rules and questions in memory) while the student
+// reads. Questions are never sent before the test starts: a student could
+// otherwise read the paper with no timer running.
+async function prepareExam(db, uid, data) {
+  const paper = data && data.paperId ? await loadPaper(db, String(data.paperId)) : null;
+  const profileId = str(paper ? paper.profileId : data && data.profileId, 60);
+  if (!profileId) throw fail("invalid-argument", "Choose an exam.");
+  const [[profileSnap]] = await Promise.all([
+    cachedDocs(db, "examProfiles", [profileId]),
+    paper ? requireAccess(db, uid, paper) : null,
+    paper ? cachedDocs(db, "examQuestions", paperQuestionIds(paper)) : null,
+  ]);
+  if (!profileSnap.exists || !profileSnap.get("enabled")) throw fail("not-found", "This exam is not available.");
+  const profile = profileSnap.data();
+  if (!paper) {
+    const variant = (profile.variants || []).find((v) => v.id === data.variantId);
+    const subjects = new Set(((variant && variant.sections) || []).flatMap((s) => s.subjects || []));
+    await Promise.all([...subjects].map((s) => loadPool(db, [s], profileTags(profile))));
+  }
+  return {
+    profile: {...profile, id: profileId},
+    paper: paper && {id: paper.id, title: paper.title, profileId, variantId: paper.variantId},
+  };
+}
+
+const profileTags = (profile) => Array.from(new Set([...(profile.questionTags || []), "ALL"])).slice(0, 10);
 
 async function startExam(db, uid, data, now = Date.now()) {
   const paper = data && data.paperId ? await loadPaper(db, String(data.paperId)) : null;
@@ -76,7 +111,15 @@ async function startExam(db, uid, data, now = Date.now()) {
   if (!profileId || !variantId) throw fail("invalid-argument", "Choose an exam and a paper.");
   if (!["full", "subject", "topic"].includes(mode)) throw fail("invalid-argument", "Unknown test mode.");
 
-  const profileSnap = await db.collection("examProfiles").doc(profileId).get();
+  // Each trip to the database takes about a quarter of a second, so everything
+  // that does not depend on something else is read at the same time.
+  const [[profileSnap], open, user] = await Promise.all([
+    cachedDocs(db, "examProfiles", [profileId]),
+    db.collection("examSessions").where("userId", "==", uid).where("status", "==", ACTIVE).limit(10).get(),
+    db.collection("users").doc(uid).get(),
+    paper ? cachedDocs(db, "examQuestions", paperQuestionIds(paper)) : null,
+  ]);
+  if (paper) checkAccess(user, paper);
   if (!profileSnap.exists) throw fail("not-found", "This exam is not available.");
   const profile = profileSnap.data();
   if (!profile.enabled) throw fail("failed-precondition", "This exam is switched off at the moment.");
@@ -84,8 +127,6 @@ async function startExam(db, uid, data, now = Date.now()) {
   if (!variant || variant.enabled === false) throw fail("not-found", "This paper is not available.");
 
   // One attempt at a time. Attempts whose time has run out are closed now.
-  const open = await db.collection("examSessions")
-      .where("userId", "==", uid).where("status", "==", ACTIVE).limit(10).get();
   for (const doc of open.docs) {
     const t = engine.catchUp(sessionTiming(doc.data()), now);
     if (t.expired) {
@@ -96,6 +137,9 @@ async function startExam(db, uid, data, now = Date.now()) {
           {activeSessionId: doc.id});
     }
   }
+
+  // A finished or expired test counts as one, so this also covers abandoned ones.
+  checkDay(user, dayKey(now), "tests");
 
   let plan;
   try {
@@ -109,9 +153,9 @@ async function startExam(db, uid, data, now = Date.now()) {
     throw fail(e.code || "invalid-argument", e.message);
   }
 
-  const tags = Array.from(new Set([...(profile.questionTags || []), "ALL"])).slice(0, 10);
+  const tags = profileTags(profile);
   const live = (d) => d.exists && d.get("status") === "published";
-  const readQuestions = (ids) => ids.length ? db.getAll(...ids.map((id) => db.collection("examQuestions").doc(id))) : [];
+  const readQuestions = (ids) => cachedDocs(db, "examQuestions", ids);
   // A fixed paper: the same questions in the same order for everyone. A question
   // that has been withdrawn since is left out.
   const pickPaper = async () => {
@@ -180,7 +224,7 @@ async function startExam(db, uid, data, now = Date.now()) {
   const endsAt = sectional ? engine.catchUp({sectional, sections, currentSection: 0, sectionEndsAtMs: firstEnd}, now).endsAtMs : firstEnd;
 
   const ref = db.collection("examSessions").doc();
-  await ref.create({
+  const session = {
     userId: uid,
     status: ACTIVE,
     profileId,
@@ -216,8 +260,10 @@ async function startExam(db, uid, data, now = Date.now()) {
     current: 0,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
-  });
-  return {sessionId: ref.id, serverNow: now};
+  };
+  await ref.create(session);
+  // The whole session goes back, so the exam opens without a second call.
+  return {sessionId: ref.id, serverNow: now, session: {...publicSession(ref.id, session), createdAt: now, updatedAt: now}};
 }
 
 async function loadPool(db, subjects, tags) {
@@ -417,4 +463,4 @@ async function finalise(db, uid, sessionId, reason, now) {
   return id;
 }
 
-module.exports = {startExam, syncExam, advanceSection, submitExam, finalise, publicSession};
+module.exports = {prepareExam, startExam, syncExam, advanceSection, submitExam, finalise, publicSession};

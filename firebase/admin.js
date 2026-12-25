@@ -25,6 +25,9 @@ export async function getAllUsers() {
 export async function updateUserRole(uid, isAdmin) {
   await updateDoc(doc(db, "users", uid), { isAdmin });
 }
+export async function setUserPremium(uid, isPremium) {
+  await updateDoc(doc(db, "users", uid), { isPremium });
+}
 export async function deleteUserDoc(uid) {
   await deleteDoc(doc(db, "users", uid));
 }

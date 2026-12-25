@@ -6,8 +6,11 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // An admin must also have a verified email address, so an account made with
+    // an address nobody controls can never act as one.
     function isAdmin() {
       return isAuthenticated() &&
+        request.auth.token.email_verified == true &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
@@ -18,7 +21,22 @@ service cloud.firestore {
     // Fields a student may not set on their own profile: roles (admins only)
     // and progress (written only by Cloud Functions, so it cannot be inflated).
     function privilegedUserFields() {
-      return ['isAdmin', 'isPremium', 'xp', 'streak', 'testsCompleted', 'activity'];
+      return ['isAdmin', 'isPremium', 'batches', 'xp', 'streak', 'testsCompleted', 'activity'];
+    }
+
+    // The profile fields the app lets a student edit, with size limits. A changed
+    // email or "email verified" flag must match the sign-in account itself.
+    function ownProfileEdit(d, changed) {
+      return changed.hasOnly(['name', 'email', 'emailVerified', 'city', 'educationLevel', 'dreamCareer',
+          'updatedAt', 'dailyGoal', 'schedule', 'eligibility', 'examPlan'])
+        && (!changed.hasAny(['email']) || d.email == request.auth.token.email)
+        && (!changed.hasAny(['emailVerified']) || d.emailVerified == request.auth.token.email_verified)
+        && shortText(d, 'name', 100) && shortText(d, 'city', 100)
+        && shortText(d, 'educationLevel', 100) && shortText(d, 'dreamCareer', 200)
+        && (!changed.hasAny(['schedule']) || (d.schedule is list && d.schedule.size() <= 300));
+    }
+    function shortText(d, field, max) {
+      return !(field in d) || (d[field] is string && d[field].size() <= max);
     }
 
     // Users — students read/update own profile but cannot grant themselves
@@ -31,9 +49,12 @@ service cloud.firestore {
         request.resource.data.get('xp', 0) == 0 &&
         request.resource.data.get('streak', 0) == 0 &&
         request.resource.data.get('testsCompleted', 0) == 0 &&
-        !('activity' in request.resource.data);
+        !('activity' in request.resource.data) &&
+        !('batches' in request.resource.data) &&
+        ownProfileEdit(request.resource.data,
+          request.resource.data.keys().toSet().difference((privilegedUserFields().concat(['createdAt'])).toSet()));
       allow update: if (isOwner(userId) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedUserFields())) || isAdmin();
+        ownProfileEdit(request.resource.data, request.resource.data.diff(resource.data).affectedKeys())) || isAdmin();
       allow delete: if isAdmin();
 
       // Learning records written by Cloud Functions (functions/exam/learning.js).
@@ -48,15 +69,21 @@ service cloud.firestore {
       }
     }
 
-    // Educational content — read by any authenticated user, write by admin only
+    // Notes and past papers — admins only. Students get lists without the text
+    // or file links, and one note at a time, from the server after an access
+    // check (functions/content.js).
     match /notes/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow read, write: if isAdmin();
     }
 
     match /pastPapers/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow read, write: if isAdmin();
+    }
+
+    // Students who went over a limit (functions/limit.js).
+    match /securityLog/{docId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if false;
     }
 
     // Old MCQ bank. Its questions now live in examQuestions with the answers in
@@ -129,10 +156,17 @@ service cloud.firestore {
     }
 
     // Bookmarks — students only access their own saved items
+    function validBookmark(d) {
+      return d.userId == request.auth.uid
+        && d.keys().hasOnly(['userId', 'itemId', 'type', 'title', 'category', 'createdAt'])
+        && shortText(d, 'itemId', 200) && shortText(d, 'type', 40)
+        && shortText(d, 'title', 500) && shortText(d, 'category', 200);
+    }
     match /bookmarks/{docId} {
       allow read, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && validBookmark(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid
+        && validBookmark(request.resource.data);
     }
 
     // Community — signed-in users post as themselves. The author (or an

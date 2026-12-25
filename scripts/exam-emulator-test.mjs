@@ -18,6 +18,7 @@ import { DEFAULT_PROFILES } from "../constants/examProfiles.js";
 import { SAMPLE_QUESTIONS } from "../constants/sampleExamQuestions.js";
 
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
 const PROJECT = "demo-fwf";
 const require = createRequire(new URL("../functions/package.json", import.meta.url));
 const { initializeApp: adminInit } = require("firebase-admin/app");
@@ -69,6 +70,8 @@ async function main() {
   const aliceUid = await signUp(alice, "alice@fwf.test");
   await signUp(bob, "bob@fwf.test");
   await root.doc("users/" + adminUid).update({ isAdmin: true });
+  await require("firebase-admin/auth").getAuth().updateUser(adminUid, { emailVerified: true });
+  await admin.auth.currentUser.getIdToken(true);
 
   console.log("\nAdmin setup (through security rules)");
   await denied("a student cannot make themself admin", () => updateDoc(doc(alice.db, "users", aliceUid), { isAdmin: true }));
@@ -287,15 +290,15 @@ async function main() {
   });
   await check("NAT-ICS and COMSATS papers start", async () => {
     for (const [p, v] of [["nts-nat", "ics"], ["comsats-nat", "im"]]) {
-      const r = await alice.start({ profileId: p, variantId: v, mode: "full" });
-      await alice.submit({ sessionId: r.sessionId });
+      const r = await bob.start({ profileId: p, variantId: v, mode: "full" });
+      await bob.submit({ sessionId: r.sessionId });
     }
   });
   await check("CSS and PPSC practice sets start, with scoring marked unverified", async () => {
     for (const p of ["css-practice", "ppsc-practice"]) {
-      const r = await alice.start({ profileId: p, variantId: "set30", mode: "full" });
-      const { resultId: rid } = await alice.submit({ sessionId: r.sessionId });
-      const res = (await getDoc(doc(alice.db, "examResults", rid))).data();
+      const r = await bob.start({ profileId: p, variantId: "set30", mode: "full" });
+      const { resultId: rid } = await bob.submit({ sessionId: r.sessionId });
+      const res = (await getDoc(doc(bob.db, "examResults", rid))).data();
       assert(res.scoringVerified === false, p + " claims verified scoring");
     }
   });

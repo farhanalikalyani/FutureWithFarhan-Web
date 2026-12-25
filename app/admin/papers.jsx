@@ -10,7 +10,7 @@ import { Fonts } from "../../constants/fonts";
 import { notify, confirmAction } from "../../utils/notify";
 
 const CATEGORIES = ["NET", "MDCAT", "ECAT", "FAST", "NTS", "CSS", "PPSC", "FPSC", "General"];
-const emptyForm = { title: "", fileURL: "", category: "MDCAT", year: new Date().getFullYear().toString(), description: "" };
+const emptyForm = { title: "", fileURL: "", category: "MDCAT", year: new Date().getFullYear().toString(), description: "", access: "free" };
 
 export default function AdminPapers() {
   const router = useRouter();
@@ -32,8 +32,8 @@ export default function AdminPapers() {
   }
 
   async function handleSave() {
-    if (!form.title || !form.fileURL) {
-      notify("Error", "Title and URL are required");
+    if (!form.title) {
+      notify("Error", "A title is required");
       return;
     }
     setSaving(true);
@@ -120,7 +120,7 @@ export default function AdminPapers() {
               </View>
               <View style={styles.itemActions}>
                 <TouchableOpacity style={styles.editBtn} onPress={() => {
-                  setForm({ title: item.title || "", fileURL: item.fileURL || "", category: item.category || "MDCAT", year: item.year || "", description: item.description || "" });
+                  setForm({ title: item.title || "", fileURL: item.fileURL || "", category: item.category || "MDCAT", year: item.year || "", description: item.description || "", access: item.access || "free" });
                   setEditingId(item.id);
                   setShowModal(true);
                 }}>
@@ -153,7 +153,7 @@ export default function AdminPapers() {
                 onChangeText={v => setForm(p => ({ ...p, title: v }))}
               />
 
-              <Text style={styles.label}>PDF/Drive URL *</Text>
+              <Text style={styles.label}>PDF/Drive URL (for admins only, students never see it)</Text>
               <TextInput
                 style={styles.input}
                 placeholder="https://drive.google.com/..."
@@ -161,6 +161,15 @@ export default function AdminPapers() {
                 onChangeText={v => setForm(p => ({ ...p, fileURL: v }))}
                 autoCapitalize="none"
               />
+
+              <Text style={styles.label}>Who can take it</Text>
+              <View style={{ flexDirection: "row", marginBottom: 12 }}>
+                {[["free", "Everyone (free)"], ["premium", "Premium only"]].map(([v, label]) => (
+                  <TouchableOpacity key={v} style={[styles.chip, form.access === v && styles.chipActive]} onPress={() => setForm(p => ({ ...p, access: v }))}>
+                    <Text style={[styles.chipText, form.access === v && styles.chipTextActive]}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
 
               <Text style={styles.label}>Year</Text>
               <TextInput

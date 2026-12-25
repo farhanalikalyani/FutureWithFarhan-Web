@@ -85,7 +85,7 @@ test("topic progress groups answers by subject and topic with safe keys", () => 
   assert.equal(progressPatch([], 0), null);
 });
 
-test("practice lists every published question of an exam, not only the first 400", async () => {
+test("practice reaches every published question of an exam, a page at a time", async () => {
   const docs = Array.from({length: 903}, (_, i) => {
     const data = {statement: "Q" + i, subject: "math", exams: ["NET"], usage: i < 3 ? "exam" : "both"};
     return {id: "q" + i, data: () => data, get: (k) => data[k]};
@@ -94,8 +94,18 @@ test("practice lists every published question of an exam, not only the first 400
   const q = {where: () => q, limit: (n) => {
     max = n; return q;
   }, get: async () => ({docs: docs.slice(0, max)})};
-  const {questions} = await practiceList({collection: () => q}, "u1", {tag: "NET"});
-  assert.strictEqual(questions.length, 900, "exam-only questions stay out, all others are listed");
+  const db = {collection: () => q};
+  const first = await practiceList(db, "u1", {tag: "NET"});
+  assert.strictEqual(first.total, 900, "exam-only questions stay out, all others are listed");
+  assert.ok(first.questions.length <= 50, "one reply never holds the whole bank");
+  const seen = new Set();
+  for (let from = 0; from != null;) {
+    const page = await practiceList(db, "u1", {tag: "NET", from});
+    page.questions.forEach((m) => seen.add(m.id));
+    from = page.next;
+  }
+  assert.strictEqual(seen.size, 900, "the pages together hold every question once");
+  assert.strictEqual((await practiceList(db, "u1", {tag: "NET", search: "q899"})).total, 1);
 });
 
 test("practice never asks the database for the questions of the fixed tests", async () => {

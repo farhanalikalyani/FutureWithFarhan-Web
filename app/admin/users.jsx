@@ -2,10 +2,11 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Activi
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { getAllUsers, updateUserRole, deleteUserDoc } from "../../firebase/admin";
+import { getAllUsers, updateUserRole, setUserPremium, deleteUserDoc } from "../../firebase/admin";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { confirmAction } from "../../utils/notify";
+import { accountCode } from "../../utils/accountCode";
 
 export default function AdminUsers() {
   const router = useRouter();
@@ -31,6 +32,15 @@ export default function AdminUsers() {
     );
   }
 
+  async function togglePremium(user) {
+    confirmAction(
+      user.isPremium ? "Remove Premium" : "Give Premium",
+      `${user.isPremium ? "Remove premium from" : "Give premium to"} ${user.name}?`,
+      async () => { await setUserPremium(user.id, !user.isPremium); load(); },
+      "Confirm"
+    );
+  }
+
   async function handleDelete(user) {
     confirmAction("Delete User", `Delete ${user.name}?`, async () => {
       await deleteUserDoc(user.id);
@@ -38,7 +48,10 @@ export default function AdminUsers() {
     }, "Delete");
   }
 
+  // The code in a watermark (FWF-xxxxxxxx) finds the student it belongs to.
+  const code = search.trim().replace(/^fwf-/i, "");
   const filtered = users.filter(u =>
+    (code.length >= 6 && accountCode(u.id).toLowerCase().startsWith(code.toLowerCase())) ||
     u.name?.toLowerCase().includes(search.toLowerCase()) ||
     u.email?.toLowerCase().includes(search.toLowerCase())
   );
@@ -55,7 +68,7 @@ export default function AdminUsers() {
 
       <View style={styles.searchRow}>
         <Ionicons name="search-outline" size={18} color={Colors.textMuted} />
-        <TextInput style={styles.searchInput} placeholder="Search users..." value={search} onChangeText={setSearch} placeholderTextColor={Colors.textMuted} />
+        <TextInput style={styles.searchInput} placeholder="Name, email or watermark code" value={search} onChangeText={setSearch} placeholderTextColor={Colors.textMuted} />
       </View>
 
       {loading ? <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} /> : (
@@ -75,9 +88,13 @@ export default function AdminUsers() {
                   )}
                 </View>
                 <Text style={styles.userEmail}>{user.email}</Text>
+                <Text style={styles.userJoined}>Code: FWF-{accountCode(user.id)}{user.isPremium ? "  |  Premium" : ""}</Text>
                 <Text style={styles.userJoined}>Joined: {user.createdAt?.seconds ? new Date(user.createdAt.seconds * 1000).toLocaleDateString() : "N/A"}</Text>
               </View>
               <View style={styles.userActions}>
+                <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.gold + "20" }]} onPress={() => togglePremium(user)} accessibilityRole="button" accessibilityLabel={(user.isPremium ? "Remove premium from " : "Give premium to ") + (user.name || "user")}>
+                  <Ionicons name={user.isPremium ? "star" : "star-outline"} size={16} color={Colors.gold} />
+                </TouchableOpacity>
                 <TouchableOpacity style={[styles.actionBtn, { backgroundColor: user.isAdmin ? Colors.warning + "15" : Colors.success + "15" }]} onPress={() => toggleAdmin(user)}>
                   <Ionicons name={user.isAdmin ? "shield-outline" : "shield-checkmark-outline"} size={16} color={user.isAdmin ? Colors.warning : Colors.success} />
                 </TouchableOpacity>

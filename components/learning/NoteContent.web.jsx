@@ -1,5 +1,5 @@
 // Web: a note as ordinary HTML (headings, lists, tables), so it can be read by
-// screen readers, searched with Ctrl+F and printed or saved as a PDF.
+// screen readers and searched with Ctrl+F.
 import { Fragment, useMemo } from "react";
 import katex from "katex";
 import { splitMath } from "../exam/mathSplit";

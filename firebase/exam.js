@@ -12,6 +12,7 @@ import { serverCall } from "./server";
 import { DEFAULT_PROFILES } from "../constants/examProfiles";
 import { LIVE_ONLY_FIELDS } from "../utils/examProfileValidate";
 
+const fnPrepare = serverCall("examPrepare");
 const fnStart = serverCall("examStart");
 const fnSync = serverCall("examSync");
 const fnAdvance = serverCall("examAdvanceSection");
@@ -41,19 +42,31 @@ export async function getExamProfiles({ includeDisabled = false } = {}) {
     .sort((a, b) => (a.order || 99) - (b.order || 99));
 }
 
-export async function getExamProfile(id) {
-  const snap = await getDoc(doc(db, "examProfiles", id));
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-}
-
 // ── sessions ──
 
+// For the instructions page: { profile, paper }. It also gets the server ready,
+// so pressing Start is quick.
+export async function prepareExam(params) {
+  return (await fnPrepare(params)).data;
+}
+
+// The session that was just started, kept in memory for the exam room to pick up
+// once. A refresh always goes back to the server.
+let started = null;
+
 export async function startExamSession(params) {
-  const res = await fnStart(params);
-  return res.data; // { sessionId, serverNow }
+  const { sessionId, serverNow, session } = (await fnStart(params)).data;
+  started = session ? { sessionId, serverNow, session, at: performance.now() } : null;
+  return { sessionId };
 }
 
 export async function syncExamSession(sessionId) {
+  const s = started;
+  started = null;
+  if (s && s.sessionId === sessionId) {
+    const waited = performance.now() - s.at;
+    if (waited < 10000) return { serverNow: s.serverNow + waited, session: s.session };
+  }
   const res = await fnSync({ sessionId });
   return res.data; // { serverNow, session }
 }
@@ -99,10 +112,10 @@ export async function getActiveSessions(uid) {
 
 // ── MCQ practice (same bank; answers are checked on the server) ──
 
-// tag: an exam tag such as "MDCAT" (null for all); subject: a subject key or null.
-export async function getPracticeQuestions({ tag = null, subject = null } = {}) {
-  const res = await fnPracticeList({ tag, subject });
-  return res.data.questions || [];
+// One page of questions. tag: an exam tag such as "MDCAT" (null for all); label: a
+// subject name or null. Returns { questions, total, next, subjects }.
+export async function getPracticeQuestions({ tag = null, label = null, search = "", from = 0 } = {}) {
+  return (await fnPracticeList({ tag, label, search, from })).data;
 }
 
 // Returns { correct, correctOption, explanation }.
