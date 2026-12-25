@@ -12,11 +12,13 @@ import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { isDarkMode, setThemeMode } from "../../constants/theme";
 import { notify, confirmAction } from "../../utils/notify";
+import { useInstall } from "../../utils/install";
 import { computeStreakFrom } from "../../components/dashboard/activityStats";
 
 export default function ProfileScreen() {
   const { user } = useAuth();
   const router = useRouter();
+  const { installed, install } = useInstall();
   const [darkMode, setDarkMode] = useState(isDarkMode());
   const [notifications, setNotifications] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -161,6 +163,7 @@ export default function ProfileScreen() {
     {
       title: "Support",
       items: [
+        ...(installed === false ? [{ icon: "download-outline", label: "Install FWF on this device", color: "#F5A623", action: install }] : []),
         { icon: "help-circle-outline", label: "Help & Support", color: "#EC4899", action: () => notify("Help & Support", "Email us at: support@futurewithfarhan.com") },
         { icon: "information-circle-outline", label: "About FWF", color: "#14B8A6", action: () => setShowAbout(true) },
         { icon: "shield-outline", label: "Privacy Policy", color: "#20A779", action: () => router.push("/privacy") },
