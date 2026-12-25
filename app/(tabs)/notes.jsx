@@ -13,7 +13,9 @@ import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 
-const CATEGORIES = ["All", "NET", "MDCAT", "ECAT", "FAST", "NTS", "CSS", "PPSC", "FPSC", "General"];
+const CATEGORIES = ["All", "NET", "MDCAT", "ECAT", "FAST", "NTS", "COMSATS", "PIEAS", "Air", "Bahria", "ETEA", "CSS", "PPSC", "FPSC", "General"];
+// These tests cover the same syllabus, so their notes include the ones tagged for the other test.
+const SAME_SYLLABUS = { COMSATS: "NTS", PIEAS: "NET", Air: "NET", Bahria: "NET", ETEA: "ECAT" };
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function NotesScreen() {
@@ -63,7 +65,7 @@ export default function NotesScreen() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return notes
-      .filter((n) => category === "All" || n.category === category || (n.exams || []).includes(category))
+      .filter((n) => category === "All" || n.category === category || (n.exams || []).some((e) => e === category || e === SAME_SYLLABUS[category]))
       .filter((n) => !q || n.title?.toLowerCase().includes(q) || n.subject?.toLowerCase().includes(q));
   }, [notes, category, search]);
 

@@ -8,8 +8,8 @@ import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm, webPress } from "../../components/ui/Cards";
 
 const EXAMS = [
-  { name: "MDCAT", icon: "medical-outline", color: "#EF4444", desc: "Medical & Dental College Admission Test — national entrance exam for medical and dental colleges across Pakistan.", hours: "3.5 Hours", subjects: "4 subjects" },
-  { name: "ECAT", icon: "construct-outline", color: "#3B82F6", desc: "Engineering Colleges Admission Test for engineering universities in Pakistan, especially UET Lahore.", hours: "2 Hours", subjects: "4 subjects" },
+  { name: "MDCAT", icon: "medical-outline", color: "#EF4444", desc: "Medical & Dental College Admission Test — national entrance exam for medical and dental colleges across Pakistan.", hours: "3 Hours", subjects: "5 subjects" },
+  { name: "ECAT", icon: "construct-outline", color: "#3B82F6", desc: "Engineering Colleges Admission Test for engineering universities in Pakistan, especially UET Lahore.", hours: "100 Minutes", subjects: "4 subjects" },
   { name: "NTS", icon: "document-text-outline", color: "#20A779", desc: "National Testing Service (NAT / GAT) for university admissions, scholarships, and recruitment.", hours: "2 Hours", subjects: "4 subjects" },
   { name: "University Entry", icon: "school-outline", color: "#F7652A", desc: "NUST NET, FAST, GIKI, LUMS, and general entry tests for leading public and private universities.", hours: "2–3 Hours", subjects: "3–4 subjects" },
   { name: "CSS", icon: "ribbon-outline", color: "#EC4899", desc: "Central Superior Services — Pakistan's premier competitive examination for federal civil services.", hours: "3 Hours / paper", subjects: "12 papers" },

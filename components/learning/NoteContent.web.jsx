@@ -9,14 +9,15 @@ import { Fonts } from "../../constants/fonts";
 
 const mathHtml = (tex, displayMode) => katex.renderToString(tex, { displayMode, output: "mathml", throwOnError: false, trust: false, strict: "ignore" });
 
-function Inline({ text }) {
+// "big" draws fractions at full height, so formulas in tables are readable on a phone.
+function Inline({ text, big }) {
   let bold = false;
   return splitMath(text).map((p, i) => {
     if (p.type !== "text") {
       // Formulas side by side (quad, qquad) are separate boxes, so they wrap on a phone.
       const math = p.type === "display"
         ? <span className="eq">{p.value.split(/\\q?quad(?![a-z])/).map((tex, j) => <span key={j} dangerouslySetInnerHTML={{ __html: mathHtml(tex, true) }} />)}</span>
-        : <span dangerouslySetInnerHTML={{ __html: mathHtml(p.value, false) }} />;
+        : <span dangerouslySetInnerHTML={{ __html: mathHtml((big ? "\\displaystyle " : "") + p.value, false) }} />;
       return bold ? <strong key={i}>{math}</strong> : <Fragment key={i}>{math}</Fragment>;
     }
     return p.value.split("**").map((t, j) => {
@@ -58,8 +59,8 @@ export default function NoteContent({ text }) {
           return (
             <div key={i} className="tbl">
               <table>
-                <thead><tr>{b.items[0].map((c, j) => <th key={j}><Inline text={c} /></th>)}</tr></thead>
-                <tbody>{b.items.slice(1).map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}><Inline text={c} /></td>)}</tr>)}</tbody>
+                <thead><tr>{b.items[0].map((c, j) => <th key={j}><Inline text={c} big /></th>)}</tr></thead>
+                <tbody>{b.items.slice(1).map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}><Inline text={c} big /></td>)}</tr>)}</tbody>
               </table>
             </div>
           );

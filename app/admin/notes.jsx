@@ -10,7 +10,7 @@ import { Fonts } from "../../constants/fonts";
 import { notify, confirmAction } from "../../utils/notify";
 
 const CATEGORIES = ["NET", "MDCAT", "ECAT", "FAST", "NTS", "CSS", "PPSC", "FPSC", "General"];
-const SUBJECTS = ["Biology", "Chemistry", "Physics", "Mathematics", "English", "Computer Science", "Statistics", "Logical Reasoning", "Commerce", "Islamiyat", "General Knowledge", "Current Affairs", "Pakistan Studies", "Urdu"];
+const SUBJECTS = ["Biology", "Chemistry", "Physics", "Mathematics", "English", "Computer Science", "Statistics", "Logical Reasoning", "Commerce", "Islamiyat", "General Knowledge", "Current Affairs", "Pakistan Studies", "Urdu", "Test Strategy"];
 
 const emptyForm = { title: "", fileURL: "", category: "MDCAT", subject: "Biology", description: "", pages: "", fileSize: "", content: "" };
 
