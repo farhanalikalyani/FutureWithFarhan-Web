@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { getUniversity } from "../../../firebase/universities";
 import { DEGREE_FIELDS, NO_EMPLOYMENT_DATA, applyWindows, recordsOf } from "../../../utils/uniExplorer";
 import { Colors } from "../../../constants/colors";
+import { UNI_TESTS } from "../../../constants/testSeries";
 import { Btn, Card, Ext, H2, KV, Monogram, More, Note, P, Page, Pill, place, st, useLoad } from "../../../components/uni/ui";
 import { AdmissionPill, ProgrammeList, RecordBody, RecordCard, Sources } from "../../../components/uni/records";
 
@@ -49,6 +50,7 @@ const Missing = ({ what, main }) => (
 );
 
 function Tab({ tab, snap, main, go }) {
+  const router = useRouter();
   const get = (t) => recordsOf(snap, t);
   const d = main.data;
   switch (tab) {
@@ -73,7 +75,10 @@ function Tab({ tab, snap, main, go }) {
           {get("test").length > 0 && <H2>Entry tests</H2>}{cards(get("test"))}
           <Card title="Prepare with FWF">
             <P>Practice questions and mock papers here are written by FWF. They are not official papers.</P>
-            <View style={[st.row, { marginTop: 8 }]}><FwfLinks /></View>
+            <View style={[st.row, { marginTop: 8 }]}>
+              {!!UNI_TESTS[snap.uniId] && <Btn label={`${UNI_TESTS[snap.uniId]} full-length tests`} icon="timer-outline" primary onPress={() => router.push({ pathname: "/papers", params: { exam: UNI_TESTS[snap.uniId] } })} />}
+              <FwfLinks />
+            </View>
           </Card>
         </>
       );

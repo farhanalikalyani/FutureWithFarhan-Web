@@ -1,5 +1,5 @@
 // Notes that are read on the site and papers that are taken on the site.
-import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp, updateDoc } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
 import { db } from "./config";
 
 async function getOne(col, id) {
@@ -30,4 +30,17 @@ async function upsertByTitle(col, rows) {
 }
 
 export const importNotes = (rows) => upsertByTitle("notes", rows);
-export const importPapers = (rows) => upsertByTitle("pastPapers", rows);
+
+// Full-length tests have fixed ids and no createdAt or category, so the lists of
+// ordinary past papers never load them. Everything else is matched by title.
+export async function importPapers(rows) {
+  const series = rows.filter((r) => r.id);
+  const rest = rows.filter((r) => !r.id);
+  for (let i = 0; i < series.length; i += 200) {
+    const batch = writeBatch(db);
+    series.slice(i, i + 200).forEach(({ id, title, description, online }) => batch.set(doc(db, "pastPapers", id), { title, description, online, updatedAt: serverTimestamp() }));
+    await batch.commit();
+  }
+  const out = rest.length ? await upsertByTitle("pastPapers", rest) : { added: 0, updated: 0 };
+  return { ...out, series: series.length };
+}

@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, TextInput, Platform } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { logOpen } from "../../utils/activityLog";
@@ -12,8 +12,10 @@ import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
+import { TEST_SERIES, seriesId } from "../../constants/testSeries";
 
-const CATEGORIES = ["All", "NET", "MDCAT", "ECAT", "FAST", "NTS", "CSS", "PPSC", "FPSC"];
+const CATEGORIES = ["All", "NET", "MDCAT", "ECAT", "FAST", "NTS", "COMSATS", "PIEAS", "Air", "Bahria", "ETEA", "CSS", "PPSC", "FPSC"];
+const CATEGORY_LABEL = { Air: "Air University" };
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function PastPapersScreen() {
@@ -23,9 +25,12 @@ export default function PastPapersScreen() {
   const [papers, setPapers] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
-  const [category, setCategory] = useState("All");
+  const { exam } = useLocalSearchParams();
+  const [category, setCategory] = useState(CATEGORIES.includes(exam) ? exam : "All");
+  const [openSeries, setOpenSeries] = useState(null);
   const [search, setSearch] = useState("");
 
+  useEffect(() => { if (CATEGORIES.includes(exam)) setCategory(exam); }, [exam]);
   useEffect(() => { loadPapers(); }, [category, user]);
 
   async function loadPapers() {
@@ -85,6 +90,12 @@ export default function PastPapersScreen() {
     );
   }, [papers, search]);
 
+  const series = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return TEST_SERIES.filter((s) => (category === "All" || s.exam === category) && (!q || s.name.toLowerCase().includes(q) || s.exam.toLowerCase().includes(q)));
+  }, [category, search]);
+  const testCount = series.reduce((n, s) => n + s.count, 0);
+
   const grouped = filtered.reduce((acc, paper) => {
     const key = paper.year || "General";
     if (!acc[key]) acc[key] = [];
@@ -97,7 +108,7 @@ export default function PastPapersScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 28 }]}>
         <View style={styles.inner}>
           <Text style={styles.headerTitle} accessibilityRole="header">Past Papers</Text>
-          <Text style={styles.headerSubtitle}>Attempt a paper online with a timer and instant result, or download the PDF</Text>
+          <Text style={styles.headerSubtitle}>Full-length tests with a timer and instant result, and practice papers you can download</Text>
         </View>
       </View>
 
@@ -135,14 +146,59 @@ export default function PastPapersScreen() {
               accessibilityRole="button"
               accessibilityState={{ selected: category === cat }}
             >
-              <Text style={[styles.catText, category === cat && styles.catTextActive]}>{cat}</Text>
+              <Text style={[styles.catText, category === cat && styles.catTextActive]}>{CATEGORY_LABEL[cat] || cat}</Text>
             </Pressable>
           ))}
         </ScrollView>
 
+        {series.length > 0 && (
+          <View style={styles.yearSection}>
+            <View style={styles.yearHeader}>
+              <Text style={styles.yearTitle} accessibilityRole="header">Full-length tests</Text>
+              <Text style={styles.yearCount}>{testCount} tests</Text>
+            </View>
+            <Text style={styles.seriesNote}>Written by FWF in the official test pattern. These are not official past papers.</Text>
+            {series.map((s) => {
+              const open = series.length === 1 || openSeries === s.key;
+              return (
+                <View key={s.key} style={[styles.seriesCard, shadowSm]}>
+                  <Pressable
+                    onPress={() => setOpenSeries(open ? null : s.key)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: open }}
+                    accessibilityLabel={`${s.name}, ${s.count} tests`}
+                    style={({ focused }) => [styles.seriesHead, focused && focusRing, webPress]}
+                  >
+                    <View style={styles.paperInfo}>
+                      <Text style={styles.paperTitle}>{s.name}</Text>
+                      <Text style={styles.paperMeta}>{s.count} full-length tests</Text>
+                    </View>
+                    <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={Colors.textMuted} />
+                  </Pressable>
+                  {open && (
+                    <View style={styles.testGrid}>
+                      {Array.from({ length: s.count }, (_, i) => i + 1).map((n) => (
+                        <Pressable
+                          key={n}
+                          onPress={() => attempt({ id: seriesId(s.key, n) })}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${s.name}, Test ${n}`}
+                          style={({ hovered, pressed, focused }) => [styles.testBtn, hovered && { borderColor: Colors.orange }, pressed && { opacity: 0.8 }, focused && focusRing, webPress]}
+                        >
+                          <Text style={styles.testText}>Test {n}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
+
         {loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
-        ) : filtered.length === 0 ? (
+        ) : filtered.length === 0 ? (series.length > 0 ? null :
           <View style={styles.emptyBox}>
             <View style={styles.emptyIconWrap}>
               <Ionicons name="archive-outline" size={36} color={Colors.orange} />
@@ -251,6 +307,12 @@ const styles = StyleSheet.create({
   yearHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
   yearTitle: { fontSize: 17, fontFamily: Fonts.headingBold, color: Colors.textPrimary },
   yearCount: { fontSize: 12, fontFamily: Fonts.regular, color: Colors.textMuted },
+  seriesNote: { fontSize: 13, fontFamily: Fonts.regular, color: Colors.textSecondary, marginBottom: 10 },
+  seriesCard: { backgroundColor: Colors.white, borderRadius: 16, marginBottom: 10, borderWidth: 1, borderColor: Colors.border },
+  seriesHead: { flexDirection: "row", alignItems: "center", padding: 14, borderRadius: 16 },
+  testGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 14, paddingTop: 6, paddingBottom: 14 },
+  testBtn: { minWidth: 78, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.background },
+  testText: { fontSize: 13, fontFamily: Fonts.semiBold, color: Colors.primary },
   paperCard: {
     flexDirection: "row", alignItems: "center", backgroundColor: Colors.white,
     borderRadius: 16, padding: 14, marginBottom: 10,

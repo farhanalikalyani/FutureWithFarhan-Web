@@ -4,7 +4,7 @@ import { useState } from "react";
 import { View, Text } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { getUniversity, getUniversityIndex } from "../../../firebase/universities";
-import { DEGREE_FIELDS, NO_EMPLOYMENT_DATA, applyWindows, money, recordsOf, scholarshipStatus, semesterAmounts } from "../../../utils/uniExplorer";
+import { DEGREE_FIELDS, NO_EMPLOYMENT_DATA, applyWindows, feePlans, lakh, money, recordsOf, scholarshipStatus, semesterAmounts } from "../../../utils/uniExplorer";
 import { Btn, H2, Note, P, Page, Select, Table, place, profileHref, st, useLoad } from "../../../components/uni/ui";
 import { AdmissionPill } from "../../../components/uni/records";
 
@@ -39,8 +39,12 @@ function rowsFor(group, s, field) {
     ];
     case "fees": {
       const f = get("fee");
+      const plans = f.flatMap((x) => feePlans(x).rows);
       const amounts = f.flatMap(semesterAmounts);
+      const range = (list) => (Math.min(...list) === Math.max(...list) ? `Rs ${lakh(list[0])}` : `Rs ${lakh(Math.min(...list))} to ${lakh(Math.max(...list))}`);
       return [
+        ["One semester, about", plans.length ? range(plans.map((x) => x.semester)) : NONE],
+        ["Full degree, about", plans.length ? range(plans.map((x) => x.degree)) : NONE],
         ["Per semester", amounts.length ? (Math.min(...amounts) === Math.max(...amounts) ? money(amounts[0]) : `${money(Math.min(...amounts))} to ${money(Math.max(...amounts))}`) : NONE],
         ["Per credit hour", <Lines key="c" items={f.flatMap((x) => (x.data.items || []).filter((i) => i.unit === "per credit hour").map((i) => `${i.label}: ${money(i.amount)}`))} />],
         ["Year and category", <Lines key="y" items={[...new Set(f.map((x) => [x.data.year, x.data.category].filter(Boolean).join(", ")))]} />],

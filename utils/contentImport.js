@@ -1,6 +1,7 @@
 // Reads and checks the JSON files an admin imports in Admin > Notes and
 // Admin > Past Papers. Only the fields listed here are ever saved.
 import { Platform } from "react-native";
+import { isSeriesId } from "../constants/testSeries";
 
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x) : []);
@@ -31,7 +32,9 @@ export function parsePapers(raw) {
       title: text(p.title, 200), category: text(p.category, 30), year: text(String(p.year || ""), 10), description: text(p.description, 400), fileURL: text(p.fileURL, 500),
       online: { profileId: text(o.profileId, 60), variantId: text(o.variantId, 60), sections, questions: sections.reduce((n, s) => n + s.ids.length, 0), minutes: Number(o.minutes) || 0 },
     };
-    if (!row.title || !row.category) throw new Error(`Item ${i + 1} needs a title and category.`);
+    // One of the fixed full-length tests (constants/testSeries.js): saved under its own id.
+    if (isSeriesId(p.id)) row.id = p.id;
+    if (!row.title || (!row.category && !row.id)) throw new Error(`Item ${i + 1} needs a title and category.`);
     if (!row.online.profileId || !row.online.variantId || !row.online.questions) throw new Error(`"${row.title}" has no online questions.`);
     return row;
   });

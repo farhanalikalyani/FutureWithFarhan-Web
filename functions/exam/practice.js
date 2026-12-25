@@ -84,7 +84,9 @@ async function practiceList(db, uid, data) {
   if (subject && !/^[a-z-]{2,30}$/.test(subject)) throw fail("invalid-argument", "Unknown subject.");
 
   let q = db.collection("examQuestions").where("status", "==", "published");
-  if (tag) q = q.where("exams", "array-contains-any", tag === "ALL" ? ["ALL"] : [tag, "ALL"]);
+  // Always filtered by tag: questions that belong only to the fixed full-length
+  // tests carry just the tag "SERIES", and must not be read for practice.
+  q = q.where("exams", "array-contains-any", !tag ? PRACTICE_TAGS : tag === "ALL" ? ["ALL"] : [tag, "ALL"]);
   if (subject) q = q.where("subject", "==", subject);
   const questions = await cached(`practice|${tag}|${subject}`, async () => (await q.limit(PRACTICE_MAX).get()).docs
       .filter((d) => d.get("usage") !== "exam")

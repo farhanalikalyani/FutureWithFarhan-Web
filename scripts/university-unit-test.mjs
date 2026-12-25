@@ -1,7 +1,7 @@
 // Tests of the shared University Explorer logic. Needs no server:
 //   node scripts/university-unit-test.mjs
 import assert from "node:assert/strict";
-import {
+import { feePlans, lakh,
   recordProblems, blocking, buildSnapshot, buildIndexEntry, recordsOf, windowsStatus, admissionLabel, scholarshipStatus,
   filterUniversities, EMPTY_FILTERS, programmeDirectory, subjectOf, tableToText, textToTable, todayIso, NEXT_STATUSES, matchesQuery, SECTIONS, buildSection,
 } from "../utils/uniExplorer.js";
@@ -78,6 +78,16 @@ check("no match gives an empty list", () => assert.deepEqual(find({ q: "zzzz" })
 const dir = programmeDirectory(index);
 check("one programme page collects the same subject from many universities", () => { const cs = dir.filter((x) => /^computer science$/i.test(x.name)); assert.equal(cs.length, 1); assert.ok(cs[0].at.length >= 12, String(cs[0].at.length)); });
 check("degree titles are stripped", () => { assert.equal(subjectOf("BE Civil Engineering"), "Civil Engineering"); assert.equal(subjectOf("Bachelor of Architecture"), "Architecture"); assert.equal(subjectOf("BSc (Hons) Agriculture"), "Agriculture"); });
+
+console.log("\nFees in simple terms");
+const feePlan = (uni, words) => feePlans(records.find((r) => r.type === "fee" && r.uniId === uni && r.data.programmes.includes(words)));
+check("NUST: published semester figure, joining charges and 8 semesters", () => { const [x] = feePlan("nust", "Engineering").rows; assert.deepEqual([x.semester, x.first, x.degree, x.estimate], [221750, 266750, 221750 * 8 + 35000, false]); });
+check("FAST: a rate per credit hour becomes a semester estimate", () => { const [x] = feePlan("fast", "undergraduate").rows; assert.deepEqual([x.semester, x.first, x.estimate], [194500, 244500, true]); });
+check("Air University: semester charges are added to tuition", () => { const x = feePlan("air", "Computing").rows[0]; assert.deepEqual([x.semester, x.first], [151900, 187400]); });
+check("five-year programmes count ten semesters", () => assert.equal(feePlan("comsats", "undergraduate").rows.find((x) => x.label === "Pharmacy").semesters, 10));
+check("no first payment is claimed when joining charges are not published", () => assert.equal(feePlan("iba", "undergraduate").rows[0].first, null));
+check("hostel and text-only fees give no degree cost", () => records.filter((r) => r.type === "fee" && /hostel/i.test(r.data.programmes)).forEach((r) => assert.equal(feePlans(r).rows.length, 0)));
+check("amounts read the way people say them", () => assert.deepEqual([lakh(68490), lakh(221750), lakh(4088000), lakh(12500000)], ["68 thousand", "2.2 lakh", "40.9 lakh", "1.3 crore"]));
 
 console.log("\nAdmin form");
 check("tables survive being edited as text", () => { const rows = [{ label: "Tuition", amount: 216750, unit: "per semester" }]; assert.deepEqual(textToTable(tableToText(rows, ["label", "amount", "unit"]), ["label", "amount", "unit"]), rows); });

@@ -159,7 +159,7 @@ export default function ExamStart() {
               </Text>
             )}
             {paper ? (
-              <Text style={st.note}>Everyone gets the same questions in this paper, in the same order as the PDF. It is an FWF practice paper, not an official past paper.</Text>
+              <Text style={st.note}>Everyone gets the same questions in this paper{paper.fileURL ? ", in the same order as the PDF" : ""}. It is an FWF practice paper, not an official past paper.</Text>
             ) : null}
             {mode === "full" && !paper && (
               <Text style={st.note}>If the question bank does not yet have enough questions for the full paper, you will get a shortened paper with proportionally less time. The result will say so.</Text>

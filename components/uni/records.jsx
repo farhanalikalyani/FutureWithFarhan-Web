@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { webPress, focusRing } from "../ui/Cards";
-import { DEGREE_FIELDS, SOURCE_STATUSES, niceDate, money, scholarshipStatus, todayIso, windowsStatus, applyWindows, admissionLabel } from "../../utils/uniExplorer";
+import { DEGREE_FIELDS, SOURCE_STATUSES, niceDate, money, lakh, feePlans, CREDITS_PER_SEMESTER, scholarshipStatus, todayIso, windowsStatus, applyWindows, admissionLabel } from "../../utils/uniExplorer";
 import { Card, Ext, KV, Note, P, Pill, Table, place, st } from "./ui";
 
 const SCHOLARSHIP_COLOR = {
@@ -58,6 +58,44 @@ function Formula({ parts }) {
         {parts.map((p, i) => <View key={i} style={{ flex: Number(p.weight), backgroundColor: [Colors.orange, Colors.primary, Colors.info, Colors.success, Colors.warning][i % 5] }} />)}
       </View>
       <Text style={[st.v, { marginTop: 6 }]}>{parts.map((p) => `${p.label} ${p.weight}%`).join("  +  ")}</Text>
+    </View>
+  );
+}
+
+// The answer a new student wants first. The official table follows below it.
+function EasyCost({ r }) {
+  const { rows, refundable } = feePlans(r);
+  if (!rows.length) return null;
+  const one = rows.length === 1 ? rows[0] : null;
+  const estimate = rows.some((x) => x.estimate);
+  return (
+    <View style={{ backgroundColor: Colors.orangeSoft, borderRadius: 12, padding: 14, marginVertical: 8 }}>
+      {one ? (
+        <>
+          <Text style={st.k}>One semester costs about</Text>
+          <Text style={st.big}>Rs {lakh(one.semester)}</Text>
+          <KV k={one.estimate ? "One semester (estimate)" : "One semester"} v={money(one.semester)} />
+          <KV k="First payment, to join" v={one.first ? money(one.first) : "Joining charges are not listed. Ask the university"} />
+          <KV k={`Full degree (${one.semesters / 2} years, ${one.semesters} semesters)`} v={`About Rs ${lakh(one.degree)}`} />
+        </>
+      ) : (
+        <>
+          <Text style={st.k}>What you pay, in simple terms</Text>
+          {rows.map((x, i) => (
+            <View key={x.label + i} style={{ paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: Colors.border }}>
+              <Text style={[st.v, { flex: 0 }]}>{x.label}</Text>
+              <Text style={{ fontFamily: Fonts.bold, fontSize: 17, color: Colors.primary, marginTop: 2 }}>About Rs {lakh(x.semester)} a semester</Text>
+              <Text style={st.small}>
+                {x.first ? `First payment Rs ${lakh(x.first)}` : "First payment: ask the university"} · Full degree about Rs {lakh(x.degree)} ({x.semesters / 2} years)
+              </Text>
+            </View>
+          ))}
+        </>
+      )}
+      <Text style={[st.small, { marginTop: 8 }]}>
+        {estimate ? `This university charges by credit hour. A credit hour is roughly one class hour a week; we counted ${CREDITS_PER_SEMESTER} per semester, a normal load. ` : ""}
+        First payment is the first semester plus one-time charges{refundable ? `, including ${money(refundable)} you get back later` : ""}. Full degree is worked out by FWF at today's fee. Fees usually rise each year, and Architecture, Pharmacy and Law take 5 years.
+      </Text>
     </View>
   );
 }
@@ -131,9 +169,8 @@ export function RecordBody({ r }) {
     case "fee": return (
       <>
         <View style={[st.row, { marginBottom: 4 }]}><Pill text={d.year} color={Colors.info} /><Pill text={d.category} /><Pill text={d.campus} /></View>
-        {!!d.items?.length && <Table caption="Fees" cols={[{ label: "Charge", w: 3, min: 130 }, { label: "Amount", w: 1.4, min: 95 }, { label: "Basis", w: 2, min: 100 }]} rows={d.items.map((i) => [i.label, money(i.amount), i.unit])} />}
-        <KV k="One semester" v={d.perSemester ? money(d.perSemester) : ""} />
-        {!!d.perSemester && <KV k="Two semesters" v={`${money(d.perSemester * 2)} (calculated by FWF: semester figure x 2, without one-time charges)`} />}
+        <EasyCost r={r} />
+        {!!d.items?.length && <Table caption="Official charges" cols={[{ label: "Charge", w: 3, min: 130 }, { label: "Amount", w: 1.4, min: 95 }, { label: "Basis", w: 2, min: 100 }]} rows={d.items.map((i) => [i.label, money(i.amount), i.unit])} />}
         {!!d.detail && <P>{d.detail}</P>}
       </>
     );

@@ -97,3 +97,14 @@ test("practice lists every published question of an exam, not only the first 400
   const {questions} = await practiceList({collection: () => q}, "u1", {tag: "NET"});
   assert.strictEqual(questions.length, 900, "exam-only questions stay out, all others are listed");
 });
+
+test("practice never asks the database for the questions of the fixed tests", async () => {
+  const asked = [];
+  const q = {where: (f, op, v) => {
+    asked.push([f, v]); return q;
+  }, limit: () => q, get: async () => ({docs: []})};
+  for (const tag of [null, "ALL", "NET"]) await practiceList({collection: () => q}, "u1", {tag});
+  const tags = asked.filter(([f]) => f === "exams").map(([, v]) => v);
+  assert.equal(tags.length, 3, "every list is filtered by exam tag");
+  tags.forEach((v) => assert.ok(!v.includes("SERIES")));
+});

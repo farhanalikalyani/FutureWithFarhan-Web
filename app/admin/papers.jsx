@@ -60,7 +60,7 @@ export default function AdminPapers() {
     setLoading(true);
     try {
       const r = await importPapers(parsePapers(raw));
-      notify("Success", `${r.added} added, ${r.updated} updated.`);
+      notify("Success", r.series ? `${r.series} full-length tests saved.${r.added + r.updated ? ` ${r.added} papers added, ${r.updated} updated.` : ""}` : `${r.added} added, ${r.updated} updated.`);
     } catch (e) {
       notify("Import failed", e instanceof SyntaxError ? "This is not a valid JSON file." : e.message);
     }

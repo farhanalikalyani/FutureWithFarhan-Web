@@ -45,8 +45,10 @@ export const SUBJECTS = {
   "urdu": "Urdu",
 };
 
-// Exam tags a question can carry. "ALL" means usable by every exam.
-export const EXAM_TAGS = ["ALL", "NET", "ECAT", "MDCAT", "NAT", "GAT", "FAST", "COMSATS", "CSS", "PPSC", "FPSC"];
+// Exam tags a question can carry. "ALL" means usable by every exam. "SERIES" marks
+// questions of the fixed full-length tests (constants/testSeries.js). No practice list or
+// random paper asks for that tag, so those questions cost no reads outside their own tests.
+export const EXAM_TAGS = ["ALL", "NET", "ECAT", "MDCAT", "NAT", "GAT", "FAST", "COMSATS", "CSS", "PPSC", "FPSC", "SERIES"];
 
 export const DIFFICULTIES = ["easy", "medium", "hard"];
 
@@ -448,6 +450,69 @@ export const DEFAULT_PROFILES = [
     sources: COMSATS_SOURCES,
     variants: NAT_VARIANTS.map((v) => ({ ...v, sections: v.sections.map((s) => ({ ...s })) })),
   },
+
+  // ─────────────── Universities with their own test ───────────────
+  // Sections are the official counts, read on the pages in "sources".
+  uniTest({
+    id: "pieas-test", exam: "PIEAS", shortName: "PIEAS", order: 9, name: "PIEAS Admission Test", conductedBy: "PIEAS, Islamabad",
+    questionTags: ["NET", "ECAT", "NAT"],
+    facts: [
+      { label: "Duration", value: "180 minutes", status: "verified" },
+      { label: "Questions", value: "100 multiple-choice questions", status: "verified" },
+      { label: "Negative marking", value: "None", status: "verified" },
+    ],
+    sources: [{ label: "PIEAS: written test pattern for BS programmes", url: "https://admissions.pieas.edu.pk/Admissions/Contents/WrittenTestPatternforBSPrograms2025.pdf" }],
+    variants: [
+      { id: "pre-eng", name: "Pre-Engineering", durationMinutes: 180, sections: [sec("math", "Mathematics", ["math"], 30), sec("physics", "Physics", ["physics"], 30), sec("chemistry", "Chemistry", ["chemistry"], 30), sec("english", "English", ["english"], 10)] },
+      { id: "pre-med", name: "Pre-Medical", durationMinutes: 180, sections: [sec("math", "Mathematics (SSC level)", ["basic-math"], 30), sec("physics", "Physics", ["physics"], 30), sec("chemistry", "Chemistry", ["chemistry"], 30), sec("english", "English", ["english"], 10)] },
+      { id: "ics", name: "ICS (Computer Science)", durationMinutes: 180, sections: [sec("math", "Mathematics", ["math"], 30), sec("physics", "Physics", ["physics"], 30), sec("computer", "Computer Science", ["computer"], 30), sec("english", "English", ["english"], 10)] },
+    ],
+  }),
+  uniTest({
+    id: "air-cbt", exam: "Air", shortName: "AU-CBT", order: 10, name: "Air University Computer-Based Test (AU-CBT)", conductedBy: "Air University",
+    questionTags: ["NAT", "NET"],
+    facts: [
+      { label: "Marks per subject", value: "Out of 100, as listed for each group", status: "verified" },
+      { label: "Questions", value: "FWF uses one question per mark", status: "unverified" },
+      { label: "Duration", value: "Not published. FWF uses 120 minutes", status: "unverified" },
+      { label: "Negative marking", value: "Not confirmed. FWF uses none", status: "unverified" },
+    ],
+    sources: [{ label: "Air University: prepare for the admission test", url: "https://webdata.au.edu.pk/Pages/Admission/prepare_adm_test.aspx" }],
+    variants: [
+      { id: "pre-eng", name: "Pre-Engineering", durationMinutes: 120, sections: [sec("analytical", "Analytical", ["analytical"], 25), sec("quantitative", "Quantitative", ["quantitative", "basic-math"], 25), sec("english", "English", ["english"], 20), sec("physics", "Physics", ["physics"], 10), sec("chemistry", "Chemistry", ["chemistry"], 10), sec("math", "Mathematics", ["math"], 10)] },
+      { id: "ics", name: "ICS (Computer Science)", durationMinutes: 120, sections: [sec("analytical", "Analytical", ["analytical"], 25), sec("quantitative", "Quantitative", ["quantitative", "basic-math"], 25), sec("english", "English", ["english"], 20), sec("physics", "Physics", ["physics"], 10), sec("math", "Mathematics", ["math"], 10), sec("computer", "Computer", ["computer"], 10)] },
+      { id: "pre-med", name: "Pre-Medical", durationMinutes: 120, sections: [sec("analytical", "Analytical", ["analytical"], 25), sec("english", "English", ["english"], 20), sec("biology", "Biology", ["biology"], 20), sec("quantitative", "Quantitative", ["quantitative", "basic-math"], 15), sec("physics", "Physics", ["physics"], 10), sec("chemistry", "Chemistry", ["chemistry"], 10)] },
+    ],
+  }),
+  uniTest({
+    id: "bahria-buet", exam: "Bahria", shortName: "BUET", order: 11, name: "Bahria University Entry Test (BUET)", conductedBy: "Bahria University",
+    questionTags: ["NAT", "CSS"],
+    facts: [
+      { label: "Questions", value: "100 multiple-choice questions", status: "verified" },
+      { label: "Negative marking", value: "None", status: "verified" },
+      { label: "Duration", value: "Not confirmed. FWF uses 120 minutes", status: "unverified" },
+    ],
+    sources: [{ label: "Bahria University: BUET admission test subjects", url: "https://www.bahria.edu.pk/page/PageTemplate4?WebsiteID=1&pageContentId=4663" }],
+    variants: [
+      { id: "cs-eng", name: "Computer Science and Engineering", durationMinutes: 120, sections: [sec("english", "Verbal", ["english"], 30), sec("math", "Mathematics", ["math"], 30), sec("quantitative", "Quantitative", ["quantitative", "basic-math"], 15), sec("analytical", "Analytical", ["analytical"], 15), sec("physics", "Physics", ["physics"], 10)] },
+      { id: "business", name: "Business, media, maritime, social sciences and law", durationMinutes: 120, sections: [sec("english", "Verbal", ["english"], 50), sec("general-knowledge", "General Knowledge", ["general-knowledge", "pak-studies"], 20), sec("quantitative", "Quantitative", ["quantitative", "basic-math"], 15), sec("analytical", "Analytical", ["analytical"], 15)] },
+      { id: "medical", name: "Medical and allied", durationMinutes: 120, sections: [sec("english", "Verbal", ["english"], 25), sec("physics", "Physics", ["physics"], 25), sec("chemistry", "Chemistry", ["chemistry"], 25), sec("biology", "Biology", ["biology"], 25)] },
+    ],
+  }),
+  uniTest({
+    id: "etea-eng", exam: "ETEA", shortName: "ETEA", order: 12, name: "ETEA Engineering Entry Test", conductedBy: "ETEA, Khyber Pakhtunkhwa",
+    questionTags: ["ECAT", "NET"],
+    facts: [
+      { label: "Subject shares", value: "Physics 40, Mathematics 35, English 15, Chemistry or Computer Science 10 (out of 100)", status: "verified" },
+      { label: "Negative marking", value: "None", status: "verified" },
+      { label: "Number of questions and duration", value: "FWF uses 100 questions in 120 minutes", status: "unverified" },
+    ],
+    sources: [{ label: "UET Peshawar undergraduate prospectus", url: "https://www.uetpeshawar.edu.pk" }],
+    variants: [
+      { id: "chem", name: "Engineering (with Chemistry)", durationMinutes: 120, sections: [sec("physics", "Physics", ["physics"], 40), sec("math", "Mathematics", ["math"], 35), sec("english", "English", ["english"], 15), sec("chemistry", "Chemistry", ["chemistry"], 10)] },
+      { id: "cs", name: "Engineering (with Computer Science)", durationMinutes: 120, sections: [sec("physics", "Physics", ["physics"], 40), sec("math", "Mathematics", ["math"], 35), sec("english", "English", ["english"], 15), sec("computer", "Computer Science", ["computer"], 10)] },
+    ],
+  }),
   // ─────────────── CSS and PPSC (FWF practice formats) ───────────────
   // Carried over from the old Tests screen. These are NOT the official
   // patterns: FWF has not verified the CSS MPT or PPSC test formats, so every
@@ -496,6 +561,26 @@ function practiceProfile(p) {
       { id: "set30", name: "Practice set: 30 questions", durationMinutes: 30, sections: [sec("mixed", "Mixed questions", PRACTICE_SUBJECTS, 30)] },
       { id: "set60", name: "Long practice set: 60 questions", durationMinutes: 60, sections: [sec("mixed", "Mixed questions", PRACTICE_SUBJECTS, 60)] },
     ],
+  };
+}
+
+// A university's own test in the general computer-based layout.
+function uniTest(p) {
+  return {
+    category: "University entrance",
+    layout: "cbt",
+    officialFormat: "FWF general computer-based layout",
+    enabled: true,
+    version: PROFILES_VERSION,
+    lastChecked: "2026-12-25",
+    optionsPerQuestion: 4,
+    marksPerQuestion: 1,
+    negativeMarks: 0,
+    navigation: { mode: "free", allowBack: true, allowReview: true, allowClear: true },
+    shuffleQuestions: true,
+    shuffleOptions: false,
+    instructions: CBT_INSTRUCTIONS,
+    ...p,
   };
 }
 

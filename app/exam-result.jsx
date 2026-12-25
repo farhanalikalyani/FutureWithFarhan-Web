@@ -13,6 +13,7 @@ import { Fonts } from "../constants/fonts";
 import { focusRing, webPress, shadowSm } from "../components/ui/Cards";
 import MathText from "../components/exam/MathText";
 import { formatDuration } from "../components/exam/format";
+import { isSeriesId } from "../constants/testSeries";
 
 const PAGE = 20;
 
@@ -64,7 +65,7 @@ export default function ExamResult() {
   const r = result;
   const narrow = width < 720;
   const submitted = r.submittedAt?.toDate?.();
-  const modeLabel = r.paperId ? "Past paper" : r.mode === "full" ? "Full paper" : r.mode === "subject" ? "Subject test" : `Topic test: ${r.topic}`;
+  const modeLabel = r.paperId ? (isSeriesId(r.paperId) ? "Full-length test" : "Past paper") : r.mode === "full" ? "Full paper" : r.mode === "subject" ? "Subject test" : `Topic test: ${r.topic}`;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: Colors.background }} contentContainerStyle={[st.page, { paddingTop: insets.top + 16 }]}>

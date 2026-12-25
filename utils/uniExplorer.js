@@ -258,8 +258,69 @@ export const recordsOf = (snap, type) => snap?.records?.[type] || [];
 // marked as a semester total or first-semester tuition for a programme.
 export const TOTAL_UNITS = ["total per semester", "first-semester tuition"];
 export function semesterAmounts(fee) {
-  return [fee.data.perSemester, ...(fee.data.items || []).filter((i) => TOTAL_UNITS.includes(i.unit)).map((i) => i.amount)]
-    .filter((n) => typeof n === "number" && n > 0);
+  return feePlans(fee).rows.map((r) => r.semester);
+}
+
+// Turns a fee table into what a new student asks: what do I pay each semester,
+// to join, and for the whole degree? Uses the university's published charges.
+// Where only a rate per credit hour is published, a normal load of
+// CREDITS_PER_SEMESTER is assumed and the row is marked as an estimate.
+export const CREDITS_PER_SEMESTER = 16;
+const FIVE_YEAR = /^(pharmacy|llb|ba\/llb|doctor of|architecture$)/i;
+const REFUNDABLE = /refundable\)|security|caution/i;
+const base = (label) => label.replace(/,? total$|, (from the second|first) semester$/i, "").replace(/ \(\d+[^)]*\)$/, "").trim();
+const sum = (list) => list.reduce((n, i) => n + i.amount, 0);
+
+export function feePlans(fee) {
+  const d = fee.data;
+  const items = (d.items || []).filter((i) => typeof i.amount === "number" && i.amount > 0);
+  const unit = (u) => items.filter((i) => i.unit === u);
+  const once = unit("once").filter((i) => !/degree|hostel/i.test(i.label));
+  const refundable = sum(once.filter((i) => REFUNDABLE.test(i.label) && !/non-refundable/i.test(i.label)));
+  // Alternatives such as "Admission charges, Law" and "Admission charges, Pharmacy": count the highest one.
+  const groups = {};
+  once.filter((i) => !REFUNDABLE.test(i.label) || /non-refundable/i.test(i.label)).forEach((i) => {
+    const k = i.label.split(",")[0].replace(/ \(.*$/, "");
+    groups[k] = Math.max(groups[k] || 0, i.amount);
+  });
+  const joining = Object.values(groups).reduce((a, b) => a + b, 0);
+  const leaving = sum(unit("once").filter((i) => /degree/i.test(i.label)));
+  const extras = unit("per semester").filter((i) => !/tuition|optional/i.test(i.label));
+  const extraFirst = sum(extras.filter((i) => !/later/i.test(i.label)));
+  const extraLater = sum(extras.filter((i) => !/first semester/i.test(i.label)));
+
+  const row = (label, first, later, { estimate = false, firstPayment = null } = {}) => {
+    const semesters = FIVE_YEAR.test(label) ? 10 : 8;
+    // null when the table lists no joining charges: the real first bill is higher.
+    const start = firstPayment ?? (joining ? first + joining + refundable : null);
+    // Refundable deposits come back, so they are not part of the degree cost.
+    const degree = (firstPayment ?? first + joining) + later * (semesters - 1) + leaving;
+    return { label, semester: later, first: start, degree, semesters, estimate };
+  };
+
+  const rows = [];
+  if (d.perSemester > 0) rows.push(row(d.programmes, d.perSemester, d.perSemester));
+  else {
+    unit("total per semester").forEach((i) => {
+      const paid = unit("first payment").find((x) => base(x.label) === base(i.label));
+      rows.push(row(base(i.label), i.amount, i.amount, { firstPayment: paid ? paid.amount : null }));
+    });
+    unit("first-semester tuition").forEach((i) => rows.push(row(base(i.label), i.amount + extraFirst, i.amount + extraLater)));
+    const rate = d.perCredit || unit("per credit hour").find((i) => /^tuition/i.test(i.label))?.amount;
+    if (!rows.length && rate > 0) {
+      const t = rate * CREDITS_PER_SEMESTER;
+      rows.push(row(d.programmes, t + extraFirst, t + extraLater, { estimate: true }));
+    }
+  }
+  return { rows, refundable, joining };
+}
+
+// 221750 -> "2.2 lakh", the way fees are spoken about in Pakistan.
+export function lakh(n) {
+  const f = (x) => String(Math.round(x * 10) / 10);
+  if (n >= 9950000) return f(n / 1e7) + " crore";
+  if (n >= 99500) return f(n / 1e5) + " lakh";
+  return Math.round(n / 1000) + " thousand";
 }
 
 // Topic pages: which record types each one needs.
