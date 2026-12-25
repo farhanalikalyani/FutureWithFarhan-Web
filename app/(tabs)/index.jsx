@@ -48,7 +48,7 @@ const MODULES = [
   { id: "planner", label: "Planner", desc: "Tasks, timer, GPA", icon: "calendar-outline", route: "/planner", color: "#3B82F6" },
   { id: "results", label: "Results", desc: "Your test history", icon: "stats-chart-outline", route: "/results", color: "#20A779" },
   { id: "bookmarks", label: "Saved Resources", desc: "Items you saved", icon: "bookmark-outline", route: "/bookmarks", color: "#E5A00D" },
-  { id: "opportunities", label: "Opportunities", desc: "Competitions, workshops", icon: "star-outline", route: "/opportunities", color: "#F59E0B" },
+  { id: "opportunities", label: "Opportunities", desc: "Competitions, internships", icon: "star-outline", route: "/opportunities", color: "#F59E0B" },
   { id: "locker", label: "Locker", desc: "Your documents", icon: "lock-closed-outline", route: "/locker", color: "#64748B" },
 ];
 
