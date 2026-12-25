@@ -3,6 +3,7 @@
 // HTTP host, such as Netlify (http.js).
 const exam = require("./exam/handlers");
 const practice = require("./exam/practice");
+const {checkRate} = require("./limits");
 
 const ROUTES = {
   // Exam Simulator: the server owns the clock and the answer keys.
@@ -31,6 +32,7 @@ const HTTP_STATUS = {
 async function run(db, name, uid, data) {
   if (!uid) throw Object.assign(new Error("Please sign in to take a test."), {code: "unauthenticated"});
   try {
+    checkRate(name, uid);
     return await ROUTES[name](db, uid, data || {}, Date.now());
   } catch (e) {
     if (Object.hasOwn(HTTP_STATUS, e.code) && e.code !== "internal") throw e;

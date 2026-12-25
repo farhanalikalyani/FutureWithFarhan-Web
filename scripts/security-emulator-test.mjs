@@ -16,6 +16,7 @@ import {
 import { getFunctions, connectFunctionsEmulator, httpsCallable, httpsCallableFromURL } from "firebase/functions";
 
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
 const PROJECT = "demo-fwf";
 const require = createRequire(new URL("../functions/package.json", import.meta.url));
 const { initializeApp: adminInit } = require("firebase-admin/app");
@@ -75,6 +76,8 @@ async function main() {
   const bobUid = await signUp(bob, "bob");
   const adminUid = await signUp(admin, "admin");
   await root.doc("users/" + adminUid).update({ isAdmin: true });
+  await require("firebase-admin/auth").getAuth().updateUser(adminUid, { emailVerified: true });
+  await admin.auth.currentUser.getIdToken(true);
 
   console.log("\nUser roles");
   const eve = client("eve");

@@ -7,6 +7,7 @@ import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword } from "fi
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, serverTimestamp, deleteField } from "firebase/firestore";
 
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
 const PROJECT = "demo-fwf";
 const require = createRequire(new URL("../functions/package.json", import.meta.url));
 const { initializeApp: adminInit } = require("firebase-admin/app");
@@ -39,6 +40,8 @@ const guest = client("guest"), student = client("student"), admin = client("admi
 await signUp(student, "student");
 const adminUid = await signUp(admin, "admin");
 await root.doc("users/" + adminUid).update({ isAdmin: true });
+await require("firebase-admin/auth").getAuth().updateUser(adminUid, { emailVerified: true });
+await admin.auth.currentUser.getIdToken(true);
 
 const id = "zz-test_facility_" + run;
 const at = (c) => doc(c.db, "uniRecords", id);

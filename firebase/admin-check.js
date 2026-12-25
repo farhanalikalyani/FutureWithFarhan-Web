@@ -13,8 +13,3 @@ export async function isUserAdmin(uid) {
     return false;
   }
 }
-
-export async function makeUserAdmin(uid) {
-  const { updateDoc, doc } = await import("firebase/firestore");
-  await updateDoc(doc(db, "users", uid), { isAdmin: true });
-}

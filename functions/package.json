@@ -3,7 +3,7 @@
   "description": "Cloud Functions for Firebase",
   "scripts": {
     "lint": "eslint .",
-    "test": "node --test exam/engine.test.js exam/practice.test.js exam/paper.test.js http.test.js",
+    "test": "node --test exam/engine.test.js exam/practice.test.js exam/paper.test.js http.test.js limits.test.js",
     "serve": "firebase emulators:start --only functions",
     "shell": "firebase functions:shell",
     "start": "npm run shell",

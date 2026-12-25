@@ -14,7 +14,8 @@ const crypto = require("crypto");
 const {cached, clearCache} = require("./cache");
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const engine = require("./engine");
-const {activityPatch} = require("./practice");
+const {activityPatch, dayKey} = require("./practice");
+const {checkDay} = require("../limits");
 const {subjectLabel} = require("./subjects");
 const {recordStats} = require("./stats");
 const {recordProgress, recordMistakes} = require("./learning");
@@ -96,6 +97,9 @@ async function startExam(db, uid, data, now = Date.now()) {
           {activeSessionId: doc.id});
     }
   }
+
+  // A finished or expired test counts as one, so this also covers abandoned ones.
+  checkDay(await db.collection("users").doc(uid).get(), dayKey(now), "tests");
 
   let plan;
   try {

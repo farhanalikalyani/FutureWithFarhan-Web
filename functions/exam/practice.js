@@ -12,6 +12,7 @@ const {cached} = require("./cache");
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const {subjectKey, categoryTags, subjectLabel} = require("./subjects");
 const {recordStats} = require("./stats");
+const {checkDay} = require("../limits");
 const {recordProgress, recordMistakes} = require("./learning");
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
@@ -102,13 +103,24 @@ async function practiceCheck(db, uid, data, now = Date.now()) {
   const answer = data && typeof data.answer === "string" ? data.answer.toUpperCase() : null;
   if (!id || !answer || !LETTERS.includes(answer)) throw fail("invalid-argument", "Choose an option.");
 
-  const [qSnap, kSnap] = await db.getAll(
-      db.collection("examQuestions").doc(id),
-      db.collection("examAnswerKeys").doc(id),
-  );
+  const [[qSnap, kSnap, user], open] = await Promise.all([
+    db.getAll(
+        db.collection("examQuestions").doc(id),
+        db.collection("examAnswerKeys").doc(id),
+        db.collection("users").doc(uid),
+    ),
+    db.collection("examSessions").where("userId", "==", uid).where("status", "==", "active")
+        .select("endsAt", "sectionQuestionIds").limit(10).get(),
+  ]);
+  checkDay(user, dayKey(now), "questions");
   if (!qSnap.exists || qSnap.get("status") !== "published" || qSnap.get("usage") === "exam") {
     throw fail("not-found", "This question is not available.");
   }
+  // Many questions are used in both practice and tests. Never give the answer to
+  // one that is in the student's own running test.
+  const inTest = open.docs.some((s) => now < s.get("endsAt").toMillis() &&
+    Object.values(s.get("sectionQuestionIds") || {}).some((ids) => ids.includes(id)));
+  if (inTest) throw fail("failed-precondition", "This question is in your running test. Submit the test first.");
   if (!kSnap.exists) throw fail("failed-precondition", "This question has no answer key yet.");
 
   const correctOption = String(kSnap.get("correct"));
