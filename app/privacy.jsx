@@ -3,13 +3,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Colors } from "../constants/colors";
 import { Fonts } from "../constants/fonts";
+import { CONTACT, MAILTO } from "../constants/contact";
+import { linkProps } from "../components/ui/LinkButton";
 
 // Public page: opens without logging in, so students and parents can read it
 // before signing up. Keep it true to the code. If the data the app stores
 // (firestore.rules) or the services it uses change,
 // change this page in the same commit.
-const UPDATED = "24 December 2026";
-const CONTACT = "support@futurewithfarhan.com";
+const UPDATED = "26 December 2026";
 
 const SECTIONS = [
   {
@@ -36,6 +37,8 @@ const SECTIONS = [
       "Other students can see your community posts and the name on them. They cannot see your results, profile or locker.",
       "FWF administrators can see student profiles and test results, to support students and run the app.",
       "Google Firebase stores our data and handles sign-in, Netlify runs our exam server, and GitHub hosts this website. These companies may keep data outside Pakistan.",
+      "Our feedback form is a Google Form: Google stores what you send, and the FWF team reads it. Notes you contribute may be published after review.",
+      "Our WhatsApp group is optional and run on WhatsApp. Its members can see your phone number and what you post there.",
     ],
   },
   {
@@ -58,6 +61,7 @@ const SECTIONS = [
 
 export default function PrivacyScreen() {
   const router = useRouter();
+  const link = linkProps(MAILTO, "Email " + CONTACT.email);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   return (
@@ -87,7 +91,7 @@ export default function PrivacyScreen() {
         <View style={styles.section}>
           <Text style={styles.heading} accessibilityRole="header">Contact and changes</Text>
           <Text style={styles.text}>
-            Questions or requests: {CONTACT}. If we change how we use your data, we will update this page and its date.
+            Questions or requests: <Text {...link} style={styles.link}>{CONTACT.email}</Text>. If we change how we use your data, we will update this page and its date.
           </Text>
         </View>
       </View>
@@ -108,4 +112,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", marginBottom: 8 },
   bullet: { width: 18, fontSize: 16, lineHeight: 25, color: Colors.orange },
   rowText: { flex: 1 },
+  link: { fontFamily: Fonts.semiBold, textDecorationLine: "underline" },
 });

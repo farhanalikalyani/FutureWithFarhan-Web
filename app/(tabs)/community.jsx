@@ -7,6 +7,7 @@ import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { notify } from "../../utils/notify";
+import WhatsAppCard from "../../components/community/WhatsAppCard";
 
 const CATEGORIES = ["All", "MDCAT", "ECAT", "CSS", "Scholarships", "University", "Career", "General"];
 const TAGS_COLOR = { MDCAT: "#EF4444", ECAT: "#3B82F6", CSS: "#10B981", Scholarships: "#F5A623", University: "#8B5CF6", Career: "#EC4899", General: "#14B8A6" };
@@ -83,6 +84,7 @@ export default function CommunityScreen() {
       </View>
 
       <View style={styles.body}>
+        <WhatsAppCard compact style={{ marginBottom: 14 }} />
         <View style={styles.topRow}>
           <View style={styles.searchRow}>
             <Ionicons name="search-outline" size={16} color={Colors.textMuted} />

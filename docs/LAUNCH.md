@@ -13,7 +13,7 @@ The live site is the 3 December build and has no exam simulator. Do the steps in
 ## Before you start
 
 - [ ] A Netlify account on the Free plan.
-- [ ] `support@futurewithfarhan.com` works and someone reads it. The privacy policy tells students to write there.
+- [ ] Someone reads the official mailbox in `constants/contact.js`. The privacy policy tells students to write there.
 - [ ] Your account has `isAdmin: true` in the live `users` collection.
 - [ ] Your changes are committed, and `git status` shows nothing unexpected.
 
