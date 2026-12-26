@@ -9,6 +9,7 @@ import { collection, getDocs, query, where, orderBy } from "../../firebase/read"
 import { rdb as db } from "../../firebase/read";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import LoadError from "../../components/ui/LoadError";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 
@@ -21,6 +22,7 @@ export default function VideosScreen() {
   const [videos, setVideos] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
 
@@ -28,6 +30,7 @@ export default function VideosScreen() {
 
   async function loadVideos() {
     setLoading(true);
+    setLoadError(null);
     try {
       let q;
       if (category === "All") {
@@ -43,6 +46,7 @@ export default function VideosScreen() {
       }
     } catch (e) {
       console.log("Videos error:", e);
+      setLoadError(e);
     } finally {
       setLoading(false);
     }
@@ -123,6 +127,8 @@ export default function VideosScreen() {
 
         {loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
+        ) : loadError ? (
+          <LoadError error={loadError} onRetry={loadVideos} />
         ) : filtered.length === 0 ? (
           <View style={styles.emptyBox}>
             <View style={styles.emptyIconWrap}>

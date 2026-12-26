@@ -8,7 +8,7 @@
 // A question with usage "exam" is kept out of practice, so its answer is never
 // revealed before an exam is submitted.
 
-const {cached} = require("./cache");
+const {list, markChanged} = require("../lists");
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const {subjectKey, categoryTags, subjectLabel} = require("./subjects");
 const {recordStats} = require("./stats");
@@ -17,7 +17,7 @@ const {recordProgress, recordMistakes} = require("./learning");
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 // Most questions one practice list can hold. Each one costs a database read when
-// the list is not in the cache, so this only guards against a runaway bank.
+// the list has to be built again (lists.js), so this only guards against a runaway bank.
 const PRACTICE_MAX = 2000;
 // Questions sent in one reply, so nobody can take the whole bank in one request.
 const PAGE = 30;
@@ -91,7 +91,7 @@ async function practiceList(db, uid, data) {
   // tests carry just the tag "SERIES", and must not be read for practice.
   q = q.where("exams", "array-contains-any", !tag ? PRACTICE_TAGS : tag === "ALL" ? ["ALL"] : [tag, "ALL"]);
   if (subject) q = q.where("subject", "==", subject);
-  const questions = await cached(`practice|${tag}|${subject}`, async () => (await q.limit(PRACTICE_MAX).get()).docs
+  const questions = await list(db, "questions", `practice|${tag}|${subject}`, async () => (await q.limit(PRACTICE_MAX).get()).docs
       .filter((d) => d.get("usage") !== "exam")
       .map((d) => publicQuestion(d.id, d.data()))
       .sort((a, b) => b.createdAt - a.createdAt));
@@ -246,6 +246,7 @@ async function migrateLegacyMcqs(db, uid, data, now = Date.now()) {
     }
   }
   if (writes) await batch.commit();
+  if (out.moved) await markChanged(db, "questions");
   const topicData = {};
   Object.entries(topics).forEach(([s, set]) => {
     topicData[s] = FieldValue.arrayUnion(...set);

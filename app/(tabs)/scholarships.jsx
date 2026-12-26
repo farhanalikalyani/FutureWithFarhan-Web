@@ -7,6 +7,7 @@ import { useAuth } from "../../context/AuthContext";
 import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import LoadError from "../../components/ui/LoadError";
 import { EmptyBlock, Skeleton, shadowSm, webPress, focusRing } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 import { doc, setDoc } from "firebase/firestore";
@@ -37,6 +38,7 @@ export default function ScholarshipsScreen() {
   const [items, setItems] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [type, setType] = useState("All");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
@@ -51,6 +53,7 @@ export default function ScholarshipsScreen() {
 
   async function loadScholarships() {
     setLoading(true);
+    setLoadError(null);
     try {
       const snap = await read.getDocs(read.query(read.collection(read.rdb, "scholarships"), read.orderBy("createdAt", "desc"), read.limit(100)));
       setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
@@ -62,6 +65,7 @@ export default function ScholarshipsScreen() {
       }
     } catch (e) {
       console.log("Scholarships error:", e);
+      setLoadError(e);
     } finally {
       setLoading(false);
     }
@@ -218,6 +222,8 @@ export default function ScholarshipsScreen() {
               <Skeleton height={130} radius={18} />
               <Skeleton height={130} radius={18} />
             </View>
+          ) : loadError ? (
+            <LoadError error={loadError} onRetry={loadScholarships} />
           ) : filtered.length === 0 ? (
             <EmptyBlock
               icon="ribbon-outline"

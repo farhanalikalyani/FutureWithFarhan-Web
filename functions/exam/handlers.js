@@ -11,7 +11,8 @@
 //   examResults/{id}/detail/review   per-question review, written only here
 
 const crypto = require("crypto");
-const {cached, cachedDocs, clearCache} = require("./cache");
+const {cachedDocs, clearCache} = require("./cache");
+const {list} = require("../lists");
 const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const engine = require("./engine");
 const {activityPatch, dayKey} = require("./practice");
@@ -269,13 +270,13 @@ async function startExam(db, uid, data, now = Date.now()) {
 async function loadPool(db, subjects, tags) {
   const seen = new Map();
   for (const subject of subjects || []) {
-    const list = await cached(`pool|${subject}|${tags.join()}`, async () => (await db.collection("examQuestions")
+    const found = await list(db, "questions", `pool|${subject}|${tags.join()}`, async () => (await db.collection("examQuestions")
         .where("subject", "==", subject)
         .where("status", "==", "published")
         .where("exams", "array-contains-any", tags)
         .select("topic", "difficulty")
         .get()).docs.map((d) => ({id: d.id, topic: d.get("topic"), difficulty: d.get("difficulty")})));
-    list.forEach((q) => seen.set(q.id, q));
+    found.forEach((q) => seen.set(q.id, q));
   }
   return Array.from(seen.values());
 }

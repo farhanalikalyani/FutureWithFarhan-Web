@@ -5,6 +5,7 @@ import { collection, getDocs, query, orderBy, limit } from "../../firebase/read"
 import { rdb as db } from "../../firebase/read";
 import { RefreshableScrollView } from "../../components/ui/PullToRefresh";
 import { EmptyState } from "../../components/ui/EmptyState";
+import LoadError from "../../components/ui/LoadError";
 import { timeAgo } from "../../utils/formatting";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
@@ -18,6 +19,7 @@ const PRIORITY_CONFIG = {
 export default function NotificationsScreen() {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [readIds, setReadIds] = useState(new Set());
 
@@ -27,9 +29,11 @@ export default function NotificationsScreen() {
     try {
       const q = query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(50));
       const snap = await getDocs(q);
+      setLoadError(null);
       setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     } catch (e) {
       console.log("Notifications error:", e);
+      setLoadError(e);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -61,7 +65,9 @@ export default function NotificationsScreen() {
           onRefresh={() => { setRefreshing(true); loadNotifications(); }}
           contentContainerStyle={{ padding: 16 }}
         >
-          {notifications.length === 0 ? (
+          {loadError ? (
+            <LoadError error={loadError} onRetry={loadNotifications} />
+          ) : notifications.length === 0 ? (
             <EmptyState
               icon="notifications-outline"
               title="No Notifications"

@@ -8,6 +8,7 @@ import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bo
 import { getNotesList } from "../../firebase/content";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import LoadError from "../../components/ui/LoadError";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 
@@ -23,6 +24,7 @@ export default function NotesScreen() {
   const [notes, setNotes] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
 
@@ -30,6 +32,7 @@ export default function NotesScreen() {
 
   async function loadNotes() {
     setLoading(true);
+    setLoadError(null);
     try {
       if (!user) return;
       const [list, bms] = await Promise.all([getNotesList(), getUserBookmarks(user.uid, "note").catch(() => [])]);
@@ -37,6 +40,7 @@ export default function NotesScreen() {
       setSavedIds(new Set(bms.map((b) => b.itemId)));
     } catch (e) {
       console.log("Notes error:", e);
+      setLoadError(e);
     } finally {
       setLoading(false);
     }
@@ -115,6 +119,8 @@ export default function NotesScreen() {
 
         {loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
+        ) : loadError ? (
+          <LoadError error={loadError} onRetry={loadNotes} />
         ) : filtered.length === 0 ? (
           <View style={styles.emptyBox}>
             <View style={styles.emptyIconWrap}>

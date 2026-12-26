@@ -47,7 +47,9 @@ async function cachedDocs(db, collection, ids, now = Date.now()) {
   return ids.map((id) => found.get(id));
 }
 
-module.exports = {cached, cachedDocs, clearCache: () => {
+const isCacheOn = () => ttlMs() > 0;
+
+module.exports = {cached, cachedDocs, isCacheOn, clearCache: () => {
   store.clear();
   docStore.clear();
 }};

@@ -7,7 +7,8 @@
 // batches ["id", ...]. Premium items open for users with isPremium, for students
 // in one of the item's batches, and for admins. Only admins can set those
 // fields on a user (firestore.rules).
-const {cached, cachedDocs} = require("./exam/cache");
+const {cachedDocs} = require("./exam/cache");
+const {list} = require("./lists");
 const {FieldValue} = require("firebase-admin/firestore");
 const {dayKey, cleanSubject} = require("./activity");
 
@@ -42,7 +43,7 @@ function checkAccess(snap, item) {
 const millis = (t) => (t && t.toMillis ? t.toMillis() : 0);
 
 async function notesList(db) {
-  const notes = await cached("notes", async () => (await db.collection("notes").orderBy("createdAt", "desc")
+  const notes = await list(db, "notes", "notes", async () => (await db.collection("notes").orderBy("createdAt", "desc")
       .select("title", "subject", "category", "exams", "description", "pages", "access", "createdAt").get()).docs
       .map((d) => {
         const n = d.data();
@@ -85,7 +86,7 @@ async function noteOpen(db, uid, data, now = Date.now()) {
 // Ordinary past papers. The full-length test series have no createdAt, so the
 // query leaves them out; the app knows them from constants/testSeries.js.
 async function papersList(db) {
-  const papers = await cached("papers", async () => (await db.collection("pastPapers").orderBy("createdAt", "desc").get()).docs
+  const papers = await list(db, "papers", "papers", async () => (await db.collection("pastPapers").orderBy("createdAt", "desc").get()).docs
       .map((d) => {
         const p = d.data();
         return {

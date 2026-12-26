@@ -10,6 +10,7 @@ import {
 import { db, auth } from "./config";
 import * as read from "./read";
 import { serverCall } from "./server";
+import { markInBatch } from "./listChanges";
 import { DEFAULT_PROFILES } from "../constants/examProfiles";
 import { LIVE_ONLY_FIELDS } from "../utils/examProfileValidate";
 
@@ -28,6 +29,8 @@ export function examErrorMessage(e) {
   if (code === "unavailable" || code === "deadline-exceeded" || /network/i.test(e?.message || "")) {
     return "You seem to be offline. Your answers are kept on this device; reconnect and try again.";
   }
+  // Straight from the database: the free daily limit is used up.
+  if (e?.code === "resource-exhausted") return "FWF is very busy right now. Please try again later.";
   if (code === "unauthenticated") return "Please sign in again.";
   if (code === "internal" && !e?.message) return "Something went wrong on our side. Please try again.";
   return e?.message || "Something went wrong. Please try again.";
@@ -397,6 +400,7 @@ export async function saveExamQuestion(q, id) {
     ...(id ? {} : { createdAt: serverTimestamp(), createdBy: actor() }),
   }, { merge: true });
   batch.set(doc(db, "examAnswerKeys", ref.id), { correct, explanation: explanation || "", updatedAt: serverTimestamp() });
+  markInBatch(batch, "questions");
   await batch.commit();
   return ref.id;
 }
@@ -423,6 +427,7 @@ export async function deleteExamQuestion(id) {
   const batch = writeBatch(db);
   batch.delete(doc(db, "examQuestions", id));
   batch.delete(doc(db, "examAnswerKeys", id));
+  markInBatch(batch, "questions");
   await batch.commit();
 }
 
@@ -446,6 +451,7 @@ export async function importExamQuestions(questions, onProgress) {
       }, { merge: true });
       batch.set(doc(db, "examAnswerKeys", ref.id), { correct, explanation: explanation || "", updatedAt: serverTimestamp() });
     });
+    markInBatch(batch, "questions");
     await batch.commit();
     done = Math.min(questions.length, i + 200);
     onProgress?.(done);
@@ -476,6 +482,7 @@ export async function setExamQuestionsStatus(questions, status, note) {
   for (let i = 0; i < questions.length; i += 400) {
     const batch = writeBatch(db);
     questions.slice(i, i + 400).forEach((q) => batch.update(doc(db, "examQuestions", q.id), statusPatch(status, note)));
+    markInBatch(batch, "questions");
     await batch.commit();
   }
   if (status === "published") await addTopics(questions);
@@ -484,7 +491,10 @@ export async function setExamQuestionsStatus(questions, status, note) {
 // Sends a question back to draft with the reason. The reason blocks
 // verification until someone edits the question.
 export async function rejectExamQuestion(id, reason) {
-  await updateDoc(doc(db, "examQuestions", id), { ...statusPatch("draft", "Rejected: " + reason), reviewNotes: [reason] });
+  const batch = writeBatch(db);
+  batch.update(doc(db, "examQuestions", id), { ...statusPatch("draft", "Rejected: " + reason), reviewNotes: [reason] });
+  markInBatch(batch, "questions");
+  await batch.commit();
 }
 
 // One question as stored now, to refresh a list without reading all of it.

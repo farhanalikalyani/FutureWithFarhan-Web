@@ -3,6 +3,7 @@ import { addDoc, collection, doc, getDocs, serverTimestamp, updateDoc, writeBatc
 import { onAuthStateChanged } from "firebase/auth";
 import { db, auth } from "./config";
 import { serverCall } from "./server";
+import { markChanged } from "./listChanges";
 
 // Students cannot read these collections; the server sends lists without the
 // text, and one note at a time. Lists stay in memory for 5 minutes and are
@@ -47,7 +48,8 @@ async function upsertByTitle(col, rows) {
   return out;
 }
 
-export const importNotes = (rows) => upsertByTitle("notes", rows);
+// The list is refreshed even if the import stops halfway.
+export const importNotes = (rows) => upsertByTitle("notes", rows).finally(() => markChanged("notes"));
 
 // Full-length tests have fixed ids and no createdAt or category, so the lists of
 // ordinary past papers never load them. Everything else is matched by title.
@@ -59,6 +61,6 @@ export async function importPapers(rows) {
     series.slice(i, i + 200).forEach(({ id, title, description, online }) => batch.set(doc(db, "pastPapers", id), { title, description, online, updatedAt: serverTimestamp() }));
     await batch.commit();
   }
-  const out = rest.length ? await upsertByTitle("pastPapers", rest) : { added: 0, updated: 0 };
+  const out = rest.length ? await upsertByTitle("pastPapers", rest).finally(() => markChanged("papers")) : { added: 0, updated: 0 };
   return { ...out, series: series.length };
 }

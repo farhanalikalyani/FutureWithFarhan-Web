@@ -394,7 +394,7 @@ export default function ProfileScreen() {
               <View style={styles.aboutStats}>
                 {[
                   { label: "Practice Questions", value: "4,000+" },
-                  { label: "Past and Practice Papers", value: "450" },
+                  { label: "FWF Practice Papers", value: "450" },
                   { label: "Universities", value: "34" },
                   { label: "University Scholarships", value: "48" },
                 ].map((stat, i) => (

@@ -52,6 +52,8 @@ Remove-Variable k, v
 npx netlify-cli env:set FWF_CACHE_SECONDS 300
 ```
 
+Lists of notes, papers and questions are also kept ready-made in the database (`functions/lists.js`), so they cost 2 reads instead of up to 1,500. The admin screens refresh them. After changing that content with a script or in the Firebase console, set `at` in `listChanges/notes`, `listChanges/papers` or `listChanges/questions` to the current time, or students see the old list for up to a day (questions: a week). Publish `firestore.rules` before the website, because the admin screens write those markers.
+
 Then publish the server. Do this again after every change to a setting, because a running server keeps the old value:
 
 ```powershell

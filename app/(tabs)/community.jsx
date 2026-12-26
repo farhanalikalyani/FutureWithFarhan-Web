@@ -1,11 +1,12 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, ActivityIndicator } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, doc, increment } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, updateDoc, doc, increment } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import LoadError from "../../components/ui/LoadError";
 import { notify } from "../../utils/notify";
 import WhatsAppCard from "../../components/community/WhatsAppCard";
 
@@ -16,6 +17,7 @@ export default function CommunityScreen() {
   const { user } = useAuth();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [category, setCategory] = useState("All");
   const [showPost, setShowPost] = useState(false);
   const [form, setForm] = useState({ title: "", content: "", category: "General" });
@@ -26,10 +28,11 @@ export default function CommunityScreen() {
 
   async function loadPosts() {
     setLoading(true);
+    setLoadError(null);
     try {
-      const snapshot = await getDocs(query(collection(db, "community"), orderBy("createdAt", "desc")));
+      const snapshot = await getDocs(query(collection(db, "community"), orderBy("createdAt", "desc"), limit(100)));
       setPosts(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
-    } catch (e) { console.log(e); }
+    } catch (e) { console.log(e); setLoadError(e); }
     finally { setLoading(false); }
   }
 
@@ -106,6 +109,8 @@ export default function CommunityScreen() {
 
         {loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
+        ) : loadError ? (
+          <LoadError error={loadError} onRetry={loadPosts} />
         ) : (
           <ScrollView showsVerticalScrollIndicator={false}>
             {filtered.length === 0 ? (

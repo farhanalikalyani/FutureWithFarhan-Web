@@ -46,6 +46,11 @@ async function run(db, name, uid, data) {
     }
     return await ROUTES[name](db, uid, data || {}, Date.now());
   } catch (e) {
+    // Firestore's own "quota exceeded" (gRPC code 8): the free daily limit is used up.
+    if (e.code === 8) {
+      console.error("Database limit reached:", name);
+      throw Object.assign(new Error("FWF is very busy right now. Please try again later."), {code: "resource-exhausted"});
+    }
     if (Object.hasOwn(HTTP_STATUS, e.code) && e.code !== "internal") throw e;
     console.error("Server call failed:", name, e);
     throw Object.assign(new Error("Something went wrong. Your answers are saved; please try again."), {code: "internal"});

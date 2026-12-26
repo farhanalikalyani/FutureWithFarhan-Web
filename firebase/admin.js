@@ -2,19 +2,29 @@ import { db } from "./config";
 import {
   collection, addDoc, getDocs, getDoc,
   updateDoc, deleteDoc, doc, query,
-  orderBy, serverTimestamp, setDoc, limit,
+  orderBy, serverTimestamp, setDoc, limit, writeBatch, getCountFromServer,
 } from "firebase/firestore";
+import { markInBatch } from "./listChanges";
+
+// One change to a note or paper, together with its "last changed" marker.
+async function withMarker(group, change) {
+  const batch = writeBatch(db);
+  change(batch);
+  markInBatch(batch, group);
+  await batch.commit();
+}
 
 // ─── DASHBOARD STATS ──────────────────────────────────────
 export async function getDashboardStats() {
   const cols = ["users","notes","pastPapers","examQuestions","videos","scholarships","notifications","community","testResults","examResults"];
   const results = await Promise.all(
-    cols.map(c => getDocs(query(collection(db, c), limit(1000))).catch(() => ({ size: 0 })))
+    // A count costs one read per 1,000 documents; reading them would cost 1,000.
+    cols.map(c => getCountFromServer(collection(db, c)).then((s) => s.data().count).catch(() => 0))
   );
   // Universities students can see now. Research records are counted on their own screen.
   const index = await getDoc(doc(db, "uniPublic", "index")).catch(() => null);
   const universities = Object.keys((index && index.exists() && index.data().unis) || {}).length;
-  return { ...Object.fromEntries(cols.map((c, i) => [c, results[i].size])), universities };
+  return { ...Object.fromEntries(cols.map((c, i) => [c, results[i]])), universities };
 }
 
 // ─── USERS ────────────────────────────────────────────────
@@ -34,25 +44,29 @@ export async function deleteUserDoc(uid) {
 
 // ─── NOTES ────────────────────────────────────────────────
 export async function addNote(data) {
-  return await addDoc(collection(db, "notes"), { ...data, createdAt: serverTimestamp(), downloads: 0 });
+  const ref = doc(collection(db, "notes"));
+  await withMarker("notes", (b) => b.set(ref, { ...data, createdAt: serverTimestamp(), downloads: 0 }));
+  return ref;
 }
 export async function getAllNotes() {
   const snap = await getDocs(query(collection(db, "notes"), orderBy("createdAt", "desc"), limit(100)));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
-export async function updateNote(id, data) { await updateDoc(doc(db, "notes", id), data); }
-export async function deleteNote(id) { await deleteDoc(doc(db, "notes", id)); }
+export async function updateNote(id, data) { await withMarker("notes", (b) => b.update(doc(db, "notes", id), data)); }
+export async function deleteNote(id) { await withMarker("notes", (b) => b.delete(doc(db, "notes", id))); }
 
 // ─── PAST PAPERS ──────────────────────────────────────────
 export async function addPastPaper(data) {
-  return await addDoc(collection(db, "pastPapers"), { ...data, createdAt: serverTimestamp(), downloads: 0 });
+  const ref = doc(collection(db, "pastPapers"));
+  await withMarker("papers", (b) => b.set(ref, { ...data, createdAt: serverTimestamp(), downloads: 0 }));
+  return ref;
 }
 export async function getAllPastPapers() {
   const snap = await getDocs(query(collection(db, "pastPapers"), orderBy("createdAt", "desc"), limit(100)));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
-export async function updatePastPaper(id, data) { await updateDoc(doc(db, "pastPapers", id), data); }
-export async function deletePastPaper(id) { await deleteDoc(doc(db, "pastPapers", id)); }
+export async function updatePastPaper(id, data) { await withMarker("papers", (b) => b.update(doc(db, "pastPapers", id), data)); }
+export async function deletePastPaper(id) { await withMarker("papers", (b) => b.delete(doc(db, "pastPapers", id))); }
 
 // MCQs: see the question bank helpers in firebase/exam.js.
 

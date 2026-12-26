@@ -8,6 +8,7 @@ import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bo
 import { getPapersList } from "../../firebase/content";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import LoadError from "../../components/ui/LoadError";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 import { TEST_SERIES, seriesId } from "../../constants/testSeries";
@@ -23,6 +24,7 @@ export default function PastPapersScreen() {
   const [papers, setPapers] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const { exam } = useLocalSearchParams();
   const [category, setCategory] = useState(CATEGORIES.includes(exam) ? exam : "All");
   const [openSeries, setOpenSeries] = useState(null);
@@ -33,6 +35,7 @@ export default function PastPapersScreen() {
 
   async function loadPapers() {
     setLoading(true);
+    setLoadError(null);
     try {
       if (!user) return;
       const [list, bms] = await Promise.all([getPapersList(), getUserBookmarks(user.uid, "paper").catch(() => [])]);
@@ -40,6 +43,7 @@ export default function PastPapersScreen() {
       setSavedIds(new Set(bms.map((b) => b.itemId)));
     } catch (e) {
       console.log("Papers error:", e);
+      setLoadError(e);
     } finally {
       setLoading(false);
     }
@@ -182,6 +186,8 @@ export default function PastPapersScreen() {
 
         {loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
+        ) : loadError ? (
+          <LoadError error={loadError} onRetry={loadPapers} />
         ) : filtered.length === 0 ? (series.length > 0 ? null :
           <View style={styles.emptyBox}>
             <View style={styles.emptyIconWrap}>

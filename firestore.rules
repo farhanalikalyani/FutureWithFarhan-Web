@@ -91,6 +91,19 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Markers that tell the server its ready-made lists are out of date
+    // (functions/lists.js). The lists themselves are for the server only.
+    match /listChanges/{group} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && group in ['notes', 'papers', 'questions']
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
+    }
+    match /serverLists/{docId} {
+      allow read, write: if false;
+    }
+
     // Students who went over a limit (functions/limit.js).
     match /securityLog/{docId} {
       allow read, delete: if isAdmin();
