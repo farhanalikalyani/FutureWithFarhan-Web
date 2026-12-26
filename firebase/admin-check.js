@@ -1,9 +1,8 @@
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "./config";
+import { doc, getDoc, rdb } from "./read";
 
 export async function isUserAdmin(uid) {
   try {
-    const docRef = doc(db, "users", uid);
+    const docRef = doc(rdb, "users", uid);
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
       return docSnap.data().isAdmin === true;

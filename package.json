@@ -7,9 +7,9 @@
     "web": "expo start --web",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "export:web": "expo export --platform web",
+    "export:web": "expo export --platform web && node scripts/finish-web-build.mjs",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "predeploy": "expo export -p web",
+    "predeploy": "expo export -p web && node scripts/finish-web-build.mjs",
     "deploy": "gh-pages-clean && gh-pages --nojekyll -d dist"
   },
   "keywords": [],

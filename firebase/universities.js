@@ -5,29 +5,30 @@ import {
   writeBatch, serverTimestamp, deleteField, arrayUnion,
 } from "firebase/firestore";
 import { db, auth } from "./config";
+import * as read from "./read";
 import { GENERAL_ID, INDEX_ID, SECTIONS, buildSnapshot, buildIndexEntry, buildSection, recordTitle } from "../utils/uniExplorer";
 
 // ── students ──
 
 // Kept for the visit, so moving between pages does not read again.
 const cache = {};
-async function read(id) {
+async function readPublic(id) {
   if (!cache[id]) {
-    cache[id] = getDoc(doc(db, "uniPublic", id)).then((s) => (s.exists() ? s.data() : null)).catch((e) => { delete cache[id]; throw e; });
+    cache[id] = read.getDoc(read.doc(read.rdb, "uniPublic", id)).then((s) => (s.exists() ? s.data() : null)).catch((e) => { delete cache[id]; throw e; });
   }
   return cache[id];
 }
 export function clearExplorerCache() { Object.keys(cache).forEach((k) => delete cache[k]); }
 
 export async function getUniversityIndex() {
-  const d = await read(INDEX_ID);
+  const d = await readPublic(INDEX_ID);
   return Object.values(d?.unis || {}).sort((a, b) => a.name.localeCompare(b.name));
 }
-export const getUniversity = (uniId) => read(uniId);
-export const getGeneral = () => read(GENERAL_ID);
+export const getUniversity = (uniId) => readPublic(uniId);
+export const getGeneral = () => readPublic(GENERAL_ID);
 // Published records of one topic for every university: [{ uniId, records }].
 export async function getSection(id) {
-  const d = await read(id);
+  const d = await readPublic(id);
   return Object.entries(d?.unis || {}).map(([uniId, records]) => ({ uniId, records }));
 }
 
