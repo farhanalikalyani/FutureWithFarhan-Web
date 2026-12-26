@@ -8,6 +8,7 @@ import {
   waitForPendingWrites, documentId, deleteDoc,
 } from "firebase/firestore";
 import { db, auth } from "./config";
+import * as read from "./read";
 import { serverCall } from "./server";
 import { DEFAULT_PROFILES } from "../constants/examProfiles";
 import { LIVE_ONLY_FIELDS } from "../utils/examProfileValidate";
@@ -35,7 +36,10 @@ export function examErrorMessage(e) {
 // ── profiles ──
 
 export async function getExamProfiles({ includeDisabled = false } = {}) {
-  const snap = await getDocs(collection(db, "examProfiles"));
+  // The admin screen saves profiles back, so it must use the full client.
+  const snap = await (includeDisabled
+    ? getDocs(collection(db, "examProfiles"))
+    : read.getDocs(read.collection(read.rdb, "examProfiles")));
   const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   return list
     .filter((p) => includeDisabled || p.enabled)
@@ -94,11 +98,11 @@ export async function saveExamProgress(sessionId, patch) {
 }
 
 export async function getActiveSessions(uid) {
-  const snap = await getDocs(query(
-    collection(db, "examSessions"),
-    where("userId", "==", uid),
-    where("status", "==", "active"),
-    limit(5)
+  const snap = await read.getDocs(read.query(
+    read.collection(read.rdb, "examSessions"),
+    read.where("userId", "==", uid),
+    read.where("status", "==", "active"),
+    read.limit(5)
   ));
   return snap.docs.map((d) => {
     const s = d.data();
@@ -155,7 +159,7 @@ export async function countLegacyMcqs() {
 export async function loadTestHistory(uid) {
   const [verified, legacy] = await Promise.all([
     getMyExamResults(uid).catch(() => []),
-    getDocs(query(collection(db, "testResults"), where("userId", "==", uid), limit(300)))
+    read.getDocs(read.query(read.collection(read.rdb, "testResults"), read.where("userId", "==", uid), read.limit(300)))
       .then((snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })))
       .catch(() => []),
   ]);
@@ -189,19 +193,19 @@ export async function loadTestHistory(uid) {
 }
 
 export async function getMyExamResults(uid) {
-  const snap = await getDocs(query(collection(db, "examResults"), where("userId", "==", uid), limit(200)));
+  const snap = await read.getDocs(read.query(read.collection(read.rdb, "examResults"), read.where("userId", "==", uid), read.limit(200)));
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => (b.submittedAt?.toMillis?.() || 0) - (a.submittedAt?.toMillis?.() || 0));
 }
 
 export async function getExamResult(id) {
-  const snap = await getDoc(doc(db, "examResults", id));
+  const snap = await read.getDoc(read.doc(read.rdb, "examResults", id));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
 export async function getExamReview(id) {
-  const snap = await getDoc(doc(db, "examResults", id, "detail", "review"));
+  const snap = await read.getDoc(read.doc(read.rdb, "examResults", id, "detail", "review"));
   return snap.exists() ? snap.data().questions || [] : [];
 }
 
@@ -411,7 +415,7 @@ export async function addTopics(questions) {
 }
 
 export async function getTopics() {
-  const snap = await getDoc(doc(db, "examMeta", "topics"));
+  const snap = await read.getDoc(read.doc(read.rdb, "examMeta", "topics"));
   return snap.exists() ? snap.data() : {};
 }
 

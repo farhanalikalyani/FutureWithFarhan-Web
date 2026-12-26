@@ -3,9 +3,10 @@ import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions } fr
 import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { doc, getDoc, setDoc, collection, getDocs, query, orderBy, limit } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { loadTestHistory } from "../../firebase/exam";
 import { db } from "../../firebase/config";
+import * as read from "../../firebase/read";
 import { getAdmissionDeadlines } from "../../firebase/universities";
 import { todayIso } from "../../utils/uniExplorer";
 import ThemeToggle from "../../components/ui/ThemeToggle";
@@ -130,11 +131,11 @@ export default function Dashboard() {
   const load = useCallback(async () => {
     if (!user) { setLoading(false); return; }
     const [p, r, n, u, sc, v] = await Promise.allSettled([
-      getDoc(doc(db, "users", user.uid)),
+      read.getDoc(read.doc(read.rdb, "users", user.uid)),
       loadTestHistory(user.uid),
-      getDocs(query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(4))),
+      read.getDocs(read.query(read.collection(read.rdb, "notifications"), read.orderBy("createdAt", "desc"), read.limit(4))),
       getAdmissionDeadlines(todayIso()),
-      getDocs(query(collection(db, "scholarships"), limit(40))),
+      read.getDocs(read.query(read.collection(read.rdb, "scholarships"), read.limit(40))),
       getVisits(user.uid),
     ]);
     if (p.status === "fulfilled" && p.value.exists()) setProfile(p.value.data());

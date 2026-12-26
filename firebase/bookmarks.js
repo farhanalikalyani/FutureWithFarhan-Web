@@ -1,7 +1,7 @@
 import { db } from "./config";
+import * as read from "./read";
 import {
-  doc, setDoc, deleteDoc, getDocs,
-  collection, query, where, serverTimestamp,
+  doc, setDoc, deleteDoc, serverTimestamp,
 } from "firebase/firestore";
 
 export async function addBookmark(userId, item) {
@@ -24,21 +24,20 @@ export async function removeBookmark(userId, itemId) {
 export async function getUserBookmarks(userId, type = null) {
   let q;
   if (type) {
-    q = query(
-      collection(db, "bookmarks"),
-      where("userId", "==", userId),
-      where("type", "==", type)
+    q = read.query(
+      read.collection(read.rdb, "bookmarks"),
+      read.where("userId", "==", userId),
+      read.where("type", "==", type)
     );
   } else {
-    q = query(collection(db, "bookmarks"), where("userId", "==", userId));
+    q = read.query(read.collection(read.rdb, "bookmarks"), read.where("userId", "==", userId));
   }
-  const snap = await getDocs(q);
+  const snap = await read.getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
 export async function isBookmarked(userId, itemId) {
-  const { getDoc } = await import("firebase/firestore");
   const id = `${userId}_${itemId}`;
-  const snap = await getDoc(doc(db, "bookmarks", id));
+  const snap = await read.getDoc(read.doc(read.rdb, "bookmarks", id));
   return snap.exists();
 }

@@ -35,6 +35,9 @@ export default function Html({ children }) {
         <meta name="apple-mobile-web-app-title" content="FWF" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
+        <link rel="preconnect" href="https://firestore.googleapis.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://fwf-exam-server.netlify.app" crossOrigin="anonymous" />
         <link rel="manifest" href={`${BASE}/manifest.json`} />
         <link rel="apple-touch-icon" href={`${BASE}/apple-touch-icon.png`} />
         <script src={`${BASE}/install-prompt.js`} />

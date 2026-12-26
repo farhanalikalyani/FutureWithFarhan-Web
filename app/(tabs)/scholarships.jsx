@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Modal, Linking } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { collection, getDocs, query, orderBy, limit } from "firebase/firestore";
 import { db } from "../../firebase/config";
 import { useAuth } from "../../context/AuthContext";
 import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
@@ -10,7 +9,8 @@ import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { EmptyBlock, Skeleton, shadowSm, webPress, focusRing } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
+import * as read from "../../firebase/read";
 import { matchScholarship, verification } from "../../utils/insights";
 import { LEVELS, PROVINCES, FIELDS } from "../../constants/eligibility";
 
@@ -52,10 +52,10 @@ export default function ScholarshipsScreen() {
   async function loadScholarships() {
     setLoading(true);
     try {
-      const snap = await getDocs(query(collection(db, "scholarships"), orderBy("createdAt", "desc"), limit(100)));
+      const snap = await read.getDocs(read.query(read.collection(read.rdb, "scholarships"), read.orderBy("createdAt", "desc"), read.limit(100)));
       setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       if (user) {
-        const prof = await getDoc(doc(db, "users", user.uid)).catch(() => null);
+        const prof = await read.getDoc(read.doc(read.rdb, "users", user.uid)).catch(() => null);
         if (prof && prof.exists() && prof.data().eligibility) setElig(prof.data().eligibility);
         const bms = await getUserBookmarks(user.uid, "scholarship").catch(() => []);
         setSavedIds(new Set(bms.map((b) => b.itemId)));

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../firebase/config";
+import * as read from "../firebase/read";
 
 // A student's own profile picture: a small square JPEG kept in
 // users/{uid}/media/photo, which only that student can read (firestore.rules).
@@ -24,7 +25,7 @@ const publish = (uid, photo) => {
 function load(uid) {
   if (current.uid === uid) return;
   current = { uid, photo: null, loading: true };
-  getDoc(ref(uid))
+  read.getDoc(read.doc(read.rdb, "users", uid, "media", "photo"))
     .then((snap) => { if (current.uid === uid && current.loading) publish(uid, snap.exists() ? snap.data().data : null); })
     .catch(() => { if (current.uid === uid && current.loading) current = { uid: null, photo: null, loading: null }; });
 }

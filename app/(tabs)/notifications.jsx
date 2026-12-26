@@ -1,8 +1,8 @@
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { collection, getDocs, query, orderBy, limit } from "firebase/firestore";
-import { db } from "../../firebase/config";
+import { collection, getDocs, query, orderBy, limit } from "../../firebase/read";
+import { rdb as db } from "../../firebase/read";
 import { RefreshableScrollView } from "../../components/ui/PullToRefresh";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { timeAgo } from "../../utils/formatting";

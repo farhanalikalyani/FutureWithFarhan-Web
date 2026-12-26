@@ -1,23 +1,26 @@
 // Web: a note as ordinary HTML (headings, lists, tables), so it can be read by
 // screen readers and searched with Ctrl+F.
 import { Fragment, useMemo } from "react";
-import katex from "katex";
+import { useKatex } from "../../utils/katexLoader";
 import { splitMath } from "../exam/mathSplit";
 import { parseNote } from "../../utils/noteFormat";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 
-const mathHtml = (tex, displayMode) => katex.renderToString(tex, { displayMode, output: "mathml", throwOnError: false, trust: false, strict: "ignore" });
+const mathHtml = (katex, tex, displayMode) => katex.renderToString(tex, { displayMode, output: "mathml", throwOnError: false, trust: false, strict: "ignore" });
 
 // "big" draws fractions at full height, so formulas in tables are readable on a phone.
 function Inline({ text, big }) {
   let bold = false;
-  return splitMath(text).map((p, i) => {
+  const parts = splitMath(text);
+  const { katex, failed } = useKatex(parts.some((p) => p.type !== "text"));
+  return parts.map((p, i) => {
+    if (p.type !== "text" && !katex) return <span key={i} style={failed ? undefined : { visibility: "hidden" }}>{p.value}</span>;
     if (p.type !== "text") {
       // Formulas side by side (quad, qquad) are separate boxes, so they wrap on a phone.
       const math = p.type === "display"
-        ? <span className="eq">{p.value.split(/\\q?quad(?![a-z])/).map((tex, j) => <span key={j} dangerouslySetInnerHTML={{ __html: mathHtml(tex, true) }} />)}</span>
-        : <span dangerouslySetInnerHTML={{ __html: mathHtml((big ? "\\displaystyle " : "") + p.value, false) }} />;
+        ? <span className="eq">{p.value.split(/\\q?quad(?![a-z])/).map((tex, j) => <span key={j} dangerouslySetInnerHTML={{ __html: mathHtml(katex, tex, true) }} />)}</span>
+        : <span dangerouslySetInnerHTML={{ __html: mathHtml(katex, (big ? "\\displaystyle " : "") + p.value, false) }} />;
       return bold ? <strong key={i}>{math}</strong> : <Fragment key={i}>{math}</Fragment>;
     }
     return p.value.split("**").map((t, j) => {
