@@ -7,6 +7,8 @@ import { auth } from "../../firebase/config";
 import { resendVerificationEmail } from "../../firebase/auth";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { CONTACT, findAuthEmailUrl } from "../../constants/contact";
+import { linkProps } from "../ui/LinkButton";
 
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
@@ -18,11 +20,13 @@ export default function VerifyEmailBanner() {
 
   if (!user || user.emailVerified || hidden) return null;
 
+  const gmailUrl = findAuthEmailUrl(user.email);
+
   async function resend() {
     setBusy(true);
     try {
       await resendVerificationEmail();
-      setNote(`Sent to ${user.email}. Check your inbox and spam folder.`);
+      setNote(`Sent to ${user.email}. Look for ${CONTACT.authEmailSender}, also in Spam.`);
     } catch (e) {
       setNote(e?.message || "Could not send the email. Try again later.");
     } finally {
@@ -49,7 +53,7 @@ export default function VerifyEmailBanner() {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.title}>Please verify your email</Text>
         <Text style={s.text}>
-          {note || "We sent a link to " + user.email + ". Verifying helps you recover your account if you forget your password."}
+          {note || "We sent a link to " + user.email + ". Check Spam too. Verifying helps you recover your account if you forget your password."}
         </Text>
         <View style={s.row}>
           <Pressable onPress={resend} disabled={busy} style={[s.btn, webPress]} accessibilityRole="button">
@@ -58,6 +62,11 @@ export default function VerifyEmailBanner() {
           <Pressable onPress={check} disabled={busy} style={[s.btn, webPress]} accessibilityRole="button">
             <Text style={s.btnText}>I've verified</Text>
           </Pressable>
+          {!!gmailUrl && (
+            <Pressable {...linkProps(gmailUrl, "Find it in Gmail")} style={[s.btn, webPress]}>
+              <Text style={s.btnText}>Find it in Gmail</Text>
+            </Pressable>
+          )}
         </View>
       </View>
       <Pressable onPress={() => setHidden(true)} hitSlop={10} style={webPress} accessibilityRole="button" accessibilityLabel="Hide reminder">
