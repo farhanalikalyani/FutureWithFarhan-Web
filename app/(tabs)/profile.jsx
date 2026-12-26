@@ -390,12 +390,13 @@ export default function ProfileScreen() {
               <Text style={styles.aboutDesc}>
                 Pakistan's leading student success platform helping students discover opportunities, prepare for competitive exams, gain scholarships, choose careers, and build a better future.
               </Text>
+              {/* Counted from published content on 26 December 2026. Recount before changing. */}
               <View style={styles.aboutStats}>
                 {[
-                  { label: "Students Helped", value: "10,000+" },
-                  { label: "Scholarships Listed", value: "500+" },
-                  { label: "Universities", value: "50+" },
-                  { label: "MCQs Available", value: "10,000+" },
+                  { label: "Practice Questions", value: "4,000+" },
+                  { label: "Past and Practice Papers", value: "450" },
+                  { label: "Universities", value: "34" },
+                  { label: "University Scholarships", value: "48" },
                 ].map((stat, i) => (
                   <View key={i} style={styles.aboutStat}>
                     <Text style={styles.aboutStatValue}>{stat.value}</Text>
