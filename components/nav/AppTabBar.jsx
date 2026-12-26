@@ -7,6 +7,8 @@ import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, webPress } from "../ui/Cards";
+import Avatar from "../ui/Avatar";
+import Logo from "../ui/Logo";
 import { recordVisit } from "../dashboard/activity";
 import { NAV_GROUPS, MOBILE_TABS, LEARNING_ROUTES, resolveMobileTab } from "./navItems";
 
@@ -71,10 +73,7 @@ function Sidebar({ activeName, go }) {
   return (
     <View style={[s.sidebar, { width: collapsed ? 76 : 248 }]}>
       <View style={[s.brandRow, collapsed && { justifyContent: "center", paddingHorizontal: 0 }]}>
-        <View style={s.logo}>
-          <Text style={s.logoText}>FWF</Text>
-          <View style={s.logoDot} />
-        </View>
+        <Logo size={44} />
         {!collapsed && (
           <View style={{ flex: 1 }}>
             <Text style={s.brandName} numberOfLines={1}>Future With Farhan</Text>
@@ -106,9 +105,7 @@ function Sidebar({ activeName, go }) {
 
       <View style={s.footer}>
         <View style={[s.userRow, collapsed && { justifyContent: "center" }]}>
-          <View style={s.avatar}>
-            <Text style={s.avatarText}>{name[0].toUpperCase()}</Text>
-          </View>
+          <Avatar size={36} />
           {!collapsed && (
             <View style={{ flex: 1 }}>
               <Text style={s.userName} numberOfLines={1}>{name}</Text>
@@ -182,9 +179,6 @@ export default function AppTabBar({ state, navigation, descriptors }) {
 const s = StyleSheet.create({
   sidebar: { backgroundColor: Colors.white, borderRightWidth: 1, borderRightColor: Colors.border, alignSelf: "stretch" },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, height: 72, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  logo: { width: 40, height: 40, borderRadius: 13, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
-  logoText: { color: "#FFFFFF", fontFamily: Fonts.headingBold, fontSize: 13 },
-  logoDot: { position: "absolute", right: 5, top: 5, width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.orange },
   brandName: { fontFamily: Fonts.heading, fontSize: 15, color: Colors.textPrimary },
   brandSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
   groupTitle: { fontFamily: Fonts.semiBold, fontSize: 11, color: Colors.textMuted, letterSpacing: 0.8, marginBottom: 6, paddingLeft: 10 },
@@ -198,8 +192,6 @@ const s = StyleSheet.create({
   itemLabelActive: { fontFamily: Fonts.semiBold, color: Colors.primary },
   footer: { borderTopWidth: 1, borderTopColor: Colors.border, padding: 12, gap: 6 },
   userRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8 },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
-  avatarText: { color: "#FFFFFF", fontFamily: Fonts.bold, fontSize: 15 },
   userName: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary },
   userSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
   collapseBtn: { height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },

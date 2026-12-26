@@ -9,9 +9,11 @@ import Input from "../../components/ui/Input";
 import Logo from "../../components/ui/Logo";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import { useWelcome } from "../../utils/welcome";
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const welcome = useWelcome();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -52,13 +54,13 @@ export default function RegisterScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <LinearGradient colors={Colors.gradientBlue} style={styles.header}>
-        <Logo size={48} floating style={{ marginBottom: 10 }} />
+        <Logo size={96} style={{ marginBottom: 12 }} />
         <Text style={styles.headerTitle}>Create Account</Text>
-        <Text style={styles.headerSubtitle}>Start building your future today</Text>
+        <Text style={styles.headerSubtitle}>Start building your future with FWF</Text>
       </LinearGradient>
       <View style={styles.form}>
-        <Text style={styles.title}>Let's Get Started 🚀</Text>
-        <Text style={styles.subtitle}>Fill in your details to create your account</Text>
+        <Text style={styles.title}>{welcome?.title || " "}</Text>
+        <Text style={styles.subtitle}>{welcome?.line || " "}</Text>
         <Input label="Full Name" placeholder="Your full name" value={name} onChangeText={setName} error={errors.name} />
         <Input label="Email Address" placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" error={errors.email} />
         <Input label="Password" placeholder="Create a password" value={password} onChangeText={setPassword} secureTextEntry error={errors.password} />
@@ -86,7 +88,7 @@ const styles = StyleSheet.create({
   headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 6, textAlign: "center" },
   form: { flex: 1, backgroundColor: Colors.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -20, paddingHorizontal: 24, paddingTop: 32, paddingBottom: 40, maxWidth: 480, width: "100%", alignSelf: "center" },
   title: { fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6 },
-  subtitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, marginBottom: 28 },
+  subtitle: { fontSize: Fonts.sizes.sm, lineHeight: 21, minHeight: 42, fontFamily: Fonts.regular, color: Colors.textSecondary, marginBottom: 20 },
   row: { flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 24 },
   rowText: { color: Colors.textSecondary, fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular },
   rowLink: { color: Colors.primary, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },

@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword } from "firebase/auth";
 import {
-  getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, collection, getDocs, query, where, serverTimestamp,
+  getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, deleteDoc, updateDoc, collection, getDocs, query, where, serverTimestamp,
 } from "firebase/firestore";
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from "firebase/functions";
 
@@ -114,6 +114,24 @@ await check("a student saves and finds a bookmark", async () => {
 await denied("a bookmark cannot be pushed into another student's list", () =>
   updateDoc(doc(ali.db, "bookmarks", `${ali.uid}_n1`), { userId: sara.uid }));
 await denied("a bookmark cannot hold unknown or huge data", () => mark(ali, "n2", { junk: "x".repeat(50000) }));
+
+console.log("\nProfile picture");
+const photo = (by, of = by) => doc(by.db, "users", of.uid, "media", "photo");
+const jpeg = (chars) => "data:image/jpeg;base64," + "A".repeat(chars);
+const savePhoto = (by, data, of = by, over = {}) => setDoc(photo(by, of), { data, updatedAt: serverTimestamp(), ...over });
+await check("a student saves, changes and reads their own picture", async () => {
+  await savePhoto(ali, jpeg(20000));
+  await savePhoto(ali, jpeg(59000));
+  assert((await getDoc(photo(ali))).data().data.length > 59000, "not saved");
+});
+await denied("another student cannot see it", () => getDoc(photo(sara, ali)));
+await denied("another student cannot replace it", () => savePhoto(sara, jpeg(100), ali));
+await denied("a picture has a size limit", () => savePhoto(ali, jpeg(70000)));
+await denied("only a JPEG picture can be saved", () => savePhoto(ali, "data:image/svg+xml;base64,AAAA"));
+await denied("a web address cannot be saved as a picture", () => savePhoto(ali, "https://example.com/a.jpg"));
+await denied("a picture cannot carry other data", () => savePhoto(ali, jpeg(100), ali, { junk: "x" }));
+await denied("no other files can be stored beside it", () => setDoc(doc(ali.db, "users", ali.uid, "media", "other"), { data: jpeg(100), updatedAt: serverTimestamp() }));
+await check("a student removes their picture", () => deleteDoc(photo(ali)));
 
 console.log("\nCheating in an exam");
 const qid = (n) => `q-${run}-${n}`;

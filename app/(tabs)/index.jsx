@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { View, Text, Image, ScrollView, Pressable, StyleSheet, useWindowDimensions } from "react-native";
+import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +11,8 @@ import { todayIso } from "../../utils/uniExplorer";
 import ThemeToggle from "../../components/ui/ThemeToggle";
 import InstallCard from "../../components/ui/InstallCard";
 import SiteFooter from "../../components/ui/SiteFooter";
+import Avatar from "../../components/ui/Avatar";
+import { useWelcome } from "../../utils/welcome";
 import WhatsAppCard from "../../components/community/WhatsAppCard";
 import FeedbackSection from "../../components/community/FeedbackSection";
 import { useAuth } from "../../context/AuthContext";
@@ -169,6 +171,7 @@ export default function Dashboard() {
   }
 
   const name = user?.displayName || profile?.name || "Student";
+  const welcome = useWelcome();
   const firstName = name.split(" ")[0];
 
   // ---- numbers, all from real activity ----
@@ -223,11 +226,7 @@ export default function Dashboard() {
   const header = (
     <View style={s.header}>
       <Pressable onPress={() => router.push("/profile")} accessibilityRole="button" accessibilityLabel="Open profile" style={({ focused }) => [focused && focusRing, webPress]}>
-        {user?.photoURL ? (
-          <Image source={{ uri: user.photoURL }} style={s.avatarImg} accessibilityLabel="Profile picture" />
-        ) : (
-          <View style={s.avatar}><Text style={s.avatarText}>{name[0].toUpperCase()}</Text></View>
-        )}
+        <Avatar size={46} />
       </Pressable>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.hello} numberOfLines={1}>{greeting()}</Text>
@@ -426,6 +425,7 @@ export default function Dashboard() {
         contentContainerStyle={{ padding: pad, paddingTop: insets.top + pad, paddingBottom: 32, maxWidth: 1120, width: "100%", alignSelf: "center" }}
       >
         {header}
+        <Text style={s.welcome}>{welcome?.line || " "}</Text>
         {modeToggle}
         {!!saveError && <Text style={s.saveError} accessibilityRole="alert">{saveError}</Text>}
         {isDesktop ? (
@@ -456,9 +456,7 @@ export default function Dashboard() {
 
 const s = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
-  avatarImg: { width: 46, height: 46, borderRadius: 23 },
-  avatarText: { color: "#FFFFFF", fontFamily: Fonts.heading, fontSize: 18 },
+  welcome: { fontFamily: Fonts.medium, fontSize: 14, lineHeight: 21, color: Colors.textPrimary, marginTop: 12 },
   hello: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary },
   name: { fontFamily: Fonts.headingBold, fontSize: 22, color: Colors.orange },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },

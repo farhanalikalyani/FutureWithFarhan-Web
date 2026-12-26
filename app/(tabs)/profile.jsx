@@ -13,6 +13,9 @@ import { Fonts } from "../../constants/fonts";
 import { isDarkMode, setThemeMode } from "../../constants/theme";
 import { notify, confirmAction } from "../../utils/notify";
 import { useInstall } from "../../utils/install";
+import Avatar from "../../components/ui/Avatar";
+import Logo from "../../components/ui/Logo";
+import { canPickPhoto, pickImageFile, removeProfilePhoto, saveProfilePhoto, useProfilePhoto } from "../../utils/profilePhoto";
 import { computeStreakFrom } from "../../components/dashboard/activityStats";
 
 export default function ProfileScreen() {
@@ -24,6 +27,8 @@ export default function ProfileScreen() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const photo = useProfilePhoto(user?.uid);
+  const [savingPhoto, setSavingPhoto] = useState(false);
 
   // Modals
   const [showEditProfile, setShowEditProfile] = useState(false);
@@ -94,6 +99,31 @@ export default function ProfileScreen() {
       notify("Error", "Failed to update profile");
     } finally {
       setSavingProfile(false);
+    }
+  }
+
+  async function choosePhoto() {
+    if (savingPhoto) return;
+    const file = await pickImageFile();
+    if (!file) return;
+    setSavingPhoto(true);
+    try {
+      await saveProfilePhoto(user.uid, file);
+    } catch (e) {
+      notify("Picture not saved", e.friendly ? e.message : "Something went wrong. Check your internet and try again.");
+    } finally {
+      setSavingPhoto(false);
+    }
+  }
+
+  async function removePhoto() {
+    setSavingPhoto(true);
+    try {
+      await removeProfilePhoto(user.uid);
+    } catch {
+      notify("Picture not removed", "Something went wrong. Check your internet and try again.");
+    } finally {
+      setSavingPhoto(false);
     }
   }
 
@@ -176,15 +206,26 @@ export default function ProfileScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.avatarCircle}>
-          <Text style={styles.avatarText}>
-            {user?.displayName ? user.displayName[0].toUpperCase() : "S"}
-          </Text>
+          {savingPhoto ? <ActivityIndicator color="#FFFFFF" /> : <Avatar size={90} color="transparent" />}
           {isAdmin && (
             <View style={styles.adminBadge}>
               <Ionicons name="shield-checkmark" size={12} color="#FFFFFF" />
             </View>
           )}
         </View>
+        {canPickPhoto && !!user && (
+          <View style={styles.photoRow}>
+            <TouchableOpacity style={styles.photoBtn} onPress={choosePhoto} disabled={savingPhoto} accessibilityRole="button">
+              <Ionicons name="camera-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.photoBtnText}>{photo ? "Change photo" : "Add photo"}</Text>
+            </TouchableOpacity>
+            {!!photo && (
+              <TouchableOpacity style={styles.photoBtn} disabled={savingPhoto} accessibilityRole="button" onPress={() => confirmAction("Remove photo", "Remove your profile picture?", removePhoto, "Remove")}>
+                <Text style={styles.photoBtnText}>Remove</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
         <Text style={styles.name}>{user?.displayName || "Student"}</Text>
         {isAdmin && <Text style={styles.adminLabel}>⚡ Admin</Text>}
         <Text style={styles.email}>{user?.email}</Text>
@@ -343,9 +384,7 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             </View>
             <View style={styles.aboutContent}>
-              <View style={styles.aboutLogo}>
-                <Text style={styles.aboutLogoText}>FWF</Text>
-              </View>
+              <Logo size={96} style={{ marginBottom: 16 }} />
               <Text style={styles.aboutTitle}>Future With Farhan</Text>
               <Text style={styles.aboutVersion}>Version 1.0.0</Text>
               <Text style={styles.aboutDesc}>
@@ -377,7 +416,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 32, alignItems: "center", paddingHorizontal: 20 },
   avatarCircle: { width: 90, height: 90, borderRadius: 45, backgroundColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center", marginBottom: 12, position: "relative" },
-  avatarText: { color: "#FFFFFF", fontSize: 36, fontFamily: Fonts.bold },
+  photoRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  photoBtn: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)" },
+  photoBtnText: { color: "#FFFFFF", fontSize: 13, fontFamily: Fonts.semiBold },
   adminBadge: { position: "absolute", bottom: 0, right: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: Colors.gold, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: Colors.primary },
   name: { color: "#FFFFFF", fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
   adminLabel: { color: Colors.gold, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, marginTop: 2 },
@@ -413,8 +454,6 @@ const styles = StyleSheet.create({
   saveBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 20 },
   saveBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.md, fontFamily: Fonts.bold },
   aboutContent: { alignItems: "center", paddingBottom: 20 },
-  aboutLogo: { width: 80, height: 80, borderRadius: 20, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginBottom: 16 },
-  aboutLogoText: { color: "#FFFFFF", fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold },
   aboutTitle: { fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold, color: Colors.textPrimary },
   aboutVersion: { fontSize: Fonts.sizes.sm, color: Colors.textMuted, marginTop: 4 },
   aboutDesc: { fontSize: Fonts.sizes.sm, color: Colors.textSecondary, textAlign: "center", lineHeight: 22, marginTop: 12, marginBottom: 20 },

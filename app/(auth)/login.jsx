@@ -10,10 +10,13 @@ import { loginUser } from "../../firebase/auth";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import SiteFooter from "../../components/ui/SiteFooter";
+import Logo from "../../components/ui/Logo";
+import { useWelcome } from "../../utils/welcome";
 
 export default function LoginScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const welcome = useWelcome();
   const [email, setEmail] = useState(typeof params.email === "string" ? params.email : "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -51,9 +54,9 @@ export default function LoginScreen() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <View style={styles.logoBox}><Text style={styles.logoText}>FWF</Text></View>
-          <Text style={styles.title}>Welcome Back! 👋</Text>
-          <Text style={styles.subtitle}>Log in to continue your journey</Text>
+          <Logo size={120} style={styles.logo} />
+          <Text style={styles.title} accessibilityRole="header">{welcome?.title || " "}</Text>
+          <Text style={styles.subtitle}>{welcome?.line || " "}</Text>
         </View>
 
 
@@ -112,11 +115,11 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   scroll: { flexGrow: 1, padding: 24, maxWidth: 460, width: "100%", alignSelf: "center", justifyContent: "center" },
-  header: { alignItems: "center", paddingTop: 60, paddingBottom: 32 },
-  logoBox: { width: 80, height: 80, borderRadius: 22, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginBottom: 20 },
-  logoText: { color: "#FFFFFF", fontSize: 24, fontFamily: Fonts.bold },
-  title: { fontSize: 26, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6 },
-  subtitle: { fontSize: 14, fontFamily: Fonts.regular, color: Colors.textSecondary },
+  header: { alignItems: "center", paddingTop: 40, paddingBottom: 28 },
+  logo: { marginBottom: 20 },
+  title: { fontSize: 26, lineHeight: 34, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6, textAlign: "center" },
+  // Room for two lines, so the form does not jump when the message appears.
+  subtitle: { fontSize: 15, lineHeight: 22, minHeight: 44, fontFamily: Fonts.regular, color: Colors.textSecondary, textAlign: "center" },
   banner: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: Colors.warning + "15", borderRadius: 12, padding: 14, marginBottom: 16 },
   bannerText: { flex: 1, fontSize: 13, color: Colors.textSecondary },
   resend: { fontSize: 14, fontFamily: Fonts.bold, color: Colors.primary },

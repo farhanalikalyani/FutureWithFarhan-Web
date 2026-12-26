@@ -18,6 +18,7 @@ const SECTIONS = [
     items: [
       "Account details: your name and email address. Your password is handled by Google Firebase sign-in, and we cannot see it.",
       "Profile details you choose to add, such as your city, education and goal.",
+      "A profile picture, if you add one. It is saved as a small copy without its location details, only you can see it in the app, and you can remove it at any time.",
       "Study records: your answers, test results, mistakes, topic progress, activity, study goal and exam date.",
       "Things you save or post: bookmarks, community posts, and the links and descriptions in your locker.",
     ],
