@@ -10,6 +10,9 @@ import { getAdmissionDeadlines } from "../../firebase/universities";
 import { todayIso } from "../../utils/uniExplorer";
 import ThemeToggle from "../../components/ui/ThemeToggle";
 import InstallCard from "../../components/ui/InstallCard";
+import SiteFooter from "../../components/ui/SiteFooter";
+import WhatsAppCard from "../../components/community/WhatsAppCard";
+import FeedbackSection from "../../components/community/FeedbackSection";
 import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
@@ -427,12 +430,14 @@ export default function Dashboard() {
         {!!saveError && <Text style={s.saveError} accessibilityRole="alert">{saveError}</Text>}
         {isDesktop ? (
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 20 }}>
-            <View style={{ flex: 3, minWidth: 0 }}><VerifyEmailBanner />{goalCard}<InstallCard />{statsRow}{statsHint}<HomeMissions />{continueEl}{scheduleEl}{modulesEl}{performanceEl}</View>
+            <View style={{ flex: 3, minWidth: 0 }}><VerifyEmailBanner />{goalCard}<WhatsAppCard /><InstallCard />{statsRow}{statsHint}<HomeMissions />{continueEl}{scheduleEl}{modulesEl}{performanceEl}</View>
             <View style={{ flex: 2, minWidth: 0 }}>{upcomingEl}{quoteEl}{updatesEl}</View>
           </View>
         ) : (
-          <><VerifyEmailBanner />{goalCard}<InstallCard />{statsRow}{statsHint}<HomeMissions />{continueEl}{scheduleEl}{upcomingEl}{modulesEl}{performanceEl}{quoteEl}{updatesEl}</>
+          <><VerifyEmailBanner />{goalCard}<WhatsAppCard /><InstallCard />{statsRow}{statsHint}<HomeMissions />{continueEl}{scheduleEl}{upcomingEl}{modulesEl}{performanceEl}{quoteEl}{updatesEl}</>
         )}
+        <FeedbackSection onRules={() => router.push("/feedback")} style={s.section} />
+        <SiteFooter />
       </ScrollView>
       <SearchModal
         visible={searchOpen}

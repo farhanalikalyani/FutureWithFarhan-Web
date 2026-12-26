@@ -9,6 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { loginUser } from "../../firebase/auth";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import SiteFooter from "../../components/ui/SiteFooter";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -102,6 +103,7 @@ export default function LoginScreen() {
             <Text style={styles.signupLink}>Sign Up</Text>
           </TouchableOpacity>
         </View>
+        <SiteFooter />
       </ScrollView>
     </KeyboardAvoidingView>
   );

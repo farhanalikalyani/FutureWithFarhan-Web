@@ -38,6 +38,7 @@ export const NAV_GROUPS = [
     items: [
       { name: "career", label: "Career Guidance", icon: "briefcase", desc: "Roadmaps and interview prep" },
       { name: "community", label: "Community", icon: "people", desc: "Discussions with other students" },
+      { name: "feedback", label: "Feedback & Contact", icon: "chatbox-ellipses", desc: "Suggest, request, contribute notes or email us" },
     ],
   },
   {
