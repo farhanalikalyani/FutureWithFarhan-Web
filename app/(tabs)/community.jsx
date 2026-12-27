@@ -81,6 +81,8 @@ export default function CommunityScreen() {
 
   return (
     <View style={styles.container}>
+      {/* One scroll for the whole page, so the header and WhatsApp card never squeeze the posts on a small screen */}
+      <ScrollView keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Community 👥</Text>
         <Text style={styles.headerSubtitle}>Ask questions, share resources, help each other</Text>
@@ -112,7 +114,7 @@ export default function CommunityScreen() {
         ) : loadError ? (
           <LoadError error={loadError} onRetry={loadPosts} />
         ) : (
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <View>
             {filtered.length === 0 ? (
               <View style={styles.emptyBox}>
                 <Ionicons name="chatbubbles-outline" size={56} color={Colors.textMuted} />
@@ -154,9 +156,10 @@ export default function CommunityScreen() {
                 </View>
               </View>
             ))}
-          </ScrollView>
+          </View>
         )}
       </View>
+      </ScrollView>
 
       <Modal visible={showPost} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
@@ -201,7 +204,7 @@ const styles = StyleSheet.create({
   header: { backgroundColor: Colors.primary, paddingTop: 56, paddingBottom: 20, paddingHorizontal: 20 },
   headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
   headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 4 },
-  body: { flex: 1, padding: 16 },
+  body: { padding: 16 },
   topRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
   searchRow: { flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: 12, height: 44, gap: 8 },
   searchInput: { flex: 1, fontSize: Fonts.sizes.sm, color: Colors.textPrimary },
