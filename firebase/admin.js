@@ -95,6 +95,9 @@ export async function deleteScholarship(id) { await deleteDoc(doc(db, "scholarsh
 export async function addNotification(data) {
   return await addDoc(collection(db, "notifications"), { ...data, createdAt: serverTimestamp() });
 }
+export async function updateNotification(id, data) {
+  await updateDoc(doc(db, "notifications", id), { ...data, updatedAt: serverTimestamp() });
+}
 export async function getAllNotifications() {
   const snap = await getDocs(query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(50)));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));

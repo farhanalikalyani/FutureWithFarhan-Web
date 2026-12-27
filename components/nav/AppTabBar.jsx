@@ -9,6 +9,8 @@ import { Fonts } from "../../constants/fonts";
 import { focusRing, webPress } from "../ui/Cards";
 import Avatar from "../ui/Avatar";
 import Logo from "../ui/Logo";
+import CountBadge from "../ui/CountBadge";
+import { useAnnouncements } from "../../utils/announcements";
 import { recordVisit } from "../dashboard/activity";
 import { NAV_GROUPS, MOBILE_TABS, LEARNING_ROUTES, resolveMobileTab } from "./navItems";
 
@@ -22,7 +24,7 @@ const pillShadow = Platform.select({
   default: { elevation: 8 },
 });
 
-function SidebarItem({ item, active, collapsed, onPress }) {
+function SidebarItem({ item, active, collapsed, badge, onPress }) {
   // When collapsed, show the browser's native tooltip with the item name
   const setTip = (node) => {
     if (Platform.OS !== "web" || !node || !node.setAttribute) return;
@@ -34,7 +36,7 @@ function SidebarItem({ item, active, collapsed, onPress }) {
       ref={setTip}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={item.label}
+      accessibilityLabel={badge ? `${item.label}, ${badge} new` : item.label}
       accessibilityState={{ selected: active }}
       style={({ hovered, pressed, focused }) => [
         s.item,
@@ -51,6 +53,7 @@ function SidebarItem({ item, active, collapsed, onPress }) {
       {!collapsed && (
         <Text numberOfLines={1} style={[s.itemLabel, active && s.itemLabelActive]}>{item.label}</Text>
       )}
+      <CountBadge count={badge} style={collapsed && { position: "absolute", top: 2, right: 6 }} />
     </Pressable>
   );
 }
@@ -58,6 +61,7 @@ function SidebarItem({ item, active, collapsed, onPress }) {
 function Sidebar({ activeName, go }) {
   const { user } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
+  const { badge } = useAnnouncements(user?.uid);
   const name = user?.displayName || user?.email || "Student";
 
   useEffect(() => {
@@ -96,6 +100,7 @@ function Sidebar({ activeName, go }) {
                 item={item}
                 active={activeName === item.name}
                 collapsed={collapsed}
+                badge={item.name === "notifications" ? badge : 0}
                 onPress={() => go(item.name)}
               />
             ))}

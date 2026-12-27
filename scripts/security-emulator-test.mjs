@@ -377,6 +377,20 @@ async function main() {
     await deleteDoc(doc(admin.db, "examProfileDrafts", rev.id));
   });
 
+  console.log("\nAnnouncements");
+  const notice = { title: "Test notice", description: "Text", link: "", priority: "Normal", category: "General" };
+  const noticeRef = (c) => doc(c.db, "notifications", "sec-" + run);
+  await check("an admin publishes and edits an announcement", async () => {
+    await setDoc(noticeRef(admin), { ...notice, createdAt: serverTimestamp() });
+    await updateDoc(noticeRef(admin), { title: "Edited", updatedAt: serverTimestamp() });
+  });
+  await check("a student reads it", async () => assert((await getDoc(noticeRef(alice))).data().title === "Edited", "old title"));
+  await denied("a student cannot publish an announcement", () => addDoc(collection(alice.db, "notifications"), { ...notice, createdAt: serverTimestamp() }));
+  await denied("a student cannot change an announcement", () => updateDoc(noticeRef(alice), { title: "spam" }));
+  await denied("a student cannot delete an announcement", () => deleteDoc(noticeRef(alice)));
+  await denied("a signed-out visitor cannot read announcements", () => getDoc(noticeRef(anon)));
+  await check("an admin deletes the announcement", () => deleteDoc(noticeRef(admin)));
+
   await Promise.all([alice, bob, admin, eve, anon].map((c) => signOut(c.auth)));
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

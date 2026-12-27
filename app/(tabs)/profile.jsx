@@ -15,6 +15,7 @@ import { notify, confirmAction } from "../../utils/notify";
 import { useInstall } from "../../utils/install";
 import Avatar from "../../components/ui/Avatar";
 import Logo from "../../components/ui/Logo";
+import { setAnnouncementBadges, useAnnouncements } from "../../utils/announcements";
 import { canPickPhoto, pickImageFile, removeProfilePhoto, saveProfilePhoto, useProfilePhoto } from "../../utils/profilePhoto";
 import { computeStreakFrom } from "../../components/dashboard/activityStats";
 
@@ -23,7 +24,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { installed, install } = useInstall();
   const [darkMode, setDarkMode] = useState(isDarkMode());
-  const [notifications, setNotifications] = useState(true);
+  const { badges } = useAnnouncements(user?.uid);
   const [isAdmin, setIsAdmin] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -181,8 +182,8 @@ export default function ProfileScreen() {
       title: "Preferences",
       items: [
         {
-          icon: "notifications-outline", label: "Notifications", color: "#F5A623",
-          toggle: true, value: notifications, onToggle: setNotifications,
+          icon: "notifications-outline", label: "Announcement badges", color: "#F5A623",
+          toggle: true, value: badges, onToggle: setAnnouncementBadges,
         },
         {
           icon: "moon-outline", label: "Dark Mode", color: "#6366F1",

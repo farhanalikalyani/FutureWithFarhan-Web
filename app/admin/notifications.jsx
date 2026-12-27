@@ -2,47 +2,70 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Activi
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { getAllNotifications, addNotification, deleteNotification } from "../../firebase/admin";
+import { getAllNotifications, addNotification, updateNotification, deleteNotification } from "../../firebase/admin";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { notify, confirmAction } from "../../utils/notify";
+import { linkProblem, refreshAnnouncements } from "../../utils/announcements";
+import { useAuth } from "../../context/AuthContext";
+import LoadError from "../../components/ui/LoadError";
+import { timeAgo } from "../../utils/formatting";
 
 const PRIORITIES = ["Normal", "Important", "Urgent"];
-const emptyForm = { title: "", description: "", priority: "Normal", category: "General" };
+const emptyForm = { title: "", description: "", link: "", priority: "Normal", category: "General" };
+const MAX_TITLE = 100;
+const MAX_TEXT = 2000;
 
 export default function AdminNotifications() {
   const router = useRouter();
+  const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
+  const [loadError, setLoadError] = useState(null);
 
   useEffect(() => { load(); }, []);
 
   async function load() {
     setLoading(true);
-    try { setItems(await getAllNotifications()); }
-    catch (e) { console.log(e); }
+    try { setItems(await getAllNotifications()); setLoadError(null); }
+    catch (e) { console.log(e); setLoadError(e); }
     finally { setLoading(false); }
   }
 
   async function handleSave() {
-    if (!form.title) { notify("Error", "Title required"); return; }
+    const data = { ...form, title: form.title.trim(), description: form.description.trim(), link: form.link.trim() };
+    if (!data.title || !data.description) { notify("Error", "A title and a message are required"); return; }
+    const problem = linkProblem(data.link);
+    if (problem) { notify("Error", problem); return; }
     setSaving(true);
     try {
-      await addNotification(form);
-      notify("Success", "Announcement posted. Students will see it on their home page.");
-      setShowModal(false); setForm(emptyForm); load();
-    } catch (e) { notify("Error", "The announcement was not posted. Check your internet and try again."); }
+      if (editingId) await updateNotification(editingId, data);
+      else await addNotification(data);
+      notify("Success", editingId ? "Announcement updated!" : "Announcement posted. Students will see it on their home page.");
+      setShowModal(false); setForm(emptyForm); setEditingId(null);
+      load(); refreshAnnouncements(user?.uid, true);
+    } catch (e) { notify("Error", "This could not be saved. Check your internet and try again."); }
     finally { setSaving(false); }
   }
 
   async function handleDelete(id) {
-    confirmAction("Delete", "Are you sure?", async () => {
-      await deleteNotification(id);
-      load();
+    confirmAction("Delete announcement", "Students will no longer see it. This cannot be undone.", async () => {
+      try { await deleteNotification(id); }
+      catch (e) { notify("Error", "This could not be deleted. Check your internet and try again."); return; }
+      load(); refreshAnnouncements(user?.uid, true);
     }, "Delete");
+  }
+
+  function openForm(item) {
+    setEditingId(item?.id || null);
+    setForm(item
+      ? { title: item.title || "", description: item.description || "", link: item.link || "", priority: item.priority || "Normal", category: item.category || "General" }
+      : emptyForm);
+    setShowModal(true);
   }
 
   const priorityColor = { Normal: Colors.info, Important: Colors.warning, Urgent: Colors.error };
@@ -54,14 +77,14 @@ export default function AdminNotifications() {
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Announcements</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyForm); setShowModal(true); }}>
+        <TouchableOpacity style={styles.addBtn} onPress={() => openForm(null)} accessibilityRole="button" accessibilityLabel="New announcement">
           <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
       {loading ? <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} /> : (
         <ScrollView style={styles.list} contentContainerStyle={{ padding: 16 }}>
-          {items.length === 0 ? (
+          {loadError ? <LoadError error={loadError} onRetry={load} /> : items.length === 0 ? (
             <View style={styles.emptyBox}>
               <Ionicons name="notifications-outline" size={48} color={Colors.textMuted} />
               <Text style={styles.emptyText}>No announcements yet. Press + to post one.</Text>
@@ -75,8 +98,12 @@ export default function AdminNotifications() {
                   <Text style={[styles.priorityBadge, { color: priorityColor[item.priority] || Colors.info }]}>{item.priority}</Text>
                 </View>
                 <Text style={styles.itemDesc} numberOfLines={2}>{item.description}</Text>
+                <Text style={styles.itemDesc}>{timeAgo(item.createdAt)}</Text>
               </View>
-              <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.id)}>
+              <TouchableOpacity style={styles.editBtn} onPress={() => openForm(item)} accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`}>
+                <Ionicons name="pencil-outline" size={16} color={Colors.primary} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.id)} accessibilityRole="button" accessibilityLabel={`Delete ${item.title}`}>
                 <Ionicons name="trash-outline" size={16} color={Colors.error} />
               </TouchableOpacity>
             </View>
@@ -88,17 +115,20 @@ export default function AdminNotifications() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>New Announcement</Text>
+              <Text style={styles.modalTitle}>{editingId ? "Edit Announcement" : "New Announcement"}</Text>
               <TouchableOpacity onPress={() => setShowModal(false)}>
                 <Ionicons name="close" size={24} color={Colors.textPrimary} />
               </TouchableOpacity>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
               <Text style={styles.label}>Title *</Text>
-              <TextInput style={styles.input} placeholder="Announcement title..." value={form.title} onChangeText={v => setForm(p => ({ ...p, title: v }))} />
+              <TextInput style={styles.input} placeholder="Announcement title..." maxLength={MAX_TITLE} value={form.title} onChangeText={v => setForm(p => ({ ...p, title: v }))} />
 
-              <Text style={styles.label}>Description</Text>
-              <TextInput style={[styles.input, { height: 80 }]} multiline placeholder="Announcement details..." value={form.description} onChangeText={v => setForm(p => ({ ...p, description: v }))} />
+              <Text style={styles.label}>Message *</Text>
+              <TextInput style={[styles.input, { height: 120, textAlignVertical: "top" }]} multiline maxLength={MAX_TEXT} placeholder="What should students know?" value={form.description} onChangeText={v => setForm(p => ({ ...p, description: v }))} />
+
+              <Text style={styles.label}>Link (optional)</Text>
+              <TextInput style={styles.input} autoCapitalize="none" maxLength={500} placeholder="https://... or /papers" value={form.link} onChangeText={v => setForm(p => ({ ...p, link: v }))} />
 
               <Text style={styles.label}>Priority</Text>
               <View style={{ flexDirection: "row", gap: 8, marginBottom: 14 }}>
@@ -113,7 +143,7 @@ export default function AdminNotifications() {
                 {saving ? <ActivityIndicator color="#FFFFFF" /> : (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                     <Ionicons name="send-outline" size={18} color="#FFFFFF" />
-                    <Text style={styles.saveBtnText}>Post Announcement</Text>
+                    <Text style={styles.saveBtnText}>{editingId ? "Save Changes" : "Post Announcement"}</Text>
                   </View>
                 )}
               </TouchableOpacity>
@@ -140,6 +170,7 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold, color: Colors.textPrimary, flex: 1 },
   priorityBadge: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.semiBold },
   itemDesc: { fontSize: Fonts.sizes.xs, color: Colors.textSecondary, marginTop: 4 },
+  editBtn: { width: 34, height: 34, borderRadius: 8, backgroundColor: Colors.primary + "15", alignItems: "center", justifyContent: "center", marginLeft: 8 },
   deleteBtn: { width: 34, height: 34, borderRadius: 8, backgroundColor: Colors.error + "15", alignItems: "center", justifyContent: "center", marginLeft: 8 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
   modalContent: { backgroundColor: Colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: "85%" },

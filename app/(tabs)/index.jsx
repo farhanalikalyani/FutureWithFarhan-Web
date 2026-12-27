@@ -13,6 +13,8 @@ import ThemeToggle from "../../components/ui/ThemeToggle";
 import InstallCard from "../../components/ui/InstallCard";
 import SiteFooter from "../../components/ui/SiteFooter";
 import Avatar from "../../components/ui/Avatar";
+import CountBadge from "../../components/ui/CountBadge";
+import { refreshAnnouncements, useAnnouncements } from "../../utils/announcements";
 import { useWelcome } from "../../utils/welcome";
 import WhatsAppCard from "../../components/community/WhatsAppCard";
 import FeedbackSection from "../../components/community/FeedbackSection";
@@ -113,6 +115,8 @@ export default function Dashboard() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { user } = useAuth();
+  const { items, badge } = useAnnouncements(user?.uid);
+  const updates = items.slice(0, 4);
   const isDesktop = width >= DESKTOP_BREAKPOINT;
   const narrow = width < 600;
   const pad = narrow ? 16 : 24;
@@ -120,7 +124,6 @@ export default function Dashboard() {
   const [mode, setMode] = useState("study");
   const [profile, setProfile] = useState(null);
   const [results, setResults] = useState([]);
-  const [updates, setUpdates] = useState([]);
   const [deadlines, setDeadlines] = useState([]);
   const [visits, setVisits] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -130,10 +133,10 @@ export default function Dashboard() {
 
   const load = useCallback(async () => {
     if (!user) { setLoading(false); return; }
-    const [p, r, n, u, sc, v] = await Promise.allSettled([
+    refreshAnnouncements(user.uid);
+    const [p, r, u, sc, v] = await Promise.allSettled([
       read.getDoc(read.doc(read.rdb, "users", user.uid)),
       loadTestHistory(user.uid),
-      read.getDocs(read.query(read.collection(read.rdb, "notifications"), read.orderBy("createdAt", "desc"), read.limit(4))),
       getAdmissionDeadlines(todayIso()),
       // Only the nearest open deadlines, so a visit to Home costs a few reads, not one per scholarship
       read.getDocs(read.query(read.collection(read.rdb, "scholarships"), read.where("deadline", ">=", todayIso()), read.orderBy("deadline"), read.limit(5))),
@@ -141,7 +144,6 @@ export default function Dashboard() {
     ]);
     if (p.status === "fulfilled" && p.value.exists()) setProfile(p.value.data());
     if (r.status === "fulfilled") setResults(r.value);
-    if (n.status === "fulfilled") setUpdates(n.value.docs.map((d) => ({ id: d.id, ...d.data() })));
     const dl = [];
     if (u.status === "fulfilled") {
       dl.push(...u.value.map((x) => ({
@@ -244,8 +246,9 @@ export default function Dashboard() {
         <Pressable onPress={() => setSearchOpen(true)} accessibilityRole="button" accessibilityLabel="Search" style={({ hovered, focused }) => [s.iconBtn, hovered && s.iconBtnHover, focused && focusRing, webPress]}>
           <Ionicons name="search-outline" size={19} color={Colors.primary} />
         </Pressable>
-        <Pressable onPress={() => router.push("/notifications")} accessibilityRole="button" accessibilityLabel="Notifications" style={({ hovered, focused }) => [s.iconBtn, hovered && s.iconBtnHover, focused && focusRing, webPress]}>
+        <Pressable onPress={() => router.push("/notifications")} accessibilityRole="button" accessibilityLabel={badge ? `Notifications, ${badge} new` : "Notifications"} style={({ hovered, focused }) => [s.iconBtn, hovered && s.iconBtnHover, focused && focusRing, webPress]}>
           <Ionicons name="notifications-outline" size={19} color={Colors.primary} />
+          <CountBadge count={badge} style={{ position: "absolute", top: -4, right: -4 }} />
         </Pressable>
       </View>
     </View>
@@ -407,7 +410,7 @@ export default function Dashboard() {
               <View style={[s.updateIcon, { backgroundColor: p.color + "1A" }]}><Ionicons name={p.icon} size={18} color={p.color} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 3 }}>
-                  <View style={[s.badge, { backgroundColor: p.color + "1A" }]}><Text style={[s.badgeText, { color: p.color }]}>{u.category || p.label}</Text></View>
+                  <View style={[s.badge, { backgroundColor: p.color + "1A" }]}><Text style={[s.badgeText, { color: p.color }]}>{p.label}</Text></View>
                   {!!created && <Text style={s.updateDate}>{formatLong(created)}</Text>}
                 </View>
                 <Text style={s.updateTitle} numberOfLines={1}>{u.title}</Text>

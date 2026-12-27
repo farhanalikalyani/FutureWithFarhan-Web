@@ -1,8 +1,9 @@
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native";
-import { useState, useEffect } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Linking } from "react-native";
+import { useState } from "react";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { collection, getDocs, query, orderBy, limit } from "../../firebase/read";
-import { rdb as db } from "../../firebase/read";
+import { useAuth } from "../../context/AuthContext";
+import { linkProblem, markAnnouncementsRead, refreshAnnouncements, useAnnouncements } from "../../utils/announcements";
 import { RefreshableScrollView } from "../../components/ui/PullToRefresh";
 import { EmptyState } from "../../components/ui/EmptyState";
 import LoadError from "../../components/ui/LoadError";
@@ -17,72 +18,61 @@ const PRIORITY_CONFIG = {
 };
 
 export default function NotificationsScreen() {
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
+  const { user } = useAuth();
+  const router = useRouter();
+  const { items, loaded, error, readIds, unread } = useAnnouncements(user?.uid);
   const [refreshing, setRefreshing] = useState(false);
-  const [readIds, setReadIds] = useState(new Set());
 
-  useEffect(() => { loadNotifications(); }, []);
-
-  async function loadNotifications() {
-    try {
-      const q = query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(50));
-      const snap = await getDocs(q);
-      setLoadError(null);
-      setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    } catch (e) {
-      console.log("Notifications error:", e);
-      setLoadError(e);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+  async function reload() {
+    setRefreshing(true);
+    await refreshAnnouncements(user?.uid, true);
+    setRefreshing(false);
   }
 
-  function markRead(id) {
-    setReadIds(prev => new Set([...prev, id]));
+  function openLink({ id, link }) {
+    markAnnouncementsRead([id]);
+    if (link.startsWith("/")) router.push(link);
+    else Linking.openURL(link);
   }
-
-  const unreadCount = notifications.filter(n => !readIds.has(n.id)).length;
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Notifications 🔔</Text>
-        {unreadCount > 0 && (
-          <View style={styles.unreadBadge}>
-            <Text style={styles.unreadText}>{unreadCount} new</Text>
-          </View>
+        <Text style={styles.headerTitle}>Notifications</Text>
+        {unread > 0 && (
+          <TouchableOpacity style={styles.unreadBadge} onPress={() => markAnnouncementsRead(items.map((n) => n.id))} accessibilityRole="button" accessibilityLabel={`${unread} new. Mark all as read`}>
+            <Text style={styles.unreadText}>{unread} new · Mark all read</Text>
+          </TouchableOpacity>
         )}
       </View>
 
-      {loading ? (
+      {!loaded ? (
         <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
       ) : (
         <RefreshableScrollView
           refreshing={refreshing}
-          onRefresh={() => { setRefreshing(true); loadNotifications(); }}
+          onRefresh={reload}
           contentContainerStyle={{ padding: 16 }}
         >
-          {loadError ? (
-            <LoadError error={loadError} onRetry={loadNotifications} />
-          ) : notifications.length === 0 ? (
+          {error && items.length === 0 ? (
+            <LoadError error={error} onRetry={reload} />
+          ) : items.length === 0 ? (
             <EmptyState
               icon="notifications-outline"
-              title="No Notifications"
-              subtitle="You're all caught up! Check back later for updates."
+              title="No announcements yet"
+              subtitle="New announcements from the FWF team will appear here."
             />
           ) : (
-            notifications.map(notif => {
+            items.map(notif => {
               const config = PRIORITY_CONFIG[notif.priority] || PRIORITY_CONFIG.Normal;
-              const isRead = readIds.has(notif.id);
+              const isRead = readIds.includes(notif.id);
               return (
                 <TouchableOpacity
                   key={notif.id}
                   style={[styles.notifCard, isRead && styles.notifCardRead]}
-                  onPress={() => markRead(notif.id)}
+                  onPress={() => markAnnouncementsRead([notif.id])}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
                 >
                   {!isRead && <View style={styles.unreadDot} />}
                   <View style={[styles.notifIcon, { backgroundColor: config.bg }]}>
@@ -95,14 +85,20 @@ export default function NotificationsScreen() {
                       </Text>
                       <View style={[styles.priorityBadge, { backgroundColor: config.bg }]}>
                         <Text style={[styles.priorityText, { color: config.color }]}>
-                          {notif.priority}
+                          {notif.priority || "Normal"}
                         </Text>
                       </View>
                     </View>
-                    {notif.description && (
+                    {!!notif.description && (
                       <Text style={styles.notifDesc}>
                         {notif.description}
                       </Text>
+                    )}
+                    {!!notif.link && !linkProblem(notif.link) && (
+                      <TouchableOpacity style={styles.linkBtn} onPress={() => openLink(notif)} accessibilityRole="link">
+                        <Text style={styles.linkText}>Open link</Text>
+                        <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+                      </TouchableOpacity>
                     )}
                     <Text style={styles.notifTime}>{timeAgo(notif.createdAt)}</Text>
                   </View>
@@ -139,7 +135,7 @@ const styles = StyleSheet.create({
   },
   notifCardRead: { borderColor: Colors.border, shadowOpacity: 0.03 },
   unreadDot: {
-    position: "absolute", top: 12, right: 12,
+    position: "absolute", top: 5, right: 5,
     width: 8, height: 8, borderRadius: 4,
     backgroundColor: Colors.primary,
   },
@@ -160,5 +156,7 @@ const styles = StyleSheet.create({
     fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular,
     color: Colors.textSecondary, lineHeight: 18, marginBottom: 6,
   },
+  linkBtn: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, backgroundColor: Colors.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, marginBottom: 8 },
+  linkText: { color: "#FFFFFF", fontSize: Fonts.sizes.xs, fontFamily: Fonts.semiBold },
   notifTime: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textMuted },
 });
