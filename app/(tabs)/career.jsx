@@ -7,7 +7,6 @@ import { Fonts } from "../../constants/fonts";
 const CAREERS = [
   {
     id: 1, title: "Software Engineer", icon: "code-slash-outline", color: "#3B82F6",
-    salary: "PKR 80,000 - 500,000/month", growth: "Very High",
     description: "Design, develop and maintain software systems and applications.",
     roadmap: ["Matric/FSC with Computer Science", "BS Computer Science (4 years)", "Learn Programming (Python, JavaScript, Java)", "Build Projects & Portfolio", "Internships", "Get Certified (AWS, Google)", "Apply for Jobs"],
     skills: ["Programming", "Data Structures", "Algorithms", "Database", "Web Development", "Problem Solving"],
@@ -16,7 +15,6 @@ const CAREERS = [
   },
   {
     id: 2, title: "Doctor (MBBS)", icon: "medical-outline", color: "#EF4444",
-    salary: "PKR 50,000 - 800,000/month", growth: "High",
     description: "Diagnose and treat illnesses, injuries and medical conditions.",
     roadmap: ["FSC Pre-Medical with 80%+", "Appear in MDCAT", "MBBS 5 Years", "House Job 1 Year", "FCPS or Specialization", "Practice"],
     skills: ["Biology", "Chemistry", "Anatomy", "Pharmacology", "Patient Care", "Diagnosis"],
@@ -25,7 +23,6 @@ const CAREERS = [
   },
   {
     id: 3, title: "Data Scientist", icon: "analytics-outline", color: "#8B5CF6",
-    salary: "PKR 100,000 - 600,000/month", growth: "Very High",
     description: "Analyze complex data to help organizations make better decisions.",
     roadmap: ["BS Mathematics/CS/Statistics", "Learn Python & R", "Machine Learning Basics", "Data Visualization", "Build ML Projects", "Kaggle Competitions", "Get Job"],
     skills: ["Python", "Machine Learning", "Statistics", "SQL", "Data Visualization", "Deep Learning"],
@@ -34,7 +31,6 @@ const CAREERS = [
   },
   {
     id: 4, title: "Civil Engineer", icon: "construct-outline", color: "#F59E0B",
-    salary: "PKR 60,000 - 400,000/month", growth: "High",
     description: "Design and oversee construction of infrastructure projects.",
     roadmap: ["FSC Pre-Engineering", "Appear in ECAT", "BE Civil Engineering 4 Years", "PEC Registration", "Work Experience", "Specialization"],
     skills: ["Mathematics", "Physics", "AutoCAD", "Structural Analysis", "Project Management", "ETABS"],
@@ -43,7 +39,6 @@ const CAREERS = [
   },
   {
     id: 5, title: "CSS Officer", icon: "shield-outline", color: "#10B981",
-    salary: "PKR 80,000 - 300,000/month", growth: "Stable",
     description: "Serve Pakistan as a federal civil servant in various departments.",
     roadmap: ["Any Bachelor's Degree 16 Years Education", "Prepare for CSS Exam 1-2 Years", "Pass Written Exam", "Pass Psychological Test", "Pass Viva Voce", "Training at MCMC", "Posting"],
     skills: ["English Essay", "Current Affairs", "Pakistan Affairs", "Islamic Studies", "General Knowledge", "Analytical Thinking"],
@@ -52,7 +47,6 @@ const CAREERS = [
   },
   {
     id: 6, title: "AI Engineer", icon: "hardware-chip-outline", color: "#EC4899",
-    salary: "PKR 150,000 - 800,000/month", growth: "Extremely High",
     description: "Build and deploy artificial intelligence systems and models.",
     roadmap: ["BS Computer Science", "Python & Mathematics", "Machine Learning", "Deep Learning", "LLMs & Transformers", "MLOps & Deployment", "Build AI Products"],
     skills: ["Python", "PyTorch/TensorFlow", "NLP", "Computer Vision", "Cloud Platforms", "Docker"],
@@ -61,7 +55,6 @@ const CAREERS = [
   },
   {
     id: 7, title: "Accountant/CA", icon: "calculator-outline", color: "#14B8A6",
-    salary: "PKR 50,000 - 500,000/month", growth: "High",
     description: "Manage financial records, audits, and tax for organizations.",
     roadmap: ["Matric + FA/FSC", "ICAP CA Foundation", "CA Inter", "CA Final", "Articleship 3 Years", "Qualify CA", "Practice or Job"],
     skills: ["Accounting", "Taxation", "Auditing", "Financial Reporting", "Excel", "ERP Systems"],
@@ -70,7 +63,6 @@ const CAREERS = [
   },
   {
     id: 8, title: "Freelancer", icon: "laptop-outline", color: "#6366F1",
-    salary: "$500 - $10,000+/month", growth: "Unlimited",
     description: "Work independently providing services to clients worldwide.",
     roadmap: ["Learn a Skill (Design/Dev/Writing/Marketing)", "Create Portfolio", "Join Upwork/Fiverr", "Complete Small Projects", "Build Reviews", "Scale Up", "Earn in Dollars"],
     skills: ["Graphic Design", "Web Development", "Content Writing", "Digital Marketing", "Video Editing", "SEO"],
@@ -137,10 +129,7 @@ export default function CareerScreen() {
                 </View>
                 <View style={styles.careerInfo}>
                   <Text style={styles.careerTitle}>{career.title}</Text>
-                  <Text style={styles.careerSalary}>💰 {career.salary}</Text>
-                  <View style={styles.growthBadge}>
-                    <Text style={styles.growthText}>📈 Growth: {career.growth}</Text>
-                  </View>
+                  <Text style={styles.careerDesc}>{career.description}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
               </TouchableOpacity>
@@ -192,7 +181,7 @@ export default function CareerScreen() {
             <Text style={styles.sectionTitle}>Freelancing Guide 💻</Text>
             <View style={styles.earningCard}>
               <Text style={styles.earningTitle}>💵 Earn in Dollars from Pakistan</Text>
-              <Text style={styles.earningDesc}>Millions of Pakistani freelancers earn from $500 to $10,000+ per month working from home!</Text>
+              <Text style={styles.earningDesc}>Freelancers work from home for clients around the world. Income varies from person to person and takes time to build, so start alongside your studies.</Text>
             </View>
             {[
               { step: "1", title: "Choose a Skill", desc: "Web Dev, Graphic Design, Writing, Video Editing, Digital Marketing, Data Entry", icon: "bulb-outline", color: Colors.primary },
@@ -280,10 +269,6 @@ export default function CareerScreen() {
                 <Ionicons name={selected.icon} size={40} color="#FFFFFF" />
               </View>
               <Text style={styles.detailTitle}>{selected.title}</Text>
-              <Text style={styles.detailSalary}>💰 {selected.salary}</Text>
-              <View style={styles.detailGrowthBadge}>
-                <Text style={styles.detailGrowthText}>📈 Growth: {selected.growth}</Text>
-              </View>
             </View>
             <ScrollView style={styles.detailBody} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16 }}>
               <Text style={styles.aboutText}>{selected.description}</Text>
@@ -349,9 +334,7 @@ const styles = StyleSheet.create({
   careerIcon: { width: 56, height: 56, borderRadius: 16, alignItems: "center", justifyContent: "center", marginRight: 14 },
   careerInfo: { flex: 1 },
   careerTitle: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: Colors.textPrimary },
-  careerSalary: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 3 },
-  growthBadge: { marginTop: 4 },
-  growthText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.medium, color: Colors.success },
+  careerDesc: { fontSize: Fonts.sizes.xs, lineHeight: 18, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 3 },
   tipBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.info + "10", borderRadius: 10, padding: 12, marginBottom: 14 },
   tipText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.info, flex: 1 },
   internCard: { backgroundColor: Colors.white, borderRadius: 16, padding: 16, marginBottom: 12, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
@@ -393,9 +376,6 @@ const styles = StyleSheet.create({
   backBtn: { alignSelf: "flex-start", marginBottom: 12 },
   detailIcon: { width: 80, height: 80, borderRadius: 24, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center", marginBottom: 12 },
   detailTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold, textAlign: "center" },
-  detailSalary: { color: "rgba(255,255,255,0.9)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 6 },
-  detailGrowthBadge: { marginTop: 8, backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 4 },
-  detailGrowthText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   detailBody: { flex: 1 },
   aboutText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, lineHeight: 22, marginBottom: 16 },
   detailSectionTitle: { fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 12, marginTop: 8 },

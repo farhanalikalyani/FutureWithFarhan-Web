@@ -388,7 +388,7 @@ export default function ProfileScreen() {
               <Text style={styles.aboutTitle}>Future With Farhan</Text>
               <Text style={styles.aboutVersion}>Version 1.0.0</Text>
               <Text style={styles.aboutDesc}>
-                Pakistan's leading student success platform helping students discover opportunities, prepare for competitive exams, gain scholarships, choose careers, and build a better future.
+                A student success platform for Pakistan, helping students discover opportunities, prepare for competitive exams, gain scholarships, choose careers, and build a better future.
               </Text>
               {/* Counted from published content on 26 December 2026. Recount before changing. */}
               <View style={styles.aboutStats}>
