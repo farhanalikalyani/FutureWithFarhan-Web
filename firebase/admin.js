@@ -100,3 +100,10 @@ export async function getAllNotifications() {
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 export async function deleteNotification(id) { await deleteDoc(doc(db, "notifications", id)); }
+
+// ─── COMMUNITY ────────────────────────────────────────────
+export async function getCommunityPosts() {
+  const snap = await getDocs(query(collection(db, "community"), orderBy("createdAt", "desc"), limit(100)));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+export async function deleteCommunityPost(id) { await deleteDoc(doc(db, "community", id)); }

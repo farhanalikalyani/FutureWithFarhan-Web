@@ -19,7 +19,8 @@ const MENU_ITEMS = [
   { label: "Exam Statistics", icon: "analytics-outline", route: "/admin/exam-stats", color: "#7C3AED", desc: "Participation & scores" },
   { label: "Video Lectures", icon: "play-circle-outline", route: "/admin/videos", color: "#EF4444", desc: "Add & manage lecture links" },
   { label: "Scholarships", icon: "ribbon-outline", route: "/admin/scholarships", color: "#EC4899", desc: "Publish scholarship opportunities" },
-  { label: "Notifications", icon: "notifications-outline", route: "/admin/notifications", color: "#F7652A", desc: "Send alerts to all students" },
+  { label: "Announcements", icon: "megaphone-outline", route: "/admin/notifications", color: "#F7652A", desc: "Post news on every student's home page" },
+  { label: "Community", icon: "chatbubbles-outline", route: "/admin/community", color: "#14B8A6", desc: "Read and delete student posts" },
 ];
 
 export default function AdminDashboard() {

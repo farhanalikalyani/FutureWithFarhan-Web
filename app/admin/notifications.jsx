@@ -32,9 +32,9 @@ export default function AdminNotifications() {
     setSaving(true);
     try {
       await addNotification(form);
-      notify("Success", "Notification sent!");
+      notify("Success", "Announcement posted. Students will see it on their home page.");
       setShowModal(false); setForm(emptyForm); load();
-    } catch (e) { notify("Error", "Failed"); }
+    } catch (e) { notify("Error", "The announcement was not posted. Check your internet and try again."); }
     finally { setSaving(false); }
   }
 
@@ -53,7 +53,7 @@ export default function AdminNotifications() {
         <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/admin"))}>
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
+        <Text style={styles.headerTitle}>Announcements</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyForm); setShowModal(true); }}>
           <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
@@ -64,7 +64,7 @@ export default function AdminNotifications() {
           {items.length === 0 ? (
             <View style={styles.emptyBox}>
               <Ionicons name="notifications-outline" size={48} color={Colors.textMuted} />
-              <Text style={styles.emptyText}>No notifications yet</Text>
+              <Text style={styles.emptyText}>No announcements yet. Press + to post one.</Text>
             </View>
           ) : items.map((item) => (
             <View key={item.id} style={styles.itemCard}>
@@ -88,17 +88,17 @@ export default function AdminNotifications() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Send Notification</Text>
+              <Text style={styles.modalTitle}>New Announcement</Text>
               <TouchableOpacity onPress={() => setShowModal(false)}>
                 <Ionicons name="close" size={24} color={Colors.textPrimary} />
               </TouchableOpacity>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
               <Text style={styles.label}>Title *</Text>
-              <TextInput style={styles.input} placeholder="Notification title..." value={form.title} onChangeText={v => setForm(p => ({ ...p, title: v }))} />
+              <TextInput style={styles.input} placeholder="Announcement title..." value={form.title} onChangeText={v => setForm(p => ({ ...p, title: v }))} />
 
               <Text style={styles.label}>Description</Text>
-              <TextInput style={[styles.input, { height: 80 }]} multiline placeholder="Notification details..." value={form.description} onChangeText={v => setForm(p => ({ ...p, description: v }))} />
+              <TextInput style={[styles.input, { height: 80 }]} multiline placeholder="Announcement details..." value={form.description} onChangeText={v => setForm(p => ({ ...p, description: v }))} />
 
               <Text style={styles.label}>Priority</Text>
               <View style={{ flexDirection: "row", gap: 8, marginBottom: 14 }}>
@@ -113,7 +113,7 @@ export default function AdminNotifications() {
                 {saving ? <ActivityIndicator color="#FFFFFF" /> : (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                     <Ionicons name="send-outline" size={18} color="#FFFFFF" />
-                    <Text style={styles.saveBtnText}>Send Notification</Text>
+                    <Text style={styles.saveBtnText}>Post Announcement</Text>
                   </View>
                 )}
               </TouchableOpacity>

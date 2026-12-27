@@ -100,7 +100,7 @@ export default function NotificationsScreen() {
                       </View>
                     </View>
                     {notif.description && (
-                      <Text style={styles.notifDesc} numberOfLines={2}>
+                      <Text style={styles.notifDesc}>
                         {notif.description}
                       </Text>
                     )}
