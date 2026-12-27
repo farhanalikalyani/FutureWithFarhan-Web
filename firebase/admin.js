@@ -109,4 +109,13 @@ export async function getCommunityPosts() {
   const snap = await getDocs(query(collection(db, "community"), orderBy("createdAt", "desc"), limit(100)));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
-export async function deleteCommunityPost(id) { await deleteDoc(doc(db, "community", id)); }
+// Deletes the post first, so a slow connection never leaves it showing without its replies.
+export async function deleteCommunityPost(id) {
+  const replies = (await getDocs(collection(db, "community", id, "replies"))).docs;
+  await deleteDoc(doc(db, "community", id));
+  for (let i = 0; i < replies.length; i += 400) {
+    const batch = writeBatch(db);
+    replies.slice(i, i + 400).forEach((r) => batch.delete(r.ref));
+    await batch.commit();
+  }
+}

@@ -41,7 +41,8 @@ export default function LoginScreen() {
     try {
       // Unverified accounts may log in: sign-up already lets them in, and Home shows a reminder to verify.
       await loginUser(email.trim(), password);
-      router.replace("/(tabs)");
+      // Someone who came from a shared community post goes back to it
+      router.replace(typeof params.post === "string" && params.post ? { pathname: "/community", params: { post: params.post } } : "/(tabs)");
     } catch (error) {
       notify("Login Failed", error.message);
     } finally {

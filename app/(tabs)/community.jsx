@@ -1,20 +1,27 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, ActivityIndicator } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, updateDoc, doc, increment } from "firebase/firestore";
-import { db } from "../../firebase/config";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { addPost, getPost, getPosts, likePost as sendLike } from "../../firebase/community";
 import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import LoadError from "../../components/ui/LoadError";
 import { notify } from "../../utils/notify";
 import WhatsAppCard from "../../components/community/WhatsAppCard";
+import PostThread from "../../components/community/PostThread";
+import SharePost from "../../components/community/SharePost";
+import { timeAgo } from "../../utils/formatting";
 
 const CATEGORIES = ["All", "MDCAT", "ECAT", "CSS", "Scholarships", "University", "Career", "General"];
 const TAGS_COLOR = { MDCAT: "#EF4444", ECAT: "#3B82F6", CSS: "#10B981", Scholarships: "#F5A623", University: "#8B5CF6", Career: "#EC4899", General: "#14B8A6" };
 
 export default function CommunityScreen() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
+  const { post: linkedId } = useLocalSearchParams();
+  const [openPost, setOpenPost] = useState(null);
+  const [sharing, setSharing] = useState(null);
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -24,14 +31,32 @@ export default function CommunityScreen() {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
 
-  useEffect(() => { loadPosts(); }, []);
+  useEffect(() => { if (user) loadPosts(); }, [user?.uid]);
+
+  // A shared link (/community?post=...) opens that post.
+  useEffect(() => {
+    if (!user || typeof linkedId !== "string" || !linkedId) return;
+    let active = true;
+    getPost(linkedId)
+      .then((p) => { if (active) { if (p) setOpenPost(p); else { notify("Post not found", "This post was removed."); router.setParams({ post: undefined }); } } })
+      .catch((e) => { console.log("Shared post error:", e); if (active) notify("Error", "This post could not be opened. Check your internet and try again."); });
+    return () => { active = false; };
+  }, [user?.uid, linkedId]);
+
+  function closePost() {
+    setOpenPost(null);
+    if (linkedId) router.setParams({ post: undefined });
+  }
+
+  function changeCount(id, by) {
+    setPosts((list) => list.map((p) => (p.id === id ? { ...p, replies: Math.max(0, (p.replies || 0) + by) } : p)));
+  }
 
   async function loadPosts() {
     setLoading(true);
     setLoadError(null);
     try {
-      const snapshot = await getDocs(query(collection(db, "community"), orderBy("createdAt", "desc"), limit(100)));
-      setPosts(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+      setPosts(await getPosts());
     } catch (e) { console.log(e); setLoadError(e); }
     finally { setLoading(false); }
   }
@@ -40,14 +65,7 @@ export default function CommunityScreen() {
     if (!form.title || !form.content) { notify("Error", "Title and content required"); return; }
     setSaving(true);
     try {
-      await addDoc(collection(db, "community"), {
-        ...form,
-        authorName: user?.displayName || "Anonymous",
-        authorId: user?.uid,
-        createdAt: serverTimestamp(),
-        likes: 0,
-        replies: 0,
-      });
+      await addPost(form, user);
       setShowPost(false);
       setForm({ title: "", content: "", category: "General" });
       loadPosts();
@@ -57,7 +75,7 @@ export default function CommunityScreen() {
 
   async function likePost(id) {
     try {
-      await updateDoc(doc(db, "community", id), { likes: increment(1) });
+      await sendLike(id);
       setPosts(posts.map(p => p.id === id ? { ...p, likes: (p.likes || 0) + 1 } : p));
     } catch (e) { console.log(e); }
   }
@@ -68,15 +86,17 @@ export default function CommunityScreen() {
     return matchCat && matchSearch;
   });
 
-  function timeAgo(timestamp) {
-    if (!timestamp?.seconds) return "Just now";
-    const diff = Date.now() - timestamp.seconds * 1000;
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "Just now";
-    if (mins < 60) return `${mins}m ago`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `${hrs}h ago`;
-    return `${Math.floor(hrs / 24)}d ago`;
+  if (!authLoading && !user) {
+    return (
+      <View style={[styles.container, styles.emptyBox, { justifyContent: "center", paddingHorizontal: 24 }]}>
+        <Ionicons name="chatbubbles-outline" size={56} color={Colors.textMuted} />
+        <Text style={styles.emptyTitle}>{linkedId ? "Log in to read this post" : "Log in to join the community"}</Text>
+        <Text style={styles.emptySubtitle}>Ask questions and help other students. It is free.</Text>
+        <TouchableOpacity style={styles.startBtn} accessibilityRole="button" onPress={() => router.replace({ pathname: "/(auth)/login", params: typeof linkedId === "string" ? { post: linkedId } : {} })}>
+          <Text style={styles.startBtnText}>Log in</Text>
+        </TouchableOpacity>
+      </View>
+    );
   }
 
   return (
@@ -138,18 +158,20 @@ export default function CommunityScreen() {
                     <Text style={[styles.categoryText, { color: TAGS_COLOR[post.category] || Colors.primary }]}>{post.category}</Text>
                   </View>
                 </View>
-                <Text style={styles.postTitle}>{post.title}</Text>
-                <Text style={styles.postContent} numberOfLines={3}>{post.content}</Text>
+                <TouchableOpacity onPress={() => setOpenPost(post)} accessibilityRole="button" accessibilityLabel={`Open post: ${post.title}`}>
+                  <Text style={styles.postTitle}>{post.title}</Text>
+                  <Text style={styles.postContent} numberOfLines={3}>{post.content}</Text>
+                </TouchableOpacity>
                 <View style={styles.postFooter}>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => likePost(post.id)}>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => likePost(post.id)} accessibilityRole="button" accessibilityLabel="Like">
                     <Ionicons name="heart-outline" size={16} color={Colors.error} />
                     <Text style={styles.actionText}>{post.likes || 0}</Text>
                   </TouchableOpacity>
-                  <View style={styles.actionBtn}>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => setOpenPost(post)} accessibilityRole="button" accessibilityLabel="Read and write replies">
                     <Ionicons name="chatbubble-outline" size={16} color={Colors.primary} />
-                    <Text style={styles.actionText}>{post.replies || 0} replies</Text>
-                  </View>
-                  <TouchableOpacity style={styles.actionBtn}>
+                    <Text style={styles.actionText}>{post.replies ? `${post.replies} ${post.replies === 1 ? "reply" : "replies"}` : "Reply"}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => setSharing(post)} accessibilityRole="button" accessibilityLabel="Share">
                     <Ionicons name="share-outline" size={16} color={Colors.textMuted} />
                     <Text style={styles.actionText}>Share</Text>
                   </TouchableOpacity>
@@ -160,6 +182,9 @@ export default function CommunityScreen() {
         )}
       </View>
       </ScrollView>
+
+      {!!openPost && !!user && <PostThread post={openPost} user={user} onClose={closePost} onShare={() => setSharing(openPost)} onCount={changeCount} />}
+      <SharePost post={sharing} onClose={() => setSharing(null)} />
 
       <Modal visible={showPost} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
@@ -231,8 +256,8 @@ const styles = StyleSheet.create({
   categoryText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.semiBold },
   postTitle: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6 },
   postContent: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, lineHeight: 20, marginBottom: 12 },
-  postFooter: { flexDirection: "row", gap: 16, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 10 },
-  actionBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
+  postFooter: { flexDirection: "row", gap: 8, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 4, marginBottom: -8 },
+  actionBtn: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingRight: 12 },
   actionText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textSecondary },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
   modalContent: { backgroundColor: Colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: "85%" },

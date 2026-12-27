@@ -53,7 +53,7 @@ const SECTIONS = [
     title: "Your choices",
     items: [
       "You can change your profile details in the app at any time.",
-      "You can delete your own locker items in the app. To have a community post removed, email us.",
+      "You can delete your own locker items and community replies in the app. To have a community post removed, email us.",
       "To get a copy of your data, or to delete your account and its data, email us from the address you signed up with.",
       "Some settings and planner tasks are kept only on your device. Clearing your browser data removes them.",
     ],

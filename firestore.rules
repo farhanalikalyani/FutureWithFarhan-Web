@@ -197,11 +197,23 @@ service cloud.firestore {
     // admin) edits their own post but cannot change who wrote it. Anyone
     // signed in may like a post, which only adds one to the like count.
     function validPost(d) {
-      return d.keys().hasOnly(['title', 'content', 'category', 'authorName', 'authorId', 'createdAt', 'likes', 'replies'])
+      return d.keys().hasOnly(['title', 'content', 'category', 'authorName', 'authorId', 'createdAt', 'likes', 'replies', 'lastReplyId'])
         && d.title is string && d.title.size() > 0 && d.title.size() <= 200
         && d.content is string && d.content.size() > 0 && d.content.size() <= 5000
         && d.get('category', 'General') is string && d.get('category', 'General').size() <= 40
         && d.get('authorName', '') is string && d.get('authorName', '').size() <= 100;
+    }
+    // The reply count changes only together with a real reply. "lastReplyId" names
+    // that reply: its id when one is added, "-" and its id when one is deleted.
+    function replyCounted(postId) {
+      let id = request.resource.data.lastReplyId;
+      let reply = /databases/$(database)/documents/community/$(postId)/replies/$(id.replace('^-', ''));
+      let before = resource.data.get('replies', 0);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies', 'lastReplyId'])
+        && id is string && id.matches('-?[A-Za-z0-9]{10,40}')
+        && (id.matches('-.*')
+          ? request.resource.data.replies == before - 1 && exists(reply) && !existsAfter(reply)
+          : request.resource.data.replies == before + 1 && !exists(reply) && existsAfter(reply));
     }
     match /community/{postId} {
       allow read: if isAuthenticated();
@@ -209,18 +221,41 @@ service cloud.firestore {
         && request.resource.data.authorId == request.auth.uid
         && validPost(request.resource.data)
         && request.resource.data.get('likes', 0) == 0
-        && request.resource.data.get('replies', 0) == 0;
+        && request.resource.data.get('replies', 0) == 0
+        && !('lastReplyId' in request.resource.data);
       allow update: if isAuthenticated() && (
         isAdmin() ||
         (resource.data.authorId == request.auth.uid
           && request.resource.data.authorId == resource.data.authorId
           && request.resource.data.get('likes', 0) == resource.data.get('likes', 0)
           && request.resource.data.get('replies', 0) == resource.data.get('replies', 0)
+          && request.resource.data.get('lastReplyId', '') == resource.data.get('lastReplyId', '')
           && validPost(request.resource.data)) ||
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
-          && request.resource.data.likes == resource.data.get('likes', 0) + 1)
+          && request.resource.data.likes == resource.data.get('likes', 0) + 1) ||
+        replyCounted(postId)
       );
       allow delete: if isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin());
+
+      // Replies — written under the student's own name, never edited, deleted by
+      // their author or an admin.
+      match /replies/{replyId} {
+        function countedAs(id) {
+          return getAfter(/databases/$(database)/documents/community/$(postId)).data.get('lastReplyId', '') == id;
+        }
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated()
+          && request.resource.data.keys().hasOnly(['content', 'authorName', 'authorId', 'createdAt'])
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.content is string
+          && request.resource.data.content.size() > 0 && request.resource.data.content.size() <= 2000
+          && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 100
+          && request.resource.data.createdAt == request.time
+          && countedAs(replyId);
+        allow update: if false;
+        allow delete: if isAuthenticated()
+          && ((resource.data.authorId == request.auth.uid && countedAs('-' + replyId)) || isAdmin());
+      }
     }
 
     // Locker — only the owner can access their own documents, and a document
