@@ -1,8 +1,10 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, Platform } from "react-native";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { getAllScholarships, addScholarship, deleteScholarship, updateScholarship } from "../../firebase/admin";
+import { importScholarships } from "../../firebase/content";
+import { parseScholarships, pickJsonFile } from "../../utils/contentImport";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { notify, confirmAction } from "../../utils/notify";
@@ -63,6 +65,23 @@ export default function AdminScholarships() {
     finally { setSaving(false); }
   }
 
+  async function handleImport(raw) {
+    setLoading(true);
+    try {
+      const rows = parseScholarships(raw);
+      for (const row of rows) {
+        const problems = formProblems(row);
+        if (!TYPES.includes(row.type)) problems.push(`Type must be one of: ${TYPES.join(", ")}.`);
+        if (problems.length) throw new Error(`"${row.name}": ${problems.join(" ")}`);
+      }
+      const r = await importScholarships(rows);
+      notify("Success", `${r.added} added, ${r.updated} updated.`);
+    } catch (e) {
+      notify("Import failed", e instanceof SyntaxError ? "This is not a valid JSON file." : e.message);
+    }
+    load();
+  }
+
   async function handleDelete(id) {
     confirmAction("Delete", "Are you sure?", async () => {
       await deleteScholarship(id);
@@ -77,6 +96,11 @@ export default function AdminScholarships() {
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Scholarships</Text>
+        {Platform.OS === "web" && (
+          <TouchableOpacity style={[styles.addBtn, { marginRight: 8 }]} onPress={() => pickJsonFile(handleImport)} accessibilityRole="button" accessibilityLabel="Import from a file">
+            <Ionicons name="cloud-upload-outline" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.addBtn} onPress={() => { setForm(emptyForm); setEditingId(null); setShowModal(true); }}>
           <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>

@@ -41,6 +41,24 @@ export function parsePapers(raw) {
   });
 }
 
+// Links, dates and marks are checked by the screen with the same rules as its form.
+export function parseScholarships(raw) {
+  const names = new Set();
+  return rowsOf(raw).map((s, i) => {
+    const row = {
+      name: text(s.name, 200), organization: text(s.organization, 200), type: text(s.type, 30), amount: text(s.amount, 80),
+      description: text(s.description, 2000), eligibility: text(s.eligibility, 2000), deadline: text(s.deadline, 10),
+      applyLink: text(s.applyLink, 500), sourceUrl: text(s.sourceUrl, 500), checkedOn: text(s.checkedOn, 10),
+      levels: list(s.levels), provinces: list(s.provinces), fields: list(s.fields),
+      minMarks: s.minMarks == null || s.minMarks === "" ? null : Number(s.minMarks), needBased: s.needBased === true, verified: s.verified === true,
+    };
+    if (!row.name || !row.type) throw new Error(`Item ${i + 1} needs a name and type.`);
+    if (names.has(row.name)) throw new Error(`"${row.name}" is in the file twice.`);
+    names.add(row.name);
+    return row;
+  });
+}
+
 // Web only: opens the file picker and passes the text on.
 export function pickJsonFile(onText) {
   if (Platform.OS !== "web") return;

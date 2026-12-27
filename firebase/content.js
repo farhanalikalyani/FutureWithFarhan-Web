@@ -48,6 +48,25 @@ async function upsertByTitle(col, rows) {
   return out;
 }
 
+// Saved in one batch, matched by name: either every scholarship is saved or none is.
+export async function importScholarships(rows) {
+  const byName = new Map((await getDocs(collection(db, "scholarships"))).docs.map((d) => [d.get("name"), d.id]));
+  const out = { added: 0, updated: 0 };
+  const batch = writeBatch(db);
+  for (const row of rows) {
+    const id = byName.get(row.name);
+    if (id) {
+      batch.update(doc(db, "scholarships", id), { ...row, updatedAt: serverTimestamp() });
+      out.updated += 1;
+    } else {
+      batch.set(doc(collection(db, "scholarships")), { ...row, createdAt: serverTimestamp() });
+      out.added += 1;
+    }
+  }
+  await batch.commit();
+  return out;
+}
+
 // The list is refreshed even if the import stops halfway.
 export const importNotes = (rows) => upsertByTitle("notes", rows).finally(() => markChanged("notes"));
 

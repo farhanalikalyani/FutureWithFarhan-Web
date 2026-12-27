@@ -135,7 +135,8 @@ export default function Dashboard() {
       loadTestHistory(user.uid),
       read.getDocs(read.query(read.collection(read.rdb, "notifications"), read.orderBy("createdAt", "desc"), read.limit(4))),
       getAdmissionDeadlines(todayIso()),
-      read.getDocs(read.query(read.collection(read.rdb, "scholarships"), read.limit(40))),
+      // Only the nearest open deadlines, so a visit to Home costs a few reads, not one per scholarship
+      read.getDocs(read.query(read.collection(read.rdb, "scholarships"), read.where("deadline", ">=", todayIso()), read.orderBy("deadline"), read.limit(5))),
       getVisits(user.uid),
     ]);
     if (p.status === "fulfilled" && p.value.exists()) setProfile(p.value.data());

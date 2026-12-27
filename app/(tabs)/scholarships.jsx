@@ -32,6 +32,9 @@ const TYPE_COLORS = {
   Private: Colors.orange,
 };
 
+// Nearest deadline first, then those without a date.
+const byDeadline = (a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999");
+
 export default function ScholarshipsScreen() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
@@ -56,7 +59,7 @@ export default function ScholarshipsScreen() {
     setLoadError(null);
     try {
       const snap = await read.getDocs(read.query(read.collection(read.rdb, "scholarships"), read.orderBy("createdAt", "desc"), read.limit(100)));
-      setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(byDeadline));
       if (user) {
         const prof = await read.getDoc(read.doc(read.rdb, "users", user.uid)).catch(() => null);
         if (prof && prof.exists() && prof.data().eligibility) setElig(prof.data().eligibility);
@@ -289,7 +292,7 @@ export default function ScholarshipsScreen() {
                   <View style={styles.cardFooter}>
                     <View style={styles.deadlineRow}>
                       <Ionicons name="calendar-outline" size={14} color={Colors.textMuted} />
-                      <Text style={styles.deadline}>{s.deadline ? `Deadline: ${s.deadline}` : "Open / Rolling"}</Text>
+                      <Text style={styles.deadline}>{s.deadline ? `Deadline: ${s.deadline}` : "Dates: check official page"}</Text>
                     </View>
                     <View style={styles.viewPill}>
                       <Text style={styles.viewPillText}>View Details</Text>
