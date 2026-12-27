@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Modal } from "react-native";
 import { useState } from "react";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
@@ -71,12 +72,14 @@ const CAREERS = [
   },
 ];
 
-const INTERNSHIPS = [
-  { company: "Google", role: "Software Engineering Intern", location: "Remote/USA", deadline: "Dec 2025", link: "https://careers.google.com" },
-  { company: "Microsoft", role: "Data Science Intern", location: "Remote", deadline: "Nov 2025", link: "https://careers.microsoft.com" },
-  { company: "Arbisoft", role: "Python Developer Intern", location: "Lahore", deadline: "Aug 2025", link: "https://arbisoft.com/careers" },
-  { company: "Systems Limited", role: "Software Engineer Intern", location: "Lahore/Karachi", deadline: "Sep 2025", link: "https://systemsltd.com" },
-  { company: "10Pearls", role: "Full Stack Intern", location: "Karachi/Islamabad", deadline: "Oct 2025", link: "https://10pearls.com" },
+// Official careers pages, opened and checked on 27 December 2026. No roles or
+// deadlines are listed here, because they go out of date.
+const CAREER_PAGES = [
+  { company: "Google", desc: "Student and internship page", link: "https://www.google.com/about/careers/applications/students/" },
+  { company: "Microsoft", desc: "Student and early career page", link: "https://careers.microsoft.com/v2/global/en/students" },
+  { company: "Arbisoft", desc: "Careers page", link: "https://arbisoft.com/careers" },
+  { company: "Systems Limited", desc: "Careers page", link: "https://www.systemsltd.com/careers" },
+  { company: "10Pearls", desc: "Job openings, with pages for Karachi, Lahore and Islamabad", link: "https://10pearls.com/join-our-team/" },
 ];
 
 const INTERVIEW_TIPS = [
@@ -89,6 +92,7 @@ const INTERVIEW_TIPS = [
 ];
 
 export default function CareerScreen() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState("roadmaps");
   const [selected, setSelected] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
@@ -140,37 +144,27 @@ export default function CareerScreen() {
         {/* Internships */}
         {activeTab === "internships" && (
           <View>
-            <Text style={styles.sectionTitle}>Latest Internships 💼</Text>
+            <Text style={styles.sectionTitle}>Find an Internship 💼</Text>
+            <TouchableOpacity style={styles.applyBtn} onPress={() => router.push("/opportunities")} accessibilityRole="link">
+              <Text style={styles.applyBtnText}>See internships in Opportunities</Text>
+              <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Company careers pages</Text>
             <View style={styles.tipBox}>
               <Ionicons name="information-circle-outline" size={18} color={Colors.info} />
-              <Text style={styles.tipText}>Apply early! Most internships fill up fast.</Text>
+              <Text style={styles.tipText}>These open each company's own website. Check there which roles are open and when they close.</Text>
             </View>
-            {INTERNSHIPS.map((intern, i) => (
-              <View key={i} style={styles.internCard}>
-                <View style={styles.internHeader}>
-                  <View style={styles.companyInitials}>
-                    <Text style={styles.companyInitialsText}>{intern.company[0]}</Text>
-                  </View>
-                  <View style={styles.internInfo}>
-                    <Text style={styles.companyName}>{intern.company}</Text>
-                    <Text style={styles.internRole}>{intern.role}</Text>
-                  </View>
+            {CAREER_PAGES.map(page => (
+              <TouchableOpacity key={page.company} style={styles.internCard} onPress={() => Linking.openURL(page.link)} accessibilityRole="link" accessibilityLabel={`${page.company} careers page`}>
+                <View style={styles.companyInitials}>
+                  <Text style={styles.companyInitialsText}>{page.company[0]}</Text>
                 </View>
-                <View style={styles.internMeta}>
-                  <View style={styles.metaItem}>
-                    <Ionicons name="location-outline" size={14} color={Colors.textMuted} />
-                    <Text style={styles.metaText}>{intern.location}</Text>
-                  </View>
-                  <View style={styles.metaItem}>
-                    <Ionicons name="time-outline" size={14} color={Colors.textMuted} />
-                    <Text style={styles.metaText}>Deadline: {intern.deadline}</Text>
-                  </View>
+                <View style={styles.internInfo}>
+                  <Text style={styles.companyName}>{page.company}</Text>
+                  <Text style={styles.internRole}>{page.desc}</Text>
                 </View>
-                <TouchableOpacity style={styles.applyBtn} onPress={() => Linking.openURL(intern.link)}>
-                  <Text style={styles.applyBtnText}>Apply Now</Text>
-                  <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
+                <Ionicons name="open-outline" size={18} color={Colors.primary} />
+              </TouchableOpacity>
             ))}
           </View>
         )}
@@ -337,16 +331,12 @@ const styles = StyleSheet.create({
   careerDesc: { fontSize: Fonts.sizes.xs, lineHeight: 18, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 3 },
   tipBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.info + "10", borderRadius: 10, padding: 12, marginBottom: 14 },
   tipText: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.info, flex: 1 },
-  internCard: { backgroundColor: Colors.white, borderRadius: 16, padding: 16, marginBottom: 12, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
-  internHeader: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
+  internCard: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.white, borderRadius: 16, padding: 16, marginBottom: 12, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
   companyInitials: { width: 44, height: 44, borderRadius: 12, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center", marginRight: 12 },
   companyInitialsText: { color: "#FFFFFF", fontSize: Fonts.sizes.lg, fontFamily: Fonts.bold },
   internInfo: { flex: 1 },
   companyName: { fontSize: Fonts.sizes.md, fontFamily: Fonts.bold, color: Colors.textPrimary },
   internRole: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 2 },
-  internMeta: { gap: 4, marginBottom: 12 },
-  metaItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  metaText: { fontSize: Fonts.sizes.xs, fontFamily: Fonts.regular, color: Colors.textSecondary },
   applyBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: Colors.primary, borderRadius: 10, paddingVertical: 10 },
   applyBtnText: { color: "#FFFFFF", fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold },
   earningCard: { backgroundColor: Colors.gold + "15", borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: Colors.gold + "40" },
