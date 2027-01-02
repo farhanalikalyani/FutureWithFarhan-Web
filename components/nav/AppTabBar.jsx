@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "expo-router";
 import { View, Text, Pressable, ScrollView, Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,19 +13,15 @@ import Logo from "../ui/Logo";
 import CountBadge from "../ui/CountBadge";
 import { useAnnouncements } from "../../utils/announcements";
 import { recordVisit } from "../dashboard/activity";
-import { NAV_GROUPS, MOBILE_TABS, LEARNING_ROUTES, resolveMobileTab } from "./navItems";
+import { SIDEBAR_MAIN, SIDEBAR_MORE, MOBILE_TABS, LEARNING_ROUTES, menuName, resolveMobileTab, routeFor } from "./navItems";
 
 export const DESKTOP_BREAKPOINT = 1024;
 const COLLAPSE_KEY = "fwf_sidebar_collapsed";
+const MORE_KEY = "fwf_sidebar_more";
 
 const icon = (base, active) => (active ? base : base + "-outline");
 
-const pillShadow = Platform.select({
-  web: { boxShadow: "0 10px 28px rgba(23,55,70,0.28)" },
-  default: { elevation: 8 },
-});
-
-function SidebarItem({ item, active, collapsed, badge, onPress }) {
+function SidebarItem({ item, active, child, collapsed, badge, onPress }) {
   // When collapsed, show the browser's native tooltip with the item name
   const setTip = (node) => {
     if (Platform.OS !== "web" || !node || !node.setAttribute) return;
@@ -40,6 +37,7 @@ function SidebarItem({ item, active, collapsed, badge, onPress }) {
       accessibilityState={{ selected: active }}
       style={({ hovered, pressed, focused }) => [
         s.item,
+        child && !collapsed && s.itemChild,
         collapsed && s.itemCollapsed,
         active && s.itemActive,
         !active && hovered && s.itemHover,
@@ -49,7 +47,7 @@ function SidebarItem({ item, active, collapsed, badge, onPress }) {
       ]}
     >
       {active && <View style={s.activeBar} />}
-      <Ionicons name={icon(item.icon, active)} size={20} color={active ? Colors.orange : Colors.textSecondary} />
+      <Ionicons name={icon(item.icon, active)} size={child ? 17 : 20} color={active ? Colors.orange : Colors.textSecondary} />
       {!collapsed && (
         <Text numberOfLines={1} style={[s.itemLabel, active && s.itemLabelActive]}>{item.label}</Text>
       )}
@@ -61,11 +59,13 @@ function SidebarItem({ item, active, collapsed, badge, onPress }) {
 function Sidebar({ activeName, go }) {
   const { user } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const { badge } = useAnnouncements(user?.uid);
   const name = user?.displayName || user?.email || "Student";
 
   useEffect(() => {
     AsyncStorage.getItem(COLLAPSE_KEY).then((v) => { if (v === "1") setCollapsed(true); }).catch(() => {});
+    AsyncStorage.getItem(MORE_KEY).then((v) => { if (v === "1") setMoreOpen(true); }).catch(() => {});
   }, []);
 
   const toggle = () => {
@@ -73,6 +73,27 @@ function Sidebar({ activeName, go }) {
     setCollapsed(next);
     AsyncStorage.setItem(COLLAPSE_KEY, next ? "1" : "0").catch(() => {});
   };
+
+  const toggleMore = () => {
+    setMoreOpen(!moreOpen);
+    AsyncStorage.setItem(MORE_KEY, moreOpen ? "0" : "1").catch(() => {});
+  };
+
+  const row = (item, child) => (
+    <SidebarItem
+      key={item.name}
+      item={item}
+      child={child}
+      active={activeName === item.name}
+      collapsed={collapsed}
+      badge={item.name === "notifications" ? badge : 0}
+      onPress={() => go(item.name)}
+    />
+  );
+  // The pages of an area show under it while the student is in that area.
+  const inArea = (item) => item.children && (activeName === item.name || item.children.some((c) => c.name === activeName));
+  // A page from the closed list still shows where the student is.
+  const more = moreOpen ? SIDEBAR_MORE : SIDEBAR_MORE.filter((i) => i.name === activeName);
 
   return (
     <View style={[s.sidebar, { width: collapsed ? 76 : 248 }]}>
@@ -87,25 +108,26 @@ function Sidebar({ activeName, go }) {
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
-        {NAV_GROUPS.map((group) => (
-          <View key={group.id} style={{ marginTop: 14 }}>
-            {collapsed ? (
-              <View style={s.groupRule} />
-            ) : (
-              <Text style={s.groupTitle}>{group.title.toUpperCase()}</Text>
-            )}
-            {group.items.map((item) => (
-              <SidebarItem
-                key={item.name}
-                item={item}
-                active={activeName === item.name}
-                collapsed={collapsed}
-                badge={item.name === "notifications" ? badge : 0}
-                onPress={() => go(item.name)}
-              />
-            ))}
+        <View style={{ height: 12 }} />
+        {SIDEBAR_MAIN.map((item) => (
+          <View key={item.name}>
+            {row(item)}
+            {inArea(item) && item.children.map((c) => row(c, true))}
           </View>
         ))}
+        <View style={s.groupRule} />
+        <Pressable
+          onPress={toggleMore}
+          accessibilityRole="button"
+          accessibilityLabel="More tools"
+          accessibilityState={{ expanded: moreOpen }}
+          aria-expanded={moreOpen}
+          style={({ hovered, focused }) => [s.item, collapsed && s.itemCollapsed, hovered && s.itemHover, focused && focusRing, webPress]}
+        >
+          <Ionicons name={moreOpen ? "chevron-up" : "chevron-down"} size={18} color={Colors.textSecondary} />
+          {!collapsed && <Text style={s.itemLabel}>More tools</Text>}
+        </Pressable>
+        {more.map((item) => row(item))}
       </ScrollView>
 
       <View style={s.footer}>
@@ -134,31 +156,23 @@ function Sidebar({ activeName, go }) {
 function BottomBar({ activeTab, go }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.dock, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <View style={[s.pill, pillShadow]} accessibilityRole="tablist">
-        {MOBILE_TABS.map((t) => {
-          const active = t.name === activeTab;
-          return (
-            <Pressable
-              key={t.name}
-              onPress={() => go(t.name)}
-              accessibilityRole="tab"
-              accessibilityLabel={t.label}
-              accessibilityState={{ selected: active }}
-              style={({ hovered, focused }) => [
-                s.tab,
-                active && s.tabActive,
-                !active && hovered && s.tabHover,
-                focused && focusRing,
-                webPress,
-              ]}
-            >
-              <Ionicons name={icon(t.icon, active)} size={21} color={active ? Colors.white : "rgba(255,255,255,0.72)"} />
-              {active && <Text numberOfLines={1} style={s.tabLabel}>{t.label}</Text>}
-            </Pressable>
-          );
-        })}
-      </View>
+    <View style={[s.dock, { paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
+      {MOBILE_TABS.map((t) => {
+        const active = t.name === activeTab;
+        return (
+          <Pressable
+            key={t.name}
+            onPress={() => go(t.name)}
+            accessibilityRole="tab"
+            accessibilityLabel={t.label}
+            accessibilityState={{ selected: active }}
+            style={({ hovered, focused }) => [s.tab, hovered && s.itemHover, focused && focusRing, webPress]}
+          >
+            <Ionicons name={icon(t.icon, active)} size={22} color={active ? Colors.orange : Colors.textSecondary} />
+            <Text numberOfLines={1} style={[s.tabLabel, active && s.tabLabelActive]}>{t.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -167,7 +181,14 @@ export default function AppTabBar({ state, navigation, descriptors }) {
   const { width } = useWindowDimensions();
   const { user } = useAuth();
   const activeName = state.routes[state.index]?.name;
-  const go = (name) => navigation.navigate(name);
+  const pathname = usePathname();
+  const router = useRouter();
+  const menu = menuName(activeName, pathname);
+  const go = (name) => {
+    // Comparison and the list are two pages of one tab, so they need their address.
+    if (name === "compare" || name === "universities") router.navigate(routeFor(name));
+    else navigation.navigate(name);
+  };
 
   // Keep a history of learning screens for Continue Learning
   useEffect(() => {
@@ -177,7 +198,7 @@ export default function AppTabBar({ state, navigation, descriptors }) {
   const current = descriptors ? descriptors[state.routes[state.index].key] : null;
   const tabStyle = current && current.options ? current.options.tabBarStyle : null;
   if (tabStyle && tabStyle.display === "none") return null;
-  if (width >= DESKTOP_BREAKPOINT) return <Sidebar activeName={activeName} go={go} />;
+  if (width >= DESKTOP_BREAKPOINT) return <Sidebar activeName={menu} go={go} />;
   return <BottomBar activeTab={resolveMobileTab(activeName)} go={go} />;
 }
 
@@ -186,9 +207,9 @@ const s = StyleSheet.create({
   brandRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, height: 72, borderBottomWidth: 1, borderBottomColor: Colors.border },
   brandName: { fontFamily: Fonts.heading, fontSize: 15, color: Colors.textPrimary },
   brandSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
-  groupTitle: { fontFamily: Fonts.semiBold, fontSize: 11, color: Colors.textMuted, letterSpacing: 0.8, marginBottom: 6, paddingLeft: 10 },
-  groupRule: { height: 1, backgroundColor: Colors.border, marginBottom: 8, marginHorizontal: 12 },
+  groupRule: { height: 1, backgroundColor: Colors.border, marginVertical: 10, marginHorizontal: 12 },
   item: { flexDirection: "row", alignItems: "center", gap: 12, height: 40, paddingHorizontal: 12, borderRadius: 12, marginBottom: 2 },
+  itemChild: { height: 36, paddingLeft: 30 },
   itemCollapsed: { justifyContent: "center", paddingHorizontal: 0 },
   itemActive: { backgroundColor: Colors.cream },
   itemHover: { backgroundColor: Colors.hover },
@@ -200,10 +221,8 @@ const s = StyleSheet.create({
   userName: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary },
   userSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
   collapseBtn: { height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  dock: { backgroundColor: Colors.background, paddingHorizontal: 16, paddingTop: 8 },
-  pill: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: Colors.primary, borderRadius: 999, padding: 6 },
-  tab: { height: 44, minWidth: 44, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  tabActive: { backgroundColor: Colors.orange, paddingHorizontal: 16 },
-  tabHover: { backgroundColor: "rgba(255,255,255,0.10)" },
-  tabLabel: { fontFamily: Fonts.semiBold, fontSize: 13, color: "#FFFFFF" },
+  dock: { flexDirection: "row", backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 6, paddingHorizontal: 4 },
+  tab: { flex: 1, minWidth: 0, height: 50, borderRadius: 12, alignItems: "center", justifyContent: "center", gap: 3 },
+  tabLabel: { fontFamily: Fonts.medium, fontSize: 11, color: Colors.textSecondary },
+  tabLabelActive: { fontFamily: Fonts.semiBold, color: Colors.textPrimary },
 });

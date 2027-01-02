@@ -1,11 +1,15 @@
 // Compare up to four universities. No winner and no score: the student chooses
 // what matters, and those rows come first.
 import { useState } from "react";
-import { View, Text } from "react-native";
+import { Pressable, View, Text, TextInput } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { getUniversity, getUniversityIndex } from "../../../firebase/universities";
-import { DEGREE_FIELDS, NO_EMPLOYMENT_DATA, applyWindows, feePlans, lakh, money, recordsOf, scholarshipStatus, semesterAmounts } from "../../../utils/uniExplorer";
-import { Btn, H2, Note, P, Page, Select, Table, place, profileHref, st, useLoad } from "../../../components/uni/ui";
+import { DEGREE_FIELDS, NO_EMPLOYMENT_DATA, applyWindows, feePlans, lakh, matchesQuery, money, recordsOf, scholarshipStatus, semesterAmounts } from "../../../utils/uniExplorer";
+import { usePrep } from "../../../utils/prep";
+import { Colors } from "../../../constants/colors";
+import { focusRing, webPress } from "../../../components/ui/Cards";
+import { Btn, H2, Monogram, More, Note, P, Page, Select, Table, place, profileHref, st, useLoad } from "../../../components/uni/ui";
 import { AdmissionPill } from "../../../components/uni/records";
 
 const NONE = "Not confirmed";
@@ -62,6 +66,35 @@ function rowsFor(group, s, field) {
   }
 }
 
+// The start of a comparison: pick universities from a searchable list. The one
+// the student is aiming for (Profile > My Exams) comes first, then A to Z.
+function Picker({ index, chosen, onPick }) {
+  const { prep } = usePrep();
+  const [q, setQ] = useState("");
+  const left = index.filter((u) => !chosen.includes(u.uniId));
+  const target = left.find((u) => u.uniId === prep?.university);
+  const found = q.trim() ? left.filter((u) => [u.name, u.short, u.city].some((x) => matchesQuery(x || "", q))) : [...(target ? [target] : []), ...left.filter((u) => u !== target)];
+  return (
+    <View style={{ marginTop: 6 }}>
+      <H2 sub={chosen.length ? "Add one more to see them side by side." : "You will see fees, admission rules, programmes, scholarships and more in one table."}>{chosen.length ? "Choose the second university" : "Choose the first university"}</H2>
+      <TextInput value={q} onChangeText={setQ} placeholder="Search by name or city" placeholderTextColor={Colors.textSecondary} style={st.input} accessibilityLabel="Search universities to compare" />
+      <View style={{ height: 12 }} />
+      {!found.length ? <P>No university matches. Try another word.</P> : (
+        <More key={q + chosen.length} items={found} first={8} render={(u) => (
+          <Pressable key={u.uniId} onPress={() => onPick(u.uniId)} accessibilityRole="button" accessibilityLabel={`Add ${u.name}`} style={({ hovered, focused }) => [st.card, { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 }, hovered && { borderColor: Colors.orange }, webPress, focused && focusRing]}>
+            <Monogram text={u.short} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={st.h3}>{u.name}</Text>
+              <Text style={st.small}>{[u.city, u.sector, u === target && "your target"].filter(Boolean).join(" · ")}</Text>
+            </View>
+            <Ionicons name="add-circle-outline" size={24} color={Colors.orange} />
+          </Pressable>
+        )} />
+      )}
+    </View>
+  );
+}
+
 export default function Compare() {
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -83,9 +116,9 @@ export default function Compare() {
         <>
           <View style={st.row}>
             {snaps.map((s) => <Btn key={s.uniId} icon="close" label={recordsOf(s, "university")[0].data.short} onPress={() => setIds(ids.filter((x) => x !== s.uniId))} />)}
-            {snaps.length < 4 && <Select label="Add a university" value="" onChange={(id) => id && setIds([...ids, id])} options={[["", "Add a university"], ...index.filter((u) => !ids.includes(u.uniId)).map((u) => [u.uniId, u.name])]} />}
+            {snaps.length > 0 && snaps.length < 4 && <Select label="Add a university" value="" onChange={(id) => id && setIds([...ids, id])} options={[["", "Add a university"], ...index.filter((u) => !ids.includes(u.uniId)).map((u) => [u.uniId, u.name])]} />}
           </View>
-          {snaps.length < 2 ? <View style={{ marginTop: 14 }}><P>Choose at least two universities to compare.</P></View> : (
+          {snaps.length < 2 ? <Picker index={index} chosen={ids} onPick={(id) => setIds([...ids, id])} /> : (
             <>
               <H2 sub="Tap in order of importance. Those rows move to the top.">What matters most to you?</H2>
               <View style={st.row}>

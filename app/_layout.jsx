@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { APP_FONTS } from "../utils/appFonts";
@@ -23,6 +23,11 @@ export default function RootLayout() {
     if (loaded || error) SplashScreen.hideAsync();
   }, [loaded, error]);
 
+  // Pages are built ahead in light colours, and the browser keeps the colours of
+  // that copy. In dark mode the first screen is drawn again so it is dark throughout.
+  const [look, setLook] = useState("built");
+  useEffect(() => { if (Platform.OS === "web" && isDarkMode()) setLook("dark"); }, []);
+
   // Get the formula renderer once the first screen is up, ready for notes and tests.
   useEffect(() => {
     const t = setTimeout(() => loadKatex().catch(() => {}), 2500);
@@ -35,7 +40,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack key={look} screenOptions={{ headerShown: false }} />
     </AuthProvider>
   );
 }

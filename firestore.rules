@@ -28,12 +28,21 @@ service cloud.firestore {
     // email or "email verified" flag must match the sign-in account itself.
     function ownProfileEdit(d, changed) {
       return changed.hasOnly(['name', 'email', 'emailVerified', 'city', 'educationLevel', 'dreamCareer',
-          'updatedAt', 'dailyGoal', 'schedule', 'eligibility', 'examPlan'])
+          'updatedAt', 'dailyGoal', 'schedule', 'eligibility', 'examPlan', 'prep'])
         && (!changed.hasAny(['email']) || d.email == request.auth.token.email)
         && (!changed.hasAny(['emailVerified']) || d.emailVerified == request.auth.token.email_verified)
         && shortText(d, 'name', 100) && shortText(d, 'city', 100)
         && shortText(d, 'educationLevel', 100) && shortText(d, 'dreamCareer', 200)
-        && (!changed.hasAny(['schedule']) || (d.schedule is list && d.schedule.size() <= 300));
+        && (!changed.hasAny(['schedule']) || (d.schedule is list && d.schedule.size() <= 300))
+        && (!changed.hasAny(['prep']) || prepIsValid(d.prep));
+    }
+    // The exams a student prepares for (constants/prepExams.js), with an optional
+    // target university and field of study.
+    function prepIsValid(p) {
+      return p is map && p.keys().hasOnly(['exams', 'university', 'field']) && p.keys().hasAll(['exams'])
+        && p.exams is list && p.exams.size() <= 13
+        && p.exams.hasOnly(['NET', 'FAST', 'ECAT', 'MDCAT', 'NTS', 'COMSATS', 'PIEAS', 'Air', 'Bahria', 'ETEA', 'CSS', 'PPSC', 'FPSC'])
+        && shortText(p, 'university', 60) && shortText(p, 'field', 40);
     }
     function shortText(d, field, max) {
       return !(field in d) || (d[field] is string && d[field].size() <= max);

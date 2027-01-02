@@ -17,6 +17,8 @@ import Avatar from "../../components/ui/Avatar";
 import Logo from "../../components/ui/Logo";
 import { setAnnouncementBadges, useAnnouncements } from "../../utils/announcements";
 import { canPickPhoto, pickImageFile, removeProfilePhoto, saveProfilePhoto, useProfilePhoto } from "../../utils/profilePhoto";
+import { usePrep } from "../../utils/prep";
+import { findPrepExam } from "../../constants/prepExams";
 import { computeStreakFrom } from "../../components/dashboard/activityStats";
 
 export default function ProfileScreen() {
@@ -25,6 +27,8 @@ export default function ProfileScreen() {
   const { installed, install } = useInstall();
   const [darkMode, setDarkMode] = useState(isDarkMode());
   const { badges } = useAnnouncements(user?.uid);
+  const { prep } = usePrep();
+  const hasPassword = !!user?.providerData?.some((p) => p.providerId === "password");
   const [isAdmin, setIsAdmin] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -175,7 +179,10 @@ export default function ProfileScreen() {
       title: "Account",
       items: [
         { icon: "person-outline", label: "Edit Profile", color: "#3B82F6", action: () => setShowEditProfile(true) },
-        { icon: "lock-closed-outline", label: "Change Password", color: "#8B5CF6", action: () => setShowChangePassword(true) },
+        { icon: "flag-outline", label: "My Exams", detail: prep?.exams.map((id) => findPrepExam(id).name).join(", ") || "Not chosen yet", color: "#F7652A", action: () => router.push("/onboarding?edit=1") },
+        { icon: "trending-up-outline", label: "My Progress", color: "#20A779", action: () => router.push("/progress") },
+        // An account made with Google has no FWF password to change.
+        ...(hasPassword ? [{ icon: "lock-closed-outline", label: "Change Password", color: "#8B5CF6", action: () => setShowChangePassword(true) }] : []),
       ],
     },
     {
@@ -273,7 +280,10 @@ export default function ProfileScreen() {
                   <View style={[styles.menuIcon, { backgroundColor: item.color + "18" }]}>
                     <Ionicons name={item.icon} size={20} color={item.color} />
                   </View>
-                  <Text style={styles.menuLabel}>{item.label}</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.menuLabel}>{item.label}</Text>
+                    {!!item.detail && <Text style={styles.menuDetail} numberOfLines={2}>{item.detail}</Text>}
+                  </View>
                   {item.toggle ? (
                     <Switch
                       value={item.value}
@@ -444,6 +454,7 @@ const styles = StyleSheet.create({
   menuItemBorder: { borderBottomWidth: 1, borderBottomColor: Colors.border },
   menuIcon: { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", marginRight: 14 },
   menuLabel: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium, color: Colors.textPrimary },
+  menuDetail: { fontSize: 13, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 1 },
   logoutBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 8, padding: 16, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.error + "40", backgroundColor: Colors.error + "08" },
   logoutText: { color: Colors.error, fontSize: Fonts.sizes.md, fontFamily: Fonts.semiBold },
   version: { textAlign: "center", color: Colors.textMuted, fontSize: Fonts.sizes.xs, marginTop: 16, marginBottom: 8 },

@@ -11,11 +11,15 @@ import { Fonts } from "../../constants/fonts";
 import LoadError from "../../components/ui/LoadError";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
+import { useExamFilter } from "../../utils/prep";
 import { TEST_SERIES, seriesId } from "../../constants/testSeries";
 
 const CATEGORIES = ["All", "NET", "MDCAT", "ECAT", "FAST", "NTS", "COMSATS", "PIEAS", "Air", "Bahria", "ETEA", "CSS", "PPSC", "FPSC"];
 const CATEGORY_LABEL = { Air: "Air University" };
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
+
+// Exam ids and these categories are the same words.
+const toCategory = (id) => (CATEGORIES.includes(id) ? id : null);
 
 export default function PastPapersScreen() {
   const { user } = useAuth();
@@ -26,11 +30,10 @@ export default function PastPapersScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const { exam } = useLocalSearchParams();
-  const [category, setCategory] = useState(CATEGORIES.includes(exam) ? exam : "All");
+  const [category, setCategory] = useExamFilter(toCategory, "All", exam);
   const [openSeries, setOpenSeries] = useState(null);
   const [search, setSearch] = useState("");
 
-  useEffect(() => { if (CATEGORIES.includes(exam)) setCategory(exam); }, [exam]);
   useEffect(() => { loadPapers(); }, [user]);
 
   async function loadPapers() {

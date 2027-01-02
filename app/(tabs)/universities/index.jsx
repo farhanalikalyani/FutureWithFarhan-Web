@@ -11,7 +11,7 @@ import { useLoad, Btn, H2, Monogram, More, P, Page, PAGES, Pill, Select, profile
 import { AdmissionPill } from "../../../components/uni/records";
 
 const ABOUT = {
-  programmes: "See every university that offers a subject", compare: "Up to four, side by side", admissions: "Marks, tests, merit formulas and dates",
+  programmes: "See every university that offers a subject", admissions: "Marks, tests, merit formulas and dates",
   scholarships: "University, government and need-based", fees: "Published fee structures by programme", faculty: "Leadership, services and facilities",
   careers: "Job roles, skills and official job data",
 };
@@ -36,8 +36,12 @@ export default function Explore() {
   return (
     <View style={{ flex: 1 }}>
       <Page id="index" title="University Explorer" subtitle="Research universities, degrees, admission rules, fees, scholarships and careers in Pakistan. Every fact links to its source." load={load} isEmpty={!all.length}>
+        <View style={[st.row, { marginBottom: 14 }]}>
+          <Btn primary icon="git-compare-outline" label="Compare universities" onPress={() => router.navigate("/universities/compare")} />
+          <Btn icon="calculator-outline" label="Merit calculator" onPress={() => router.navigate("/merit")} />
+        </View>
         <ResponsiveGrid minItemWidth={width < 600 ? 150 : 200} gap={10}>
-          {PAGES.slice(1).map((p) => (
+          {PAGES.filter((p) => p.id !== "index" && p.id !== "compare").map((p) => (
             <Pressable key={p.id} onPress={() => router.navigate(p.path)} accessibilityRole="link" style={({ hovered, focused }) => [st.card, shadowSm, { padding: 12, minHeight: width < 600 ? 72 : 96 }, hovered && { borderColor: Colors.orange }, webPress, focused && focusRing]}>
               <Ionicons name={p.icon} size={19} color={Colors.orange} />
               <Text style={[st.h3, { fontSize: 13.5, marginTop: 6 }]}>{p.label}</Text>

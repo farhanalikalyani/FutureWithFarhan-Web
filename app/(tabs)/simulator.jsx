@@ -2,18 +2,22 @@
 // progress across past attempts.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View, Text, ScrollView, Pressable, ActivityIndicator, useWindowDimensions, StyleSheet, Platform } from "react-native";
-import { useRouter, useFocusEffect } from "expo-router";
+import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { getExamProfiles, getActiveSessions, getMyExamResults, getTopics, examErrorMessage } from "../../firebase/exam";
 import { variantTotals, subjectLabel } from "../../constants/examProfiles";
+import { findPrepExam } from "../../constants/prepExams";
+import { useExamFilter } from "../../utils/prep";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, webPress, shadowSm, ResponsiveGrid, EmptyBlock, SectionHeader } from "../../components/ui/Cards";
 import { formatDuration } from "../../components/exam/format";
 
 const COUNTS = [10, 20, 30, 50];
+
+const toProfile = (id) => findPrepExam(id)?.profileId || null;
 
 export default function Simulator() {
   const router = useRouter();
@@ -26,7 +30,7 @@ export default function Simulator() {
   const [topics, setTopics] = useState({});
   const [error, setError] = useState(null);
 
-  const [profileId, setProfileId] = useState(null);
+  const [profileId, setProfileId] = useExamFilter(toProfile, null, useLocalSearchParams().exam);
   const [variantId, setVariantId] = useState(null);
   const [mode, setMode] = useState("full");
   const [sectionId, setSectionId] = useState(null);
@@ -67,7 +71,7 @@ export default function Simulator() {
     return Array.from(set).sort();
   }, [section, topics]);
 
-  useEffect(() => { setVariantId(profile?.variants?.[0]?.id || null); setSectionId(null); setTopic(null); }, [profileId]);
+  useEffect(() => { setVariantId(profile?.variants?.[0]?.id || null); setSectionId(null); setTopic(null); }, [profile?.id]);
   useEffect(() => { setSectionId(null); setTopic(null); }, [variantId]);
   useEffect(() => { setTopic(null); }, [sectionId]);
 

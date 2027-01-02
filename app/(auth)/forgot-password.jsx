@@ -1,9 +1,8 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { useEffect, useState } from "react";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { resetPassword } from "../../firebase/auth";
-import { notify } from "../../utils/notify";
+import AuthShell, { FormError } from "../../components/auth/AuthShell";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import { Colors } from "../../constants/colors";
@@ -20,6 +19,7 @@ export default function ForgotPasswordScreen() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [problem, setProblem] = useState("");
   const [wait, setWait] = useState(0);
   const gmailUrl = findAuthEmailUrl(email);
 
@@ -33,49 +33,44 @@ export default function ForgotPasswordScreen() {
     if (!email.trim()) { setError("Email is required"); return; }
     if (!/\S+@\S+\.\S+/.test(email)) { setError("Enter a valid email"); return; }
     setError("");
+    setProblem("");
     setLoading(true);
     try {
       await resetPassword(email.trim());
       setSent(true);
       setWait(RESEND_WAIT);
     } catch (e) {
-      notify("Error", e?.message || "Could not send reset email. Check the address.");
+      setProblem(e?.message || "Could not send reset email. Check the address.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color={Colors.textPrimary} />
-      </TouchableOpacity>
-      <View style={styles.iconBox}>
-        <Ionicons name="lock-closed-outline" size={48} color={Colors.primary} />
-      </View>
+    <AuthShell
+      title={sent ? "Check your email" : "Forgot your password?"}
+      subtitle={sent
+        ? `If an account exists for ${email.trim()}, a reset link is on its way. It can take a few minutes.`
+        : "Enter the email you signed up with. We'll email you a link where you can choose a new password."}
+    >
       {!sent ? (
         <>
-          <Text style={styles.title}>Forgot Password?</Text>
-          <Text style={styles.subtitle}>
-            Enter the email you signed up with. We'll email you a link where you can choose a new password.
-          </Text>
-          <Input label="Email Address" placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" error={error} />
-          <Button title="Send Reset Link" onPress={handleReset} loading={loading} />
+          <FormError>{problem}</FormError>
+          <Input label="Email address" placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" error={error} onSubmitEditing={handleReset} />
+          <Button title="Send reset link" onPress={handleReset} loading={loading} />
+          <TouchableOpacity onPress={() => router.replace({ pathname: "/(auth)/login", params: { email: email.trim() } })} style={styles.againBtn} accessibilityRole="link">
+            <Text style={styles.again}>Back to log in</Text>
+          </TouchableOpacity>
         </>
       ) : (
         <View style={styles.successBox}>
-          <Ionicons name="checkmark-circle" size={56} color={Colors.success} />
-          <Text style={styles.successTitle}>Check your email</Text>
-          <Text style={styles.successText}>
-            If an account exists for {email.trim()}, a reset link is on its way. It can take a few minutes.
-          </Text>
           <View style={styles.steps}>
             <Text style={styles.step}>1. Look for an email from <Text style={styles.sender} selectable>{CONTACT.authEmailSender}</Text>. It often lands in <Text style={styles.sender}>Spam</Text> or Promotions. If it does, mark it "Not spam".</Text>
             <Text style={styles.step}>2. Tap the link and type your new password (at least 8 characters).</Text>
             <Text style={styles.step}>3. Come back here and log in with the new password.</Text>
           </View>
           {!!gmailUrl && <LinkButton url={gmailUrl} label="Find it in Gmail" icon="search-outline" color="#173746" style={{ marginTop: 20, alignSelf: "stretch" }} />}
-          <Button title="Back to Login" onPress={() => router.replace({ pathname: "/(auth)/login", params: { email: email.trim() } })} style={{ marginTop: 12 }} />
+          <Button title="Back to log in" onPress={() => router.replace({ pathname: "/(auth)/login", params: { email: email.trim() } })} style={{ marginTop: 12, alignSelf: "stretch" }} />
           <TouchableOpacity onPress={() => setSent(false)} disabled={wait > 0} style={[styles.againBtn, wait > 0 && { opacity: 0.7 }]} accessibilityRole="button" accessibilityState={{ disabled: wait > 0 }}>
             <Text style={styles.again}>{wait > 0 ? `You can send again in ${wait}s` : "Didn't get it? Send again or use another email"}</Text>
           </TouchableOpacity>
@@ -84,20 +79,13 @@ export default function ForgotPasswordScreen() {
           </Text>
         </View>
       )}
-    </ScrollView>
+    </AuthShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.white },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 60, paddingBottom: 40, maxWidth: 460, width: "100%", alignSelf: "center" },
-  backBtn: { marginBottom: 32 },
-  iconBox: { width: 90, height: 90, borderRadius: 24, backgroundColor: "#EEF2FF", alignItems: "center", justifyContent: "center", marginBottom: 24 },
-  title: { fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 10 },
-  subtitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textSecondary, lineHeight: 22, marginBottom: 32 },
-  successBox: { alignItems: "center", paddingTop: 40 },
-  successTitle: { fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold, color: Colors.textPrimary, marginTop: 16, marginBottom: 10 },
-  steps: { alignSelf: "stretch", marginTop: 20, gap: 8, padding: 16, borderRadius: 14, backgroundColor: Colors.primary + "0D" },
+  successBox: { alignItems: "center" },
+  steps: { alignSelf: "stretch", gap: 8, padding: 16, borderRadius: 14, backgroundColor: Colors.primary + "0D" },
   step: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, color: Colors.textPrimary, lineHeight: 21 },
   sender: { fontFamily: Fonts.semiBold },
   againBtn: { marginTop: 8, minHeight: 44, justifyContent: "center" },

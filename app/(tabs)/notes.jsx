@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Platform } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bookmarks";
@@ -11,11 +11,15 @@ import { Fonts } from "../../constants/fonts";
 import LoadError from "../../components/ui/LoadError";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
+import { useExamFilter } from "../../utils/prep";
 
 const CATEGORIES = ["All", "NET", "MDCAT", "ECAT", "FAST", "NTS", "COMSATS", "PIEAS", "Air", "Bahria", "ETEA", "CSS", "PPSC", "FPSC", "General"];
 // These tests cover the same syllabus, so their notes include the ones tagged for the other test.
 const SAME_SYLLABUS = { COMSATS: "NTS", PIEAS: "NET", Air: "NET", Bahria: "NET", ETEA: "ECAT" };
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
+
+// Exam ids and these categories are the same words.
+const toCategory = (id) => (CATEGORIES.includes(id) ? id : null);
 
 export default function NotesScreen() {
   const { user } = useAuth();
@@ -25,7 +29,7 @@ export default function NotesScreen() {
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
-  const [category, setCategory] = useState("All");
+  const [category, setCategory] = useExamFilter(toCategory, "All", useLocalSearchParams().exam);
   const [search, setSearch] = useState("");
 
   useEffect(() => { loadNotes(); }, [user]);

@@ -2,7 +2,7 @@
 // topics, and mock-test trends. Built only from server-written records; where
 // there is not enough data yet, the screen says so instead of guessing.
 import { View, Text, StyleSheet, ActivityIndicator, Pressable, Platform } from "react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
@@ -14,8 +14,13 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { subjectLabel } from "../../constants/examProfiles";
 import {
   weeklyReport, weakTopics, strongTopics, recommendations, dailyMissions,
-  mockAnalytics, daysSinceLastMock, ymdOf,
+  mockAnalytics, daysSinceLastMock, ymdOf, subjectProgress, overallProgress, COVERED_AT,
 } from "../../utils/insights";
+import { getTopics, loadTestHistory } from "../../firebase/exam";
+import Performance from "../../components/dashboard/Performance";
+import SubjectPerformance from "../../components/dashboard/SubjectPerformance";
+import { normalizeItem } from "../../components/dashboard/helpers";
+import { computeStreakFrom, dayQuestionMap } from "../../components/dashboard/activityStats";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 
@@ -28,6 +33,12 @@ export default function ProgressScreen() {
   const data = useLearningData(user);
   const [refreshing, setRefreshing] = useState(false);
   const { profile, topics, unresolved, examResults } = data;
+  const [available, setAvailable] = useState({}); // topics in the question bank, by subject
+  const [history, setHistory] = useState([]);
+  const [showCharts, setShowCharts] = useState(false);
+  useEffect(() => { if (user) getTopics().then(setAvailable).catch(() => {}); }, [user]);
+  // The charts also use tests from before the Exam Simulator, so they load only when opened.
+  useEffect(() => { if (user && showCharts) loadTestHistory(user.uid).then(setHistory).catch(() => {}); }, [user, showCharts]);
 
   const view = useMemo(() => {
     const activity = profile?.activity || {};
@@ -36,14 +47,18 @@ export default function ProgressScreen() {
     const strong = strongTopics(topics);
     const lastMockDays = daysSinceLastMock(examResults.map((r) => ({ ...r, createdAt: r.submittedAt })));
     const opts = { weak, unresolved, lastMockDays, report, subjectLabel };
+    const subjects = subjectProgress(topics, available);
     return {
+      subjects, overall: overallProgress(subjects), streak: computeStreakFrom(activity, []),
+      days: Object.entries(dayQuestionMap(activity, [])).map(([day, questions]) => ({ day, questions, tests: Number(activity[day]?.tests) || 0, opens: Number(activity[day]?.opens) || 0 }))
+        .filter((d) => d.questions || d.tests || d.opens).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 7),
       report, weak, strong, lastMockDays,
       recs: recommendations(opts),
       missions: dailyMissions({ ...opts, today: activity[ymdOf(new Date())], dailyGoal: dailyGoalOf(profile) }),
       mocks: mockAnalytics(examResults),
       practisedTopics: topics.filter((t) => t.attempts > 0).length,
     };
-  }, [profile, topics, unresolved, examResults]);
+  }, [profile, topics, unresolved, examResults, available]);
 
   if (!user) {
     return (
@@ -54,17 +69,56 @@ export default function ProgressScreen() {
     );
   }
 
-  const { report, weak, strong, recs, missions, mocks } = view;
+  const { report, weak, strong, recs, missions, mocks, subjects, overall } = view;
   const w = report.week;
 
   return (
     <View style={ls.screen}>
       <RefreshableScrollView refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await data.reload(); setRefreshing(false); }}>
-        <ScreenHeader title="My Progress" subtitle="Your week, your weak spots and what to do next, from your own answers." />
+        <ScreenHeader title="My Progress" subtitle="Counted only from questions you answered and tests you finished." />
         <View style={ls.body}>
           {data.loading ? <ActivityIndicator color={Colors.primary} style={{ marginTop: 40 }} /> : (
             <>
               {!!data.error && <Card><Muted style={{ color: Colors.error }}>{data.error}</Muted></Card>}
+
+              <Card title="Overall progress">
+                {!overall.attempts ? (
+                  <View style={{ gap: 10 }}>
+                    <Muted>Nothing to count yet. Answer practice questions or take a test, and your progress starts here.</Muted>
+                    <LinkButton label="Start practising" onPress={() => router.push("/mcqs")} />
+                  </View>
+                ) : (
+                  <>
+                    <View style={[ls.row, { justifyContent: "space-between", marginBottom: 6 }]}>
+                      <Text style={styles.topicName}>Topics covered</Text>
+                      <Text style={styles.topicPct}>{overall.covered} of {overall.topics}</Text>
+                    </View>
+                    <Bar value={overall.covered / overall.topics} color={Colors.success} />
+                    <Muted style={{ marginTop: 6 }}>A topic counts as covered after {COVERED_AT} answers. Only subjects you have started are included.</Muted>
+                    <View style={[styles.stats, { marginTop: 14 }]}>
+                      <Stat label="Answered" value={overall.attempts} />
+                      <Stat label="Accuracy" value={pct(overall.accuracy)} sub={`${overall.correct} correct`} />
+                      <Stat label="Tests finished" value={examResults.length} />
+                      <Stat label="Day streak" value={view.streak} />
+                    </View>
+                  </>
+                )}
+              </Card>
+
+              {subjects.length > 0 && (
+                <Card title="Subjects">
+                  {subjects.map((x) => (
+                    <View key={x.subject} style={styles.topic}>
+                      <View style={[ls.row, { justifyContent: "space-between" }]}>
+                        <Text style={styles.topicName} numberOfLines={1}>{subjectLabel(x.subject)}</Text>
+                        <Text style={styles.topicPct}>{pct(x.accuracy)} correct</Text>
+                      </View>
+                      <Bar value={x.covered / x.topics} color={Colors.success} />
+                      <Text style={styles.small}>{x.covered} of {x.topics} topics covered, {x.attempts} answered</Text>
+                    </View>
+                  ))}
+                </Card>
+              )}
 
               <Card title="Today's missions">
                 <MissionSummary missions={missions} />
@@ -133,6 +187,23 @@ export default function ProgressScreen() {
                   </View>
                 ) : mocks.map((m) => <MockRow key={m.key} m={m} onOpen={(id) => router.push(`/exam-result?id=${id}`)} />)}
               </Card>
+
+              <Card title="Recent activity">
+                {!view.days.length ? <Muted>The days you practise will be listed here.</Muted> : view.days.map((d) => (
+                  <View key={d.day} style={styles.day}>
+                    <Text style={styles.topicName}>{new Date(d.day + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</Text>
+                    <Text style={styles.small}>{[d.questions && `${d.questions} answered`, d.tests && `${d.tests} test${d.tests > 1 ? "s" : ""}`, d.opens && `${d.opens} opened`].filter(Boolean).join(", ")}</Text>
+                  </View>
+                ))}
+              </Card>
+
+              <LinkButton label={showCharts ? "Hide charts" : "Show more charts"} icon={showCharts ? "chevron-up" : "chevron-down"} kind="ghost" onPress={() => setShowCharts(!showCharts)} />
+              {showCharts && (
+                <>
+                  <Performance results={history} schedule={(profile?.schedule || []).map(normalizeItem)} loading={false} />
+                  <SubjectPerformance activity={profile?.activity} />
+                </>
+              )}
             </>
           )}
         </View>
@@ -217,7 +288,8 @@ const styles = StyleSheet.create({
   recTitle: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 2 },
   topic: { gap: 6, marginTop: 10 },
   topicName: { flex: 1, fontSize: Fonts.sizes.sm, fontFamily: Fonts.semiBold, color: Colors.textPrimary },
-  topicPct: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
+  topicPct: { fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold, color: Colors.textPrimary },
+  day: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: Colors.border },
   mock: { gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: Colors.border },
   spark: { flexDirection: "row", alignItems: "flex-end", gap: 6, height: 60 },
   sparkCol: { width: 18, height: 60, justifyContent: "flex-end" },

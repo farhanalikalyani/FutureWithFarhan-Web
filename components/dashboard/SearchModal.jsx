@@ -4,12 +4,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, webPress } from "../ui/Cards";
-import { NAV_GROUPS } from "../nav/navItems";
+import { NAV_GROUPS, routeFor } from "../nav/navItems";
 
 export default function SearchModal({ visible, onClose, onSelect }) {
   const [q, setQ] = useState("");
   const all = useMemo(
-    () => NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.title, color: g.color }))),
+    () => NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, route: routeFor(i.name), group: g.title, color: g.color }))),
     []
   );
   const results = useMemo(() => {

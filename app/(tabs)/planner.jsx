@@ -1,11 +1,12 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from "react-native";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { notify } from "../../utils/notify";
+import ScheduleSection from "../../components/dashboard/ScheduleSection";
 import { useAuth } from "../../context/AuthContext";
 import { useLearningData, dailyGoalOf } from "../../components/learning/useLearningData";
 import { computeStreakFrom } from "../../components/dashboard/activityStats";
@@ -475,7 +476,8 @@ export default function PlannerScreen() {
     { id: "timetable", label: "Schedule", icon: "time-outline" },
   ];
 
-  const [activeTab, setActiveTab] = useState("plan");
+  const { tab } = useLocalSearchParams();
+  const [activeTab, setActiveTab] = useState(TABS.some((t) => t.id === tab) ? tab : "plan");
   const storeKey = useCallback((name) => `fwf:planner:${user?.uid || "guest"}:${name}`, [user]);
 
   async function setPlan(examPlan) {
@@ -516,7 +518,13 @@ export default function PlannerScreen() {
             {activeTab === "tasks" && <TaskTracker storeKey={storeKey} />}
             {activeTab === "exams" && <ExamCountdown storeKey={storeKey} examPlan={data.profile?.examPlan || null} onPlan={setPlan} />}
             {activeTab === "streak" && <StudyStreak activity={data.profile?.activity} />}
-            {activeTab === "timetable" && <Timetable storeKey={storeKey} />}
+            {activeTab === "timetable" && (
+              <>
+                <ScheduleSection items={data.profile?.schedule} loading={data.loading} onSave={(next) => data.saveProfile({ schedule: next }).catch(() => notify("Not saved", "Check your internet and try again."))} />
+                <View style={{ height: 20 }} />
+                <Timetable storeKey={storeKey} />
+              </>
+            )}
           </>
         )}
         {activeTab === "timer" && <PomodoroTimer />}

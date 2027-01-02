@@ -10,14 +10,15 @@ import { linkProps } from "../components/ui/LinkButton";
 // before signing up. Keep it true to the code. If the data the app stores
 // (firestore.rules) or the services it uses change,
 // change this page in the same commit.
-const UPDATED = "26 December 2026";
+const UPDATED = "2 January 2027";
 
 const SECTIONS = [
   {
     title: "What we collect",
     items: [
       "Account details: your name and email address. Your password is handled by Google Firebase sign-in, and we cannot see it.",
-      "Profile details you choose to add, such as your city, education and goal.",
+      "If you use Continue with Google, Google shares your name, email address and profile picture link with our sign-in service. We do not get your Google password or access to your Gmail or files.",
+      "Profile details you choose to add, such as your city, education, goal, the exams you prepare for, and the university and subject you are aiming for.",
       "A profile picture, if you add one. It is saved as a small copy without its location details, only you can see it in the app, and you can remove it at any time.",
       "Study records: your answers, test results, mistakes, topic progress, activity, study goal and exam date.",
       "Things you save or post: bookmarks, community posts, and the links and descriptions in your locker.",

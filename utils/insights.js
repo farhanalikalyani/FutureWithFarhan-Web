@@ -324,3 +324,32 @@ export function verification(item, now = new Date()) {
     source,
   };
 }
+
+// ── overall and subject progress ──
+// Counted from every question the student has answered (users/{uid}/progress/topics):
+//   accuracy          correct answers / answers
+//   covered topic     at least COVERED_AT answers in it
+//   available topics  the topics of that subject in the question bank
+// A subject the student has not started is left out, so nothing looks unfinished
+// that may not belong to their exam.
+export const COVERED_AT = 5;
+
+export function subjectProgress(list, available = {}) {
+  const by = {};
+  list.filter((t) => t.attempts > 0).forEach((t) => {
+    const s = by[t.subject] || (by[t.subject] = { subject: t.subject, attempts: 0, correct: 0, covered: 0, started: 0 });
+    s.attempts += t.attempts;
+    s.correct += t.correct;
+    s.started += 1;
+    if (t.attempts >= COVERED_AT) s.covered += 1;
+  });
+  return Object.values(by)
+    .map((s) => ({ ...s, accuracy: s.correct / s.attempts, topics: Math.max((available[s.subject] || []).length, s.started) }))
+    .sort((a, b) => b.attempts - a.attempts);
+}
+
+export function overallProgress(subjects) {
+  const sum = (k) => subjects.reduce((n, s) => n + s[k], 0);
+  const attempts = sum("attempts");
+  return { attempts, correct: sum("correct"), accuracy: attempts ? sum("correct") / attempts : null, covered: sum("covered"), topics: sum("topics") };
+}

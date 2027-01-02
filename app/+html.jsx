@@ -16,7 +16,7 @@ const POLICY = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' https://*.googleapis.com https://fwf-exam-server.netlify.app" + LOCAL,
-  "frame-src https://futurewithfarhan.firebaseapp.com",
+  "frame-src https://futurewithfarhan.firebaseapp.com" + LOCAL,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

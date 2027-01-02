@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "../constants/colors";
 import { Fonts } from "../constants/fonts";
+import { findPrepExam } from "../constants/prepExams";
 import { focusRing, shadowSm, webPress } from "../components/ui/Cards";
 
 const EXAM_DETAILS = {
@@ -179,11 +180,13 @@ export default function ExamDetailScreen() {
   const examName = Array.isArray(name) ? name[0] : name || "Exam";
   const data = EXAM_DETAILS[examName] || fallback(examName);
 
+  // The pages behind these buttons open on this guide's exam.
+  const exam = findPrepExam(examName) ? `?exam=${examName}` : "";
   const actions = [
-    { label: "Study Notes", desc: "Read notes and formulas", icon: "document-text-outline", color: Colors.primary, route: "/notes" },
-    { label: "Practice MCQs", desc: "Instant explanations", icon: "help-circle-outline", color: "#8B5CF6", route: "/mcqs" },
-    { label: "Past Papers", desc: "Previous years' papers", icon: "archive-outline", color: Colors.success, route: "/papers" },
-    { label: "Mock Tests", desc: "Timed exam simulator", icon: "clipboard-outline", color: Colors.orange, route: "/mocktests" },
+    { label: "Study Notes", desc: "Read notes and formulas", icon: "document-text-outline", color: Colors.primary, route: "/notes" + exam },
+    { label: "Practice MCQs", desc: "Instant explanations", icon: "help-circle-outline", color: "#8B5CF6", route: "/mcqs" + exam },
+    { label: "Past Papers", desc: "Previous years' papers", icon: "archive-outline", color: Colors.success, route: "/papers" + exam },
+    { label: "Mock Tests", desc: "Timed exam simulator", icon: "clipboard-outline", color: Colors.orange, route: "/simulator" + exam },
   ];
 
   return (

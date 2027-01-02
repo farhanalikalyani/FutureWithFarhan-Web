@@ -25,8 +25,8 @@ const app = initializeApp(firebaseConfig);
 let auth;
 if (Platform.OS === "web") {
   // getAuth() would also set up Google-style popup sign-in, which makes phones load
-  // an extra page before the app knows who is signed in. Only email sign-in is
-  // used, so it is left out. Where the sign-in is kept is the same as before.
+  // an extra page before the app knows who is signed in. Google sign-in loads it
+  // when the button is pressed (firebase/auth.js), so it is left out here.
   auth = initializeAuth(app, {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
   });

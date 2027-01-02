@@ -6,7 +6,7 @@ import { Fonts } from "../../constants/fonts";
 
 export default function Input({
   label, placeholder, value, onChangeText, secureTextEntry,
-  keyboardType, error, autoCapitalize, leftIcon, rightElement, hint,
+  keyboardType, error, autoCapitalize, leftIcon, rightElement, hint, autoComplete, onSubmitEditing,
 }) {
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -31,6 +31,8 @@ export default function Input({
           secureTextEntry={isPassword && !visible}
           keyboardType={keyboardType || "default"}
           autoCapitalize={autoCapitalize || "none"}
+          autoComplete={autoComplete}
+          onSubmitEditing={onSubmitEditing}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           accessibilityLabel={label || placeholder}

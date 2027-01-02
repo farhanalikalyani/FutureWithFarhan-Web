@@ -20,7 +20,7 @@ export default function SiteFooter({ style }) {
   return (
     <View style={[s.footer, style]}>
       <Text style={s.brand}>Future With Farhan (FWF)</Text>
-      <Text style={s.tag}>Your Future, Our Mission!</Text>
+      <Text style={s.tag}>Learn • Prepare • Achieve</Text>
       <View style={s.row}>
         {!!CONTACT.whatsappCommunity && <Item label="WhatsApp community" {...linkProps(CONTACT.whatsappCommunity, "WhatsApp community")} />}
         <Item {...go("/feedback", "Feedback and contact")} />

@@ -11,8 +11,8 @@ import { EmptyBlock, Skeleton, shadowSm, webPress, focusRing } from "../ui/Cards
 
 export const PAGES = [
   { id: "index", path: "/universities", label: "Universities", icon: "business-outline" },
-  { id: "programmes", path: "/universities/programmes", label: "Degree Programmes", icon: "school-outline" },
   { id: "compare", path: "/universities/compare", label: "Compare", icon: "git-compare-outline" },
+  { id: "programmes", path: "/universities/programmes", label: "Degree Programmes", icon: "school-outline" },
   { id: "admissions", path: "/universities/admissions", label: "Admission Requirements", icon: "clipboard-outline" },
   { id: "scholarships", path: "/universities/scholarships", label: "Scholarships", icon: "ribbon-outline" },
   { id: "fees", path: "/universities/fees", label: "Fees & Financial Aid", icon: "cash-outline" },

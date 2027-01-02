@@ -1,50 +1,66 @@
-import { notify } from "../../utils/notify";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from "react-native";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { LinearGradient } from "expo-linear-gradient";
 import { registerUser } from "../../firebase/auth";
-import Button from "../../components/ui/Button";
-import Input from "../../components/ui/Input";
-import Logo from "../../components/ui/Logo";
+import { useAuth } from "../../context/AuthContext";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import AuthShell, { FormError } from "../../components/auth/AuthShell";
+import GoogleButton from "../../components/auth/GoogleButton";
+import { useGoogle } from "../../components/auth/useGoogle";
+import Button from "../../components/ui/Button";
+import Input from "../../components/ui/Input";
+import { focusRing, webPress } from "../../components/ui/Cards";
+import { notify } from "../../utils/notify";
 import { useWelcome } from "../../utils/welcome";
 
 export default function RegisterScreen() {
   const router = useRouter();
   const welcome = useWelcome();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const { user, loading: authLoading } = useAuth();
+  const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  const [problem, setProblem] = useState("");
+  const signingUp = useRef(false);
+  const [googleBusy, google] = useGoogle({ onDone: (isNew) => router.replace(isNew ? "/onboarding" : "/(tabs)"), onError: setProblem });
+  const field = (k) => ({
+    value: form[k], error: errors[k], onSubmitEditing: handleRegister,
+    onChangeText: (v) => { setForm((f) => ({ ...f, [k]: v })); setErrors((e) => ({ ...e, [k]: null })); },
+  });
+
+  useEffect(() => {
+    if (!authLoading && user && !signingUp.current && !googleBusy) router.replace("/(tabs)");
+  }, [authLoading, user]);
 
   function validate() {
     const e = {};
-    if (!name.trim()) e.name = "Name is required";
-    if (!email.trim()) e.email = "Email is required";
-    else if (!/\S+@\S+\.\S+/.test(email)) e.email = "Enter a valid email";
-    if (!password) e.password = "Password is required";
-    else if (password.length < 8) e.password = "Minimum 8 characters";
-    if (confirm !== password) e.confirm = "Passwords do not match";
+    if (!form.name.trim()) e.name = "Name is required";
+    if (!form.email.trim()) e.email = "Email is required";
+    else if (!/\S+@\S+\.\S+/.test(form.email)) e.email = "Enter a valid email";
+    if (!form.password) e.password = "Password is required";
+    else if (form.password.length < 8) e.password = "Use at least 8 characters";
+    if (form.confirm !== form.password) e.confirm = "Passwords do not match";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
 
   async function handleRegister() {
-    if (!validate()) return;
+    if (loading || googleBusy || !validate()) return;
+    const email = form.email.trim();
+    setProblem("");
     setLoading(true);
+    signingUp.current = true;
     try {
-      await registerUser(email.trim(), password, name.trim());
-      router.replace("/(tabs)");
+      await registerUser(email, form.password, form.name.trim());
+      router.replace("/onboarding");
     } catch (error) {
+      signingUp.current = false;
       if (error.code === "auth/email-already-in-use") {
         notify("Account already exists", "This email is already registered. Log in with it instead, or use Forgot Password if you can't remember the password.");
-        router.replace({ pathname: "/(auth)/login", params: { email: email.trim() } });
+        router.replace({ pathname: "/(auth)/login", params: { email } });
       } else {
-        notify("Sign Up Failed", error.message || "Registration failed. Try again.");
+        setProblem(error.message || "Registration failed. Try again.");
       }
     } finally {
       setLoading(false);
@@ -52,47 +68,31 @@ export default function RegisterScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <LinearGradient colors={Colors.gradientBlue} style={styles.header}>
-        <Logo size={96} style={{ marginBottom: 12 }} />
-        <Text style={styles.headerTitle}>Create Account</Text>
-        <Text style={styles.headerSubtitle}>Start building your future with FWF</Text>
-      </LinearGradient>
-      <View style={styles.form}>
-        <Text style={styles.title}>{welcome?.title || " "}</Text>
-        <Text style={styles.subtitle}>{welcome?.line || " "}</Text>
-        <Input label="Full Name" placeholder="Your full name" value={name} onChangeText={setName} error={errors.name} />
-        <Input label="Email Address" placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" error={errors.email} />
-        <Input label="Password" placeholder="Create a password" value={password} onChangeText={setPassword} secureTextEntry error={errors.password} />
-        <Input label="Confirm Password" placeholder="Repeat your password" value={confirm} onChangeText={setConfirm} secureTextEntry error={errors.confirm} />
-        <Button title="Create Account" onPress={handleRegister} loading={loading} style={{ marginTop: 8 }} />
-        <TouchableOpacity onPress={() => router.push("/privacy")} accessibilityRole="link" style={styles.privacy}>
-          <Text style={styles.privacyText}>Under 18? Ask a parent first. Read our <Text style={styles.privacyLink}>Privacy Policy</Text></Text>
-        </TouchableOpacity>
-        <View style={styles.row}>
-          <Text style={styles.rowText}>Already have an account? </Text>
-          <TouchableOpacity onPress={() => router.replace("/(auth)/login")}>
-            <Text style={styles.rowLink}>Sign In</Text>
-          </TouchableOpacity>
-        </View>
+    <AuthShell title="Create your free account" subtitle={welcome?.line}>
+      <FormError>{problem}</FormError>
+      <GoogleButton onPress={google} loading={googleBusy} disabled={loading} />
+      <Input label="Full name" placeholder="Your full name" autoCapitalize="words" autoComplete="name" {...field("name")} />
+      <Input label="Email address" placeholder="you@example.com" keyboardType="email-address" autoComplete="email" {...field("email")} />
+      <Input label="Password" placeholder="At least 8 characters" secureTextEntry autoComplete="new-password" {...field("password")} />
+      <Input label="Confirm password" placeholder="Type it again" secureTextEntry autoComplete="new-password" {...field("confirm")} />
+      <Button title="Create account" onPress={handleRegister} loading={loading} disabled={googleBusy} />
+      <Pressable onPress={() => router.push("/privacy")} accessibilityRole="link" style={({ focused }) => [s.privacy, webPress, focused && focusRing]}>
+        <Text style={[s.text, { textAlign: "center" }]}>Under 18? Ask a parent first. Read our <Text style={[s.link, { textDecorationLine: "underline" }]}>Privacy Policy</Text></Text>
+      </Pressable>
+      <View style={s.row}>
+        <Text style={s.text}>Already have an account?</Text>
+        <Pressable onPress={() => router.replace("/(auth)/login")} accessibilityRole="link" style={({ focused }) => [s.rowLink, webPress, focused && focusRing]}>
+          <Text style={s.link}>Log in</Text>
+        </Pressable>
       </View>
-    </ScrollView>
+    </AuthShell>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.white },
-  content: { flexGrow: 1 },
-  header: { paddingTop: 60, paddingBottom: 40, paddingHorizontal: 24, alignItems: "center" },
-  headerTitle: { color: "#FFFFFF", fontSize: Fonts.sizes.xxl, fontFamily: Fonts.bold },
-  headerSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular, marginTop: 6, textAlign: "center" },
-  form: { flex: 1, backgroundColor: Colors.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -20, paddingHorizontal: 24, paddingTop: 32, paddingBottom: 40, maxWidth: 480, width: "100%", alignSelf: "center" },
-  title: { fontSize: Fonts.sizes.xl, fontFamily: Fonts.bold, color: Colors.textPrimary, marginBottom: 6 },
-  subtitle: { fontSize: Fonts.sizes.sm, lineHeight: 21, minHeight: 42, fontFamily: Fonts.regular, color: Colors.textSecondary, marginBottom: 20 },
-  row: { flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 24 },
-  rowText: { color: Colors.textSecondary, fontSize: Fonts.sizes.sm, fontFamily: Fonts.regular },
-  rowLink: { color: Colors.primary, fontSize: Fonts.sizes.sm, fontFamily: Fonts.bold },
-  privacy: { minHeight: 44, justifyContent: "center", marginTop: 8 },
-  privacyText: { fontFamily: Fonts.regular, fontSize: 14, color: Colors.textSecondary, textAlign: "center" },
-  privacyLink: { fontFamily: Fonts.semiBold, color: Colors.primary, textDecorationLine: "underline" },
+const s = StyleSheet.create({
+  privacy: { minHeight: 44, justifyContent: "center", marginTop: 12 },
+  link: { fontFamily: Fonts.semiBold, fontSize: 14, color: Colors.primary },
+  row: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6 },
+  rowLink: { minHeight: 44, justifyContent: "center" },
+  text: { fontFamily: Fonts.regular, fontSize: 14, color: Colors.textSecondary },
 });

@@ -12,6 +12,8 @@ import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
+import { useExamFilter } from "../../utils/prep";
+import { findPrepExam } from "../../constants/prepExams";
 
 // Practice uses the Exam Simulator's question bank. Answers stay on the server
 // and are checked one at a time (functions/exam/practice.js).
@@ -26,6 +28,7 @@ const CATEGORIES = [
   { label: "PPSC", tag: "PPSC" },
   { label: "General", tag: "ALL" },
 ];
+const toCategory = (id) => findPrepExam(id)?.practice || null;
 const DIFF_COLOR = { easy: Colors.success, hard: Colors.error };
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
@@ -37,9 +40,11 @@ export default function MCQsScreen() {
   const [mcqs, setMcqs] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
-  const [category, setCategory] = useState("All");
+  // A link to one subject ("practise Physics") looks through every exam.
+  const [category, setCategory, examKnown] = useExamFilter(params.subject ? () => null : toCategory, "All", params.exam);
   const [subject, setSubject] = useState(typeof params.subject === "string" ? params.subject : "All");
-  useEffect(() => { if (typeof params.subject === "string") setSubject(params.subject); }, [params.subject]);
+  // Another exam may not have the subject that was chosen before.
+  useEffect(() => { setSubject(typeof params.subject === "string" ? params.subject : "All"); }, [params.subject, category]);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState({});
   const [revealed, setRevealed] = useState({}); // id -> { correct, correctOption, explanation }
@@ -53,9 +58,10 @@ export default function MCQsScreen() {
 
   // Questions come a page at a time; the server does the filtering.
   useEffect(() => {
+    if (!examKnown) return undefined; // one request, for the right exam
     const t = setTimeout(loadMCQs, search ? 350 : 0);
     return () => clearTimeout(t);
-  }, [category, subject, search, user]);
+  }, [category, subject, search, user, examKnown]);
   useEffect(() => {
     if (user) getUserBookmarks(user.uid, "mcq").then((bms) => setSavedIds(new Set(bms.map((b) => b.itemId)))).catch(() => {});
   }, [user]);

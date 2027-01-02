@@ -110,6 +110,20 @@ async function main() {
     setDoc(doc(alice.db, "users", aliceUid), { activity: { "2026-12-11": { questions: increment(50) } } }, { merge: true }));
   await check("a student can still save their daily goal and schedule", () =>
     setDoc(doc(alice.db, "users", aliceUid), { dailyGoal: 30, schedule: [{ day: "Mon", task: "Biology" }] }, { merge: true }));
+  await check("student can save the exams they prepare for", () =>
+    setDoc(doc(alice.db, "users", aliceUid), { prep: { exams: ["NET", "ECAT"], university: "nust", field: "computing" } }, { merge: true }));
+  await check("student can change them, or choose none", async () => {
+    await setDoc(doc(alice.db, "users", aliceUid), { prep: { exams: ["MDCAT"], university: "", field: "" } }, { merge: true });
+    await setDoc(doc(alice.db, "users", aliceUid), { prep: { exams: [] } }, { merge: true });
+  });
+  await denied("an exam FWF does not have is refused", () =>
+    setDoc(doc(alice.db, "users", aliceUid), { prep: { exams: ["HACK"] } }, { merge: true }));
+  await denied("extra data inside the exam choice is refused", () =>
+    setDoc(doc(alice.db, "users", aliceUid), { prep: { exams: ["NET"], isAdmin: true } }, { merge: true }));
+  await denied("a very long university name is refused", () =>
+    setDoc(doc(alice.db, "users", aliceUid), { prep: { exams: ["NET"], university: "x".repeat(61) } }, { merge: true }));
+  await denied("nobody can change another student's exams", () =>
+    setDoc(doc(bob.db, "users", aliceUid), { prep: { exams: ["CSS"] } }, { merge: true }));
   await check("opening a note is counted by the server", async () => {
     await alice.logOpen({ route: "notes", title: "Cell biology", subject: "Biology", url: "https://example.com/n.pdf" });
     const u = (await root.doc("users/" + aliceUid).get()).data();

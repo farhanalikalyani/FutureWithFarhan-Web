@@ -43,8 +43,8 @@ export function FeatureCard({ icon, title, description, color = Colors.primary, 
       <View style={[styles.iconBox, { backgroundColor: color + "1A" }]}>
         <Ionicons name={icon} size={22} color={color} />
       </View>
-      <Text style={styles.title} numberOfLines={1}>{title}</Text>
-      {!!description && <Text style={styles.desc} numberOfLines={2}>{description}</Text>}
+      <Text style={styles.title} numberOfLines={2}>{title}</Text>
+      {!!description && <Text style={styles.desc} numberOfLines={3}>{description}</Text>}
     </Pressable>
   );
 }
