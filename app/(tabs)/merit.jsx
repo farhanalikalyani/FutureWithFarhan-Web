@@ -114,7 +114,7 @@ export default function MeritScreen() {
               </View>
             ))}
 
-            <Pressable onPress={calculate} accessibilityRole="button" style={({ hovered, focused }) => [s.btn, hovered && { backgroundColor: Colors.orangeDark }, focused && focusRing, webPress]}>
+            <Pressable onPress={calculate} accessibilityRole="button" style={({ hovered, focused }) => [s.btn, hovered && { backgroundColor: Colors.actionHover }, focused && focusRing, webPress]}>
               <Ionicons name="calculator-outline" size={18} color="#FFFFFF" />
               <Text style={s.btnText}>Calculate my aggregate</Text>
             </Pressable>
@@ -174,19 +174,19 @@ const s = StyleSheet.create({
   statusText: { flex: 1, fontFamily: Fonts.medium, fontSize: 12 },
   weights: { flexDirection: "row", gap: 8, marginTop: 14 },
   weight: { flex: 1, backgroundColor: Colors.background, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, padding: 10, alignItems: "center" },
-  weightNum: { fontFamily: Fonts.headingBold, fontSize: 18, color: Colors.orange },
+  weightNum: { fontFamily: Fonts.headingBold, fontSize: 18, color: Colors.orangeText },
   weightLbl: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary, marginTop: 2, textAlign: "center" },
   note: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 12, lineHeight: 18 },
   label: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary, marginBottom: 6 },
   mini: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textMuted, marginBottom: 4 },
   input: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, borderRadius: 12, paddingHorizontal: 12, height: 44, fontFamily: Fonts.regular, fontSize: 14, color: Colors.textPrimary },
-  btn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: Colors.orange, borderRadius: 12, height: 48, marginTop: 18 },
+  btn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: Colors.action, borderRadius: 12, height: 48, marginTop: 18 },
   btnText: { fontFamily: Fonts.semiBold, fontSize: 14, color: "#FFFFFF" },
   errBox: { marginTop: 12, backgroundColor: Colors.error + "18", borderRadius: 12, padding: 12, gap: 4 },
   errText: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.error },
   result: { marginTop: 16, backgroundColor: Colors.background, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, padding: 16 },
   aggLabel: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.textSecondary, textAlign: "center" },
-  agg: { fontFamily: Fonts.headingBold, fontSize: 40, color: Colors.orange, textAlign: "center", marginBottom: 10 },
+  agg: { fontFamily: Fonts.headingBold, fontSize: 40, color: Colors.orangeText, textAlign: "center", marginBottom: 10 },
   row: { flexDirection: "row", justifyContent: "space-between", gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: Colors.border },
   rowLabel: { flex: 1, fontFamily: Fonts.regular, fontSize: 13, color: Colors.textSecondary },
   rowVal: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary },
@@ -194,5 +194,5 @@ const s = StyleSheet.create({
   fine: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textMuted, marginTop: 10 },
   info: { fontFamily: Fonts.regular, fontSize: 14, color: Colors.textSecondary, lineHeight: 21, marginTop: 14 },
   siteBtn: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 18, alignSelf: "flex-start" },
-  siteText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.orange },
+  siteText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.orangeText },
 });

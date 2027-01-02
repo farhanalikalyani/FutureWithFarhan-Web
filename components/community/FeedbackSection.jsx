@@ -26,7 +26,7 @@ const RULES = [
 export default function FeedbackSection({ showRules = false, onRules, style }) {
   return (
     <View style={[s.card, shadowSm, style]}>
-      <Text style={s.title} accessibilityRole="header" aria-level={2}>Your Voice Matters <Text style={{ color: Colors.orange }}>|</Text> Help Us Improve FWF</Text>
+      <Text style={s.title} accessibilityRole="header" aria-level={2}>Your Voice Matters <Text style={{ color: Colors.orangeText }}>|</Text> Help Us Improve FWF</Text>
       <Text style={s.lead}>We are building FWF with students, not just for students. Tell us what you need, and help the students who come after you.</Text>
 
       <View style={s.ways}>

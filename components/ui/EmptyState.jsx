@@ -17,7 +17,7 @@ export function EmptyState({ icon, title, subtitle, actionLabel, onAction }) {
         <Pressable
           style={({ hovered, pressed, focused }) => [
             styles.btn,
-            hovered && { backgroundColor: Colors.orangeDark },
+            hovered && { backgroundColor: Colors.actionHover },
             pressed && { opacity: 0.88 },
             focused && { outlineWidth: 2, outlineStyle: "solid", outlineColor: Colors.orange, outlineOffset: 2 },
             webPress,
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     maxWidth: 280,
   },
   btn: {
-    backgroundColor: Colors.orange,
+    backgroundColor: Colors.action,
     borderRadius: 12,
     paddingHorizontal: 24,
     paddingVertical: 12,

@@ -62,5 +62,5 @@ const s = StyleSheet.create({
   pillText: { fontFamily: Fonts.semiBold, fontSize: 11, color: "#FFFFFF" },
   empty: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: Colors.white, borderRadius: 14, borderWidth: 1, borderColor: Colors.border, padding: 12 },
   emptyText: { flex: 1, fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, lineHeight: 17 },
-  emptyLink: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.orange },
+  emptyLink: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.orangeText },
 });

@@ -327,7 +327,7 @@ export default function ScholarshipsScreen() {
                 )}
                 {!!selected?.amount && (
                   <View style={[styles.metaChip, { backgroundColor: Colors.cream }]}>
-                    <Text style={[styles.metaChipText, { color: Colors.orange }]}>{selected.amount}</Text>
+                    <Text style={[styles.metaChipText, { color: Colors.orangeText }]}>{selected.amount}</Text>
                   </View>
                 )}
                 {!!selected?.deadline && (
@@ -376,7 +376,7 @@ export default function ScholarshipsScreen() {
                   accessibilityLabel="Apply on official portal"
                   style={({ hovered, focused }) => [
                     styles.applyBtn,
-                    hovered && { backgroundColor: Colors.orangeDark },
+                    hovered && { backgroundColor: Colors.actionHover },
                     focused && focusRing,
                     webPress,
                   ]}
@@ -448,24 +448,24 @@ const styles = StyleSheet.create({
   amount: { fontSize: 13, fontFamily: Fonts.bold, color: Colors.primary },
   bmBtn: { padding: 4, borderRadius: 8 },
   name: { fontSize: 16, fontFamily: Fonts.heading, color: Colors.textPrimary },
-  org: { fontSize: 13, fontFamily: Fonts.medium, color: Colors.orange, marginTop: 2 },
+  org: { fontSize: 13, fontFamily: Fonts.medium, color: Colors.orangeText, marginTop: 2 },
   desc: { fontSize: 13, fontFamily: Fonts.regular, color: Colors.textSecondary, marginTop: 6, lineHeight: 19 },
   cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14, gap: 10 },
   deadlineRow: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
   deadline: { fontSize: 12, fontFamily: Fonts.regular, color: Colors.textSecondary },
-  viewPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: Colors.orange, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  viewPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: Colors.action, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   viewPillText: { color: "#FFFFFF", fontSize: 12, fontFamily: Fonts.semiBold },
   backdrop: { flex: 1, backgroundColor: "rgba(15,38,48,0.5)", alignItems: "center", justifyContent: "center", padding: 16 },
   modalCard: { width: "100%", maxWidth: 540, maxHeight: "88%", backgroundColor: Colors.white, borderRadius: 22, padding: 20 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 8 },
   modalTitle: { flex: 1, fontSize: 20, fontFamily: Fonts.headingBold, color: Colors.textPrimary },
-  modalOrg: { fontSize: 14, fontFamily: Fonts.semiBold, color: Colors.orange, marginBottom: 12 },
+  modalOrg: { fontSize: 14, fontFamily: Fonts.semiBold, color: Colors.orangeText, marginBottom: 12 },
   metaChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
   metaChip: { backgroundColor: Colors.background, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: Colors.border },
   metaChipText: { fontSize: 12, fontFamily: Fonts.semiBold, color: Colors.textPrimary },
   detailBlock: { marginBottom: 14 },
   detailLabel: { fontSize: 13, fontFamily: Fonts.heading, color: Colors.textPrimary, marginBottom: 4 },
   detailText: { fontSize: 14, fontFamily: Fonts.regular, color: Colors.textSecondary, lineHeight: 21 },
-  applyBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: Colors.orange, borderRadius: 14, height: 48, marginTop: 8 },
+  applyBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: Colors.action, borderRadius: 14, height: 48, marginTop: 8 },
   applyText: { color: "#FFFFFF", fontSize: 15, fontFamily: Fonts.semiBold },
 });

@@ -54,7 +54,7 @@ export default function GoalModal({ visible, current, onClose, onSave }) {
             <Pressable onPress={onClose} accessibilityRole="button" style={({ focused }) => [s.ghost, focused && focusRing, webPress]}>
               <Text style={s.ghostText}>Cancel</Text>
             </Pressable>
-            <Pressable onPress={submit} accessibilityRole="button" style={({ hovered, focused }) => [s.primary, hovered && { backgroundColor: Colors.orangeDark }, focused && focusRing, webPress]}>
+            <Pressable onPress={submit} accessibilityRole="button" style={({ hovered, focused }) => [s.primary, hovered && { backgroundColor: Colors.actionHover }, focused && focusRing, webPress]}>
               <Text style={s.primaryText}>Save target</Text>
             </Pressable>
           </View>
@@ -71,7 +71,7 @@ const s = StyleSheet.create({
   hint: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textSecondary, marginTop: 4, marginBottom: 14 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
   chip: { minWidth: 52, height: 38, borderRadius: 999, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
-  chipActive: { backgroundColor: Colors.orange, borderColor: Colors.orange },
+  chipActive: { backgroundColor: Colors.action, borderColor: Colors.action },
   chipText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textSecondary },
   chipTextActive: { color: "#FFFFFF" },
   label: { fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.textPrimary, marginBottom: 6 },
@@ -80,6 +80,6 @@ const s = StyleSheet.create({
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: 10, marginTop: 18 },
   ghost: { height: 42, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
   ghostText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary },
-  primary: { height: 42, paddingHorizontal: 18, borderRadius: 12, backgroundColor: Colors.orange, alignItems: "center", justifyContent: "center" },
+  primary: { height: 42, paddingHorizontal: 18, borderRadius: 12, backgroundColor: Colors.action, alignItems: "center", justifyContent: "center" },
   primaryText: { fontFamily: Fonts.semiBold, fontSize: 13, color: "#FFFFFF" },
 });

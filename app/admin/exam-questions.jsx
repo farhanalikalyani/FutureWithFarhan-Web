@@ -604,7 +604,7 @@ function Select({ label, value, onChange, options }) {
             <ScrollView style={{ maxHeight: 420 }}>
               {options.map(([k, l]) => (
                 <Pressable key={k || "all"} onPress={() => { onChange(k); setOpen(false); }} style={({ hovered }) => [st.menuItem, hovered && { backgroundColor: Colors.hover }, webPress]}>
-                  <Text style={[st.p, k === value && { color: Colors.orange, fontFamily: Fonts.semiBold }]}>{l}</Text>
+                  <Text style={[st.p, k === value && { color: Colors.orangeText, fontFamily: Fonts.semiBold }]}>{l}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -684,7 +684,7 @@ const st = StyleSheet.create({
   menu: { width: 300, backgroundColor: Colors.surface, borderRadius: 12, paddingVertical: 6 },
   menuItem: { paddingHorizontal: 14, paddingVertical: 10 },
   sbtn: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: Colors.surface },
-  sbtnPrimary: { backgroundColor: Colors.orange, borderColor: Colors.orange },
+  sbtnPrimary: { backgroundColor: Colors.action, borderColor: Colors.action },
   sbtnText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.primary },
   modalHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, padding: 14, borderBottomWidth: 1, borderBottomColor: Colors.border, backgroundColor: Colors.surface },
 });

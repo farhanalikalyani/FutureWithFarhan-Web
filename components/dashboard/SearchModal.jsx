@@ -1,10 +1,25 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, View, Text, TextInput, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, webPress } from "../ui/Cards";
 import { NAV_GROUPS, routeFor } from "../nav/navItems";
+import { getUniversityIndex } from "../../firebase/universities";
+import { getNotesList } from "../../firebase/content";
+import { matchesQuery, programmeDirectory } from "../../utils/uniExplorer";
+
+const MAX = 6; // results of one kind
+
+// Universities, degree programmes and notes. Both lists are kept in memory by
+// their loaders, so opening search again does not read them again.
+function contentOf(unis, notes) {
+  return [
+    ...unis.map((u) => ({ kind: "University", key: "u" + u.uniId, label: u.name, desc: [u.short, u.city].filter(Boolean).join(", "), text: [u.name, u.short, u.city, ...(u.campuses || [])].join(" "), icon: "business", color: "#3B82F6", route: "/universities/profile?id=" + encodeURIComponent(u.uniId) })),
+    ...programmeDirectory(unis).map((d) => ({ kind: "Programme", key: "p" + d.key, label: d.name, desc: "Degree programme", text: d.name, icon: "school", color: "#14B8A6", route: "/universities/programmes?key=" + encodeURIComponent(d.key) })),
+    ...notes.map((n) => ({ kind: "Note", key: "n" + n.id, label: n.title, desc: ["Note", n.category].filter(Boolean).join(", "), text: [n.title, n.subject, n.category].join(" "), icon: "document-text", color: "#20A779", route: "/note?id=" + encodeURIComponent(n.id) })),
+  ];
+}
 
 export default function SearchModal({ visible, onClose, onSelect }) {
   const [q, setQ] = useState("");
@@ -12,13 +27,30 @@ export default function SearchModal({ visible, onClose, onSelect }) {
     () => NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, route: routeFor(i.name), group: g.title, color: g.color }))),
     []
   );
+  const [content, setContent] = useState({ items: [], loading: false, failed: false });
+  useEffect(() => {
+    if (!visible) return undefined;
+    let on = true;
+    setContent((c) => ({ ...c, loading: true }));
+    Promise.allSettled([getUniversityIndex(), getNotesList()]).then(([u, n]) => {
+      if (!on) return;
+      setContent({
+        items: contentOf(u.status === "fulfilled" ? u.value : [], n.status === "fulfilled" ? n.value || [] : []),
+        loading: false, failed: u.status === "rejected" || n.status === "rejected",
+      });
+    });
+    return () => { on = false; };
+  }, [visible]);
+
   const results = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return all;
-    return all.filter(
+    const pages = all.filter(
       (i) => i.label.toLowerCase().includes(t) || i.desc.toLowerCase().includes(t) || i.group.toLowerCase().includes(t)
     );
-  }, [q, all]);
+    const found = t.length < 2 ? [] : ["University", "Programme", "Note"].flatMap((k) => content.items.filter((i) => i.kind === k && matchesQuery(i.text, t)).slice(0, MAX));
+    return [...found, ...pages];
+  }, [q, all, content]);
 
   const close = () => { setQ(""); onClose(); };
 
@@ -32,7 +64,7 @@ export default function SearchModal({ visible, onClose, onSelect }) {
               autoFocus
               value={q}
               onChangeText={setQ}
-              placeholder="Search notes, tests, universities..."
+              placeholder="Search universities, notes, tools..."
               placeholderTextColor={Colors.textMuted}
               style={s.input}
               accessibilityLabel="Search FWF"
@@ -42,10 +74,11 @@ export default function SearchModal({ visible, onClose, onSelect }) {
             </Pressable>
           </View>
           <ScrollView style={{ maxHeight: 360 }} keyboardShouldPersistTaps="handled">
-            {results.length === 0 && <Text style={s.none}>Nothing matches your search.</Text>}
+            {results.length === 0 && !content.loading && <Text style={s.none}>Nothing matches your search.</Text>}
+            {!!q.trim() && content.loading && <Text style={s.none}>Looking through universities and notes...</Text>}
             {results.map((i) => (
               <Pressable
-                key={i.name}
+                key={i.key || i.name}
                 onPress={() => { setQ(""); onSelect(i); }}
                 accessibilityRole="button"
                 accessibilityLabel={i.label}
@@ -61,6 +94,7 @@ export default function SearchModal({ visible, onClose, onSelect }) {
                 <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
               </Pressable>
             ))}
+            {!!q.trim() && !content.loading && content.failed && <Text style={s.none}>Some results could not load. Check your internet and search again.</Text>}
           </ScrollView>
         </Pressable>
       </Pressable>

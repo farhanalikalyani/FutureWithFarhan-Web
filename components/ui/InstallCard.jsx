@@ -46,7 +46,7 @@ const s = StyleSheet.create({
   body: { flex: 1, minWidth: 0 },
   title: { fontFamily: Fonts.semiBold, fontSize: 14, color: Colors.textPrimary },
   text: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textSecondary, marginTop: 2, lineHeight: 18 },
-  btn: { backgroundColor: Colors.orange, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
+  btn: { backgroundColor: Colors.action, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
   btnText: { fontFamily: Fonts.semiBold, fontSize: 13, color: "#FFFFFF" },
   close: { padding: 4 },
 });

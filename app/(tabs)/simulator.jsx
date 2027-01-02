@@ -237,7 +237,7 @@ export default function Simulator() {
           <Pressable
             onPress={start}
             disabled={!canStart}
-            style={({ focused, hovered }) => [st.startBtn, !canStart && { opacity: 0.5 }, hovered && canStart && { backgroundColor: Colors.orangeDark }, webPress, focused && focusRing]}
+            style={({ focused, hovered }) => [st.startBtn, !canStart && { opacity: 0.5 }, hovered && canStart && { backgroundColor: Colors.actionHover }, webPress, focused && focusRing]}
             accessibilityRole="button"
             accessibilityState={{ disabled: !canStart }}
           >
@@ -375,7 +375,7 @@ const st = StyleSheet.create({
   label: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary, marginTop: 16, marginBottom: 8 },
   resume: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: Colors.cream, borderWidth: 1, borderColor: Colors.creamBorder, borderRadius: 16, padding: 14, marginTop: 16, flexWrap: "wrap" },
   resumeTitle: { fontFamily: Fonts.semiBold, fontSize: 15, color: Colors.textPrimary },
-  btn: { backgroundColor: Colors.orange, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10 },
+  btn: { backgroundColor: Colors.action, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10 },
   btnText: { fontFamily: Fonts.semiBold, fontSize: 14, color: "#FFFFFF" },
   row: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
   choice: { backgroundColor: Colors.surface, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.border, padding: 12, minHeight: 74 },
@@ -386,7 +386,7 @@ const st = StyleSheet.create({
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
   chipOn: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   chipText: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textPrimary },
-  startBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", backgroundColor: Colors.orange, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 14, marginTop: 20 },
+  startBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", backgroundColor: Colors.action, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 14, marginTop: 20 },
   panel: { backgroundColor: Colors.surface, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, padding: 14, marginTop: 12 },
   tile: { backgroundColor: Colors.surface, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, padding: 14 },
   tileValue: { fontFamily: Fonts.headingBold, fontSize: 22, color: Colors.textPrimary },

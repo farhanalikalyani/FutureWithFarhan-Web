@@ -8,6 +8,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { doc, setDoc } from "firebase/firestore";
 import { ensureProfile } from "../../firebase/auth";
 import { getActiveSessions } from "../../firebase/exam";
+import { getTopicProgress } from "../../firebase/learning";
+import { nextStep, topicList } from "../../utils/insights";
+import { examSubjects, subjectLabel } from "../../constants/examProfiles";
 import { db } from "../../firebase/config";
 import * as read from "../../firebase/read";
 import { getAdmissionDeadlines } from "../../firebase/universities";
@@ -19,6 +22,7 @@ import { useAuth } from "../../context/AuthContext";
 import { findPrepExam, readPrep } from "../../constants/prepExams";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
+import Landing from "../../components/landing/Landing";
 import InstallCard from "../../components/ui/InstallCard";
 import SiteFooter from "../../components/ui/SiteFooter";
 import Avatar from "../../components/ui/Avatar";
@@ -67,7 +71,7 @@ export default function Dashboard() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { prep, current } = usePrep();
   const { items, badge } = useAnnouncements(user?.uid);
   const welcome = useWelcome();
@@ -79,6 +83,7 @@ export default function Dashboard() {
   const [sessions, setSessions] = useState([]);
   const [deadlines, setDeadlines] = useState([]);
   const [visits, setVisits] = useState([]);
+  const [topics, setTopics] = useState(null); // null: not known, so nothing is suggested
   const [loading, setLoading] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [goalOpen, setGoalOpen] = useState(false);
@@ -87,13 +92,14 @@ export default function Dashboard() {
   const load = useCallback(async () => {
     if (!user) { setLoading(false); return; }
     refreshAnnouncements(user.uid);
-    const [p, a, u, sc, v] = await Promise.allSettled([
+    const [p, a, u, sc, v, t] = await Promise.allSettled([
       read.getDoc(read.doc(read.rdb, "users", user.uid)),
       getActiveSessions(user.uid),
       getAdmissionDeadlines(todayIso(), 500),
       // Only the nearest open deadlines, so a visit to Home costs a few reads, not one per scholarship
       read.getDocs(read.query(read.collection(read.rdb, "scholarships"), read.where("deadline", ">=", todayIso()), read.orderBy("deadline"), read.limit(3))),
       getVisits(user.uid),
+      getTopicProgress(user.uid),
     ]);
     setProfileError(p.status === "rejected");
     if (p.status === "fulfilled") {
@@ -115,6 +121,7 @@ export default function Dashboard() {
         .map((d) => ({ key: d.key, title: d.name || "Scholarship", category: "Scholarship", date: new Date(Date.parse(d.deadline)), route: "/scholarships" })) : []),
     ]);
     if (v.status === "fulfilled") setVisits(v.value);
+    if (t.status === "fulfilled") setTopics(topicList(t.value));
     setLoading(false);
   }, [user]);
 
@@ -153,6 +160,11 @@ export default function Dashboard() {
 
   const exam = findPrepExam(current);
   const tools = examTools(current);
+  const notesOnly = !!exam && !exam.practice;
+  const step = useMemo(
+    () => (topics && !notesOnly ? nextStep(topics, { subjects: examSubjects(exam?.profileId), subjectLabel }) : null),
+    [topics, exam, notesOnly]
+  );
   const plan = profile?.examPlan;
   const daysLeft = plan?.date && isValidYmd(plan.date) ? daysUntil(parseLocalDate(plan.date, "00:00")) : -1;
 
@@ -211,9 +223,16 @@ export default function Dashboard() {
         </>
       )}
       {!!saveError && <Text style={s.saveError} accessibilityRole="alert">{saveError}</Text>}
+      {!loading && !!step && (
+        <View style={s.next}>
+          <Text style={s.nextLabel}>Next step</Text>
+          <Text style={s.nextTitle}>{step.title}</Text>
+          <Text style={s.text}>{step.reason}</Text>
+        </View>
+      )}
       <View style={s.goalActions}>
-        <Pressable onPress={() => openForExam(exam && !exam.practice ? "/notes" : "/mcqs")} accessibilityRole="button" style={({ hovered, focused }) => [s.primary, hovered && { backgroundColor: Colors.orangeDark }, webPress, focused && focusRing]}>
-          <Text style={s.primaryText}>{exam && !exam.practice ? "Read notes" : done > 0 ? "Keep practising" : "Start practising"}</Text>
+        <Pressable onPress={() => openForExam(notesOnly ? "/notes" : step ? step.route : "/mcqs")} accessibilityRole="button" style={({ hovered, focused }) => [s.primary, hovered && { backgroundColor: Colors.actionHover }, webPress, focused && focusRing]}>
+          <Text style={s.primaryText}>{notesOnly ? "Read notes" : step ? step.action : done > 0 ? "Keep practising" : "Start practising"}</Text>
         </Pressable>
         <Pressable onPress={() => open("/progress")} accessibilityRole="button" style={({ focused }) => [s.linkBtn, webPress, focused && focusRing]}>
           <Text style={s.link}>My progress</Text>
@@ -287,6 +306,9 @@ export default function Dashboard() {
   );
   const communityEl = <OfficialCommunity style={s.section} />;
 
+  // Home is the student's own page; a visitor sees the first page here instead.
+  if (!authLoading && !user) return <Landing />;
+
   return (
     <>
       <ScrollView
@@ -320,6 +342,9 @@ const s = StyleSheet.create({
   iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
   section: { marginTop: 26 },
   card: { backgroundColor: Colors.white, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, padding: 16 },
+  next: { marginTop: 14, padding: 12, borderRadius: 12, backgroundColor: Colors.tint },
+  nextLabel: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textSecondary },
+  nextTitle: { fontFamily: Fonts.heading, fontSize: 16, lineHeight: 23, color: Colors.textPrimary },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   cardTitle: { fontFamily: Fonts.heading, fontSize: 18, color: Colors.textPrimary },
   text: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21, color: Colors.textSecondary },
@@ -328,7 +353,7 @@ const s = StyleSheet.create({
   track: { height: 10, borderRadius: 999, backgroundColor: Colors.track, overflow: "hidden", marginTop: 8, marginBottom: 10 },
   fill: { height: "100%", borderRadius: 999 },
   goalActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 18, marginTop: 14 },
-  primary: { minHeight: 46, paddingHorizontal: 20, borderRadius: 12, backgroundColor: Colors.orange, alignItems: "center", justifyContent: "center" },
+  primary: { minHeight: 46, paddingHorizontal: 20, borderRadius: 12, backgroundColor: Colors.action, alignItems: "center", justifyContent: "center" },
   primaryText: { fontFamily: Fonts.semiBold, fontSize: 15, color: "#FFFFFF" },
   linkBtn: { minHeight: 44, justifyContent: "center" },
   link: { fontFamily: Fonts.semiBold, fontSize: 14, color: Colors.primary },

@@ -127,7 +127,7 @@ export function Select({ label, value, onChange, options }) {
             <ScrollView style={{ maxHeight: 420 }}>
               {options.map(([k, l]) => (
                 <Pressable key={k || "all"} accessibilityRole="button" onPress={() => { onChange(k); setOpen(false); }} style={({ hovered, focused }) => [st.menuItem, (hovered || focused) && { backgroundColor: Colors.hover }, webPress]}>
-                  <Text style={[st.p, k === value && { color: Colors.orange, fontFamily: Fonts.semiBold }]}>{l}</Text>
+                  <Text style={[st.p, k === value && { color: Colors.orangeText, fontFamily: Fonts.semiBold }]}>{l}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -278,7 +278,7 @@ export const st = StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, alignSelf: "flex-start", maxWidth: "100%" },
   pillText: { fontFamily: Fonts.medium, fontSize: 11.5, flexShrink: 1 },
   btn: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: Colors.surface },
-  btnPrimary: { backgroundColor: Colors.orange, borderColor: Colors.orange },
+  btnPrimary: { backgroundColor: Colors.action, borderColor: Colors.action },
   btnText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.primary },
   input: { borderWidth: 1, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontFamily: Fonts.regular, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface },
   select: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, backgroundColor: Colors.surface, maxWidth: 240 },

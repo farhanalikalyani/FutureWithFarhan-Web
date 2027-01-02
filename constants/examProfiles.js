@@ -586,6 +586,12 @@ function uniTest(p) {
 
 // ── helpers shared by the student and admin screens ──
 
+// Every subject in an exam's papers.
+export function examSubjects(profileId) {
+  const p = DEFAULT_PROFILES.find((x) => x.id === profileId);
+  return p ? [...new Set(p.variants.flatMap((v) => v.sections.flatMap((x) => x.subjects || [])))] : [];
+}
+
 export function subjectLabel(key) {
   return SUBJECTS[key] || key;
 }

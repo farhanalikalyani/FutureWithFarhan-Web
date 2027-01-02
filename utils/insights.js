@@ -85,6 +85,32 @@ export function weeklyReport(activity, now = new Date()) {
   };
 }
 
+// Accuracy in each of the last `count` weeks, oldest first. The last one is the
+// same seven days as "This week".
+export function weeklyAccuracy(activity, now = new Date(), count = 4) {
+  return Array.from({ length: count }, (_, i) => {
+    const ago = count - 1 - i;
+    const { questions, accuracy } = sumDays(activity, new Date(now.getTime() - ago * 7 * DAY), 7);
+    return { label: ago === 0 ? "This week" : ago === 1 ? "Last week" : `${ago} weeks ago`, questions, accuracy };
+  });
+}
+
+// The one thing Home suggests. subjects: the ones in the student's exam, so a
+// weak topic from another exam is not suggested (empty: every subject counts).
+export function nextStep(topics, { subjects = [], subjectLabel = (x) => x } = {}) {
+  const mine = subjects.length ? topics.filter((t) => subjects.includes(t.subject)) : topics;
+  if (!topics.some((t) => t.attempts > 0)) {
+    return { title: "Answer your first 10 questions", reason: "Your weak topics will show up here as you practise.", action: "Start practising", route: "/mcqs", first: true };
+  }
+  const w = weakTopics(mine, { max: 1 })[0];
+  if (!w) return null;
+  const label = subjectLabel(w.subject);
+  return {
+    title: `Practise ${label}`, reason: `Your weakest topic so far is ${w.topic}: ${w.correct} of ${w.attempts} correct.`,
+    action: `Practise ${label}`, route: `/mcqs?subject=${encodeURIComponent(label)}`,
+  };
+}
+
 // ── mocks ──
 
 export function daysSinceLastMock(results, now = new Date()) {

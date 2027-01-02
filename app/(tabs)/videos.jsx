@@ -10,6 +10,7 @@ import { rdb as db } from "../../firebase/read";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import LoadError from "../../components/ui/LoadError";
+import SignInPrompt from "../../components/ui/SignInPrompt";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 
@@ -17,7 +18,7 @@ const CATEGORIES = ["All", "MDCAT", "ECAT", "NTS", "CSS", "General"];
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function VideosScreen() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const insets = useSafeAreaInsets();
   const [videos, setVideos] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
@@ -125,7 +126,9 @@ export default function VideosScreen() {
           ))}
         </ScrollView>
 
-        {loading ? (
+        {!user && !authLoading ? (
+          <SignInPrompt icon="play-circle-outline" title="Log in to open Videos" text="Accounts are free, and your progress is saved." />
+        ) : loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
         ) : loadError ? (
           <LoadError error={loadError} onRetry={loadVideos} />

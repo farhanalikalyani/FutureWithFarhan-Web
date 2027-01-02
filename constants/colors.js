@@ -5,7 +5,11 @@ const LIGHT = {
   primaryLight: "#245066",
   primaryDark: "#0F2630",
   orange: "#F7652A",
-  orangeDark: "#E0531A",
+  // White text needs a darker orange than the brand one: 5.2 to 1 instead of 3.1.
+  action: "#C2410C",
+  actionHover: "#A3360A",
+  // Orange words on a page or card.
+  orangeText: "#C2410C",
   orangeSoft: "#FDE8DC",
   cream: "#FFF4E8",
   creamBorder: "#FBE3CC",
@@ -35,6 +39,7 @@ const DARK = {
   primary: "#4A87A4",
   primaryLight: "#5E98B3",
   primaryDark: "#0B1A22",
+  orangeText: "#FB8C5A",
   orangeSoft: "#3A2A20",
   cream: "#2A2119",
   creamBorder: "#4A3626",

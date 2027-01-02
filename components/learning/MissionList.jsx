@@ -72,7 +72,7 @@ export function MissionSummary({ missions }) {
     <View style={s.summary}>
       <View style={s.summaryTop}>
         <Text style={s.summaryCount}>
-          <Text style={{ color: Colors.orange }}>{done}</Text>
+          <Text style={{ color: Colors.orangeText }}>{done}</Text>
           <Text style={{ color: Colors.textMuted }}> / {total}</Text>
         </Text>
         <Text style={s.summaryMsg}>{msg}</Text>

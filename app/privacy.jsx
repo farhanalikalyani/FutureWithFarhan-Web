@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   heading: { fontFamily: Fonts.heading, fontSize: 18, color: Colors.textPrimary, marginBottom: 8 },
   text: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 25, color: Colors.textPrimary },
   row: { flexDirection: "row", marginBottom: 8 },
-  bullet: { width: 18, fontSize: 16, lineHeight: 25, color: Colors.orange },
+  bullet: { width: 18, fontSize: 16, lineHeight: 25, color: Colors.orangeText },
   rowText: { flex: 1 },
   link: { fontFamily: Fonts.semiBold, textDecorationLine: "underline" },
 });

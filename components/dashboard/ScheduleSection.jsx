@@ -139,7 +139,7 @@ export default function ScheduleSection({ items, onSave, loading }) {
           onPress={openAdd}
           accessibilityRole="button"
           accessibilityLabel="Add activity"
-          style={({ hovered, focused }) => [s.addBtn, hovered && { backgroundColor: Colors.orangeDark }, focused && focusRing, webPress]}
+          style={({ hovered, focused }) => [s.addBtn, hovered && { backgroundColor: Colors.actionHover }, focused && focusRing, webPress]}
         >
           <Ionicons name="add" size={18} color="#FFFFFF" />
           <Text style={s.addText}>Add</Text>
@@ -259,7 +259,7 @@ export default function ScheduleSection({ items, onSave, loading }) {
               <Text style={s.label}>Opens when tapped</Text>
               <View style={s.chips}>{TARGETS.map((t) => <Chip key={t.id} label={t.label} active={form.route === t.id} onPress={() => set("route")(t.id)} />)}</View>
               {!!error && <Text style={s.error} accessibilityRole="alert">{error}</Text>}
-              <Pressable onPress={submit} accessibilityRole="button" style={({ hovered, focused }) => [s.primary, { marginTop: 12 }, hovered && { backgroundColor: Colors.orangeDark }, focused && focusRing, webPress]}>
+              <Pressable onPress={submit} accessibilityRole="button" style={({ hovered, focused }) => [s.primary, { marginTop: 12 }, hovered && { backgroundColor: Colors.actionHover }, focused && focusRing, webPress]}>
                 <Text style={s.primaryText}>{editingId ? "Save changes" : "Save activity"}</Text>
               </Pressable>
               {!!editingId && (
@@ -279,11 +279,11 @@ const s = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
   title: { fontFamily: Fonts.heading, fontSize: 18, color: Colors.textPrimary },
   sub: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-  addBtn: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: Colors.orange, borderRadius: 999, height: 36, paddingHorizontal: 14 },
+  addBtn: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: Colors.action, borderRadius: 999, height: 36, paddingHorizontal: 14 },
   addText: { fontFamily: Fonts.semiBold, fontSize: 13, color: "#FFFFFF" },
   seg: { flexDirection: "row", alignSelf: "flex-start", backgroundColor: Colors.track, borderRadius: 999, padding: 3, marginBottom: 14 },
   segBtn: { paddingHorizontal: 14, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  segBtnActive: { backgroundColor: Colors.orange },
+  segBtnActive: { backgroundColor: Colors.action },
   segText: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.textSecondary },
   segTextActive: { color: "#FFFFFF", fontFamily: Fonts.semiBold },
   row: { flexDirection: "row", alignItems: "stretch", marginBottom: 10 },
@@ -300,7 +300,7 @@ const s = StyleSheet.create({
   cardMeta: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary, marginTop: 2 },
   cardDesc: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
   overdue: { fontFamily: Fonts.semiBold, fontSize: 11, color: Colors.error, marginTop: 3 },
-  primary: { backgroundColor: Colors.orange, borderRadius: 12, height: 44, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
+  primary: { backgroundColor: Colors.action, borderRadius: 12, height: 44, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
   primaryText: { fontFamily: Fonts.semiBold, fontSize: 14, color: "#FFFFFF" },
   danger: { height: 44, alignItems: "center", justifyContent: "center", marginTop: 6 },
   dangerText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.error },

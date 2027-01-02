@@ -9,6 +9,7 @@ import { getPapersList } from "../../firebase/content";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import LoadError from "../../components/ui/LoadError";
+import SignInPrompt from "../../components/ui/SignInPrompt";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 import { useExamFilter } from "../../utils/prep";
@@ -22,7 +23,7 @@ const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 const toCategory = (id) => (CATEGORIES.includes(id) ? id : null);
 
 export default function PastPapersScreen() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [papers, setPapers] = useState([]);
@@ -187,7 +188,9 @@ export default function PastPapersScreen() {
           </View>
         )}
 
-        {loading ? (
+        {!user && !authLoading ? (
+          <SignInPrompt icon="archive-outline" title="Log in to take these papers" text="Accounts are free, and your progress is saved." />
+        ) : loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
         ) : loadError ? (
           <LoadError error={loadError} onRetry={loadPapers} />

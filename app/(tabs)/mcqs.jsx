@@ -8,6 +8,7 @@ import { addBookmark, removeBookmark, getUserBookmarks } from "../../firebase/bo
 import { getPracticeQuestions, checkPracticeAnswer, examErrorMessage } from "../../firebase/exam";
 import MathText from "../../components/exam/MathText";
 import Protected from "../../components/ui/Protected";
+import SignInPrompt from "../../components/ui/SignInPrompt";
 import { Colors } from "../../constants/colors";
 import { Fonts } from "../../constants/fonts";
 import { focusRing, shadowSm } from "../../components/ui/Cards";
@@ -33,7 +34,7 @@ const DIFF_COLOR = { easy: Colors.success, hard: Colors.error };
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function MCQsScreen() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const insets = useSafeAreaInsets();
   // ?subject=Physics opens practice filtered to one subject (from recommendations and the planner).
   const params = useLocalSearchParams();
@@ -233,7 +234,9 @@ export default function MCQsScreen() {
           </ScrollView>
         )}
 
-        {loading ? (
+        {!user && !authLoading ? (
+          <SignInPrompt icon="help-circle-outline" title="Log in to practise" text="Accounts are free, and your progress is saved." />
+        ) : loading ? (
           <ActivityIndicator color={Colors.primary} size="large" style={{ marginTop: 40 }} />
         ) : loadError ? (
           <View style={styles.emptyBox}>
@@ -358,7 +361,7 @@ const styles = StyleSheet.create({
   scoreRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" },
   scoreBox: { backgroundColor: "rgba(255,255,255,0.18)", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 },
   scoreText: { color: "#FFFFFF", fontSize: 13, fontFamily: Fonts.bold },
-  resetBtn: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: Colors.orange, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
+  resetBtn: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: Colors.action, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
   resetText: { color: "#FFFFFF", fontSize: 12, fontFamily: Fonts.semiBold },
   body: { maxWidth: 1120, width: "100%", alignSelf: "center", padding: 16, paddingBottom: 32 },
   searchRow: {
@@ -380,7 +383,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14,
     backgroundColor: Colors.cream, borderWidth: 1, borderColor: Colors.creamBorder, marginRight: 8,
   },
-  subChipActive: { backgroundColor: Colors.orange, borderColor: Colors.orange },
+  subChipActive: { backgroundColor: Colors.action, borderColor: Colors.action },
   subText: { fontSize: 12, fontFamily: Fonts.medium, color: Colors.primary },
   subTextActive: { color: "#FFFFFF" },
   emptyBox: { alignItems: "center", paddingVertical: 60 },

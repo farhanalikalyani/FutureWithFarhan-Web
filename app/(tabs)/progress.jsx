@@ -11,9 +11,10 @@ import { ScreenHeader, Card, Muted, Bar, LinkButton, accuracyColor, ls } from ".
 import MissionList, { MissionSummary } from "../../components/learning/MissionList";
 import { RefreshableScrollView } from "../../components/ui/PullToRefresh";
 import { EmptyState } from "../../components/ui/EmptyState";
+import WeeklyAccuracy from "../../components/learning/WeeklyAccuracy";
 import { subjectLabel } from "../../constants/examProfiles";
 import {
-  weeklyReport, weakTopics, strongTopics, recommendations, dailyMissions,
+  weeklyReport, weeklyAccuracy, weakTopics, strongTopics, recommendations, dailyMissions,
   mockAnalytics, daysSinceLastMock, ymdOf, subjectProgress, overallProgress, COVERED_AT,
 } from "../../utils/insights";
 import { getTopics, loadTestHistory } from "../../firebase/exam";
@@ -52,7 +53,7 @@ export default function ProgressScreen() {
       subjects, overall: overallProgress(subjects), streak: computeStreakFrom(activity, []),
       days: Object.entries(dayQuestionMap(activity, [])).map(([day, questions]) => ({ day, questions, tests: Number(activity[day]?.tests) || 0, opens: Number(activity[day]?.opens) || 0 }))
         .filter((d) => d.questions || d.tests || d.opens).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 7),
-      report, weak, strong, lastMockDays,
+      report, weak, strong, lastMockDays, weeks: weeklyAccuracy(activity),
       recs: recommendations(opts),
       missions: dailyMissions({ ...opts, today: activity[ymdOf(new Date())], dailyGoal: dailyGoalOf(profile) }),
       mocks: mockAnalytics(examResults),
@@ -146,6 +147,12 @@ export default function ProgressScreen() {
                   </>
                 )}
               </Card>
+
+              {view.weeks.some((x) => x.questions > 0) && (
+                <Card title="Accuracy by week" right={<Text style={styles.small}>last 4 weeks</Text>}>
+                  <WeeklyAccuracy weeks={view.weeks} />
+                </Card>
+              )}
 
               <Card title="What to do next">
                 {recs.length === 0 ? (

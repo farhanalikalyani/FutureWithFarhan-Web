@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   headerTitle: { color: "#FFFFFF", fontSize: 22, fontFamily: Fonts.headingBold },
   headerSubtitle: { color: "rgba(255,255,255,0.75)", fontSize: 13, fontFamily: Fonts.regular, marginTop: 2 },
   refreshBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center" },
-  appBtn: { flexDirection: "row", alignItems: "center", gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: Colors.orange },
+  appBtn: { flexDirection: "row", alignItems: "center", gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: Colors.action },
   appBtnText: { color: "#FFFFFF", fontSize: 13, fontFamily: Fonts.semiBold },
   body: { maxWidth: 1120, width: "100%", alignSelf: "center", padding: 16, paddingBottom: 36 },
   sectionTitle: { fontSize: 17, fontFamily: Fonts.heading, color: Colors.textPrimary, marginBottom: 14, marginTop: 8 },

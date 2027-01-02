@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   desc: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 3, lineHeight: 17 },
   sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   sectionTitle: { fontFamily: Fonts.heading, fontSize: 18, color: Colors.textPrimary },
-  sectionAction: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.orange },
+  sectionAction: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.orangeText },
   empty: { backgroundColor: Colors.white, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, padding: 24, alignItems: "center" },
   emptyIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: Colors.cream, alignItems: "center", justifyContent: "center", marginBottom: 12 },
   emptyTitle: { fontFamily: Fonts.semiBold, fontSize: 15, color: Colors.textPrimary, textAlign: "center" },
