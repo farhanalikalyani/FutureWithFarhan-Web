@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Modal, Linking } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { db } from "../../firebase/config";
@@ -43,7 +44,11 @@ export default function ScholarshipsScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [type, setType] = useState("All");
+  // ?search=LUMS opens the scholarship found by the search on Home.
+  const params = useLocalSearchParams();
+  const linked = typeof params.search === "string" ? params.search : "";
   const [search, setSearch] = useState("");
+  useEffect(() => { setSearch(linked); if (linked) setShowClosed(true); }, [linked]);
   const [selected, setSelected] = useState(null);
   const [elig, setElig] = useState({});
   const [showElig, setShowElig] = useState(false);

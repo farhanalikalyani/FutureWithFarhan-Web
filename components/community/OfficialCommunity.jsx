@@ -7,9 +7,11 @@ import LinkButton from "../ui/LinkButton";
 
 const BENEFITS = ["Official FWF announcements", "Exam updates and admission dates", "Study guidance and resources"];
 
-// The quiet invitation on Home. The link comes only from constants/contact.js.
+// The quiet invitation on Home. The links come only from constants/contact.js.
+// With a channel link, the channel comes first and the group is the second choice.
 export default function OfficialCommunity({ style }) {
   if (!CONTACT.whatsappCommunity) return null;
+  const channel = CONTACT.whatsappAnnouncements;
   return (
     <View style={[s.card, style]}>
       <Text style={s.title} accessibilityRole="header" aria-level={2}>Official FWF Student Community</Text>
@@ -22,8 +24,18 @@ export default function OfficialCommunity({ style }) {
           </View>
         ))}
       </View>
+      {!!channel && (
+        <>
+          <LinkButton url={channel} label="Follow the official channel" icon="megaphone-outline" color="transparent" textColor={Colors.textPrimary} style={s.btn} />
+          <Text style={s.note}>Announcements only. Other followers cannot see your phone number.</Text>
+        </>
+      )}
+      <View style={s.privacy}>
+        <Ionicons name="eye-outline" size={16} color={Colors.textSecondary} />
+        <Text style={s.privacyText}>If you join the group, other members can see your phone number.</Text>
+      </View>
       <LinkButton url={CONTACT.whatsappCommunity} label="Open WhatsApp group" icon="logo-whatsapp" color="transparent" textColor={Colors.textPrimary} style={s.btn} />
-      <Text style={s.note}>Free and optional. FWF works fully without it. Other members can see your phone number.</Text>
+      <Text style={s.note}>Free and optional. FWF works fully without it, and announcements are posted here too.</Text>
     </View>
   );
 }
@@ -35,5 +47,7 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   benefit: { flex: 1, fontFamily: Fonts.regular, fontSize: 14, color: Colors.textPrimary },
   btn: { marginTop: 14, alignSelf: "flex-start", borderWidth: 1, borderColor: Colors.border },
+  privacy: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 12 },
+  privacyText: { flex: 1, fontFamily: Fonts.medium, fontSize: 13, lineHeight: 18, color: Colors.textPrimary },
   note: { fontFamily: Fonts.regular, fontSize: 12, lineHeight: 18, color: Colors.textSecondary, marginTop: 10 },
 });

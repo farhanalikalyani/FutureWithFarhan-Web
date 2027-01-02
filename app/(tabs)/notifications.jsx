@@ -38,7 +38,7 @@ export default function NotificationsScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Notifications</Text>
+        <Text style={styles.headerTitle}>Announcements</Text>
         {unread > 0 && (
           <TouchableOpacity style={styles.unreadBadge} onPress={() => markAnnouncementsRead(items.map((n) => n.id))} accessibilityRole="button" accessibilityLabel={`${unread} new. Mark all as read`}>
             <Text style={styles.unreadText}>{unread} new · Mark all read</Text>

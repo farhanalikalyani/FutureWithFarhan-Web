@@ -12,7 +12,7 @@ export const NAV_GROUPS = [
     ],
   },
   {
-    id: "learn", title: "Study Material", color: "#20A779", hub: "learn", icon: "book",
+    id: "learn", title: "Study Material", color: "#20A779", hub: "learn", icon: "book", desc: "Notes, past papers, videos and exam guides",
     items: [
       { name: "notes", label: "Notes", icon: "document-text", desc: "Study notes by exam and subject" },
       { name: "papers", label: "Past Papers", icon: "archive", desc: "Full-length tests and practice papers" },
@@ -21,7 +21,7 @@ export const NAV_GROUPS = [
     ],
   },
   {
-    id: "practice", title: "Practice & Tests", color: "#8B5CF6", hub: "practice", icon: "create",
+    id: "practice", title: "Practice & Tests", color: "#8B5CF6", hub: "practice", icon: "create", desc: "Questions, timed tests, mistakes and results",
     items: [
       { name: "simulator", label: "Mock Tests", icon: "timer", desc: "Timed tests in the Exam Simulator, by exam" },
       { name: "mcqs", label: "Practice Questions", icon: "help-circle", desc: "MCQs with explanations, one at a time" },
@@ -63,7 +63,7 @@ const ALL = NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, color: g.color
 const item = (name) => ALL.find((i) => i.name === name);
 const area = (id) => {
   const g = NAV_GROUPS.find((x) => x.id === id);
-  return { name: g.hub, label: g.title, icon: g.icon, children: g.items };
+  return { name: g.hub, label: g.title, icon: g.icon, desc: g.desc, children: g.items };
 };
 
 export const SIDEBAR_MAIN = [

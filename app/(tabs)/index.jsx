@@ -9,7 +9,7 @@ import { doc, setDoc } from "firebase/firestore";
 import { ensureProfile } from "../../firebase/auth";
 import { getActiveSessions } from "../../firebase/exam";
 import { getTopicProgress } from "../../firebase/learning";
-import { nextStep, topicList } from "../../utils/insights";
+import { activityDay, nextStep, topicList } from "../../utils/insights";
 import { examSubjects, subjectLabel } from "../../constants/examProfiles";
 import { db } from "../../firebase/config";
 import * as read from "../../firebase/read";
@@ -38,9 +38,9 @@ import ContinueLearning from "../../components/dashboard/ContinueLearning";
 import Upcoming from "../../components/dashboard/Upcoming";
 import VerifyEmailBanner from "../../components/auth/VerifyEmailBanner";
 import { dailyGoalOf } from "../../components/learning/useLearningData";
-import { computeStreakFrom } from "../../components/dashboard/activityStats";
+import { computeStreakFrom, countsForStreak } from "../../components/dashboard/activityStats";
 import { getVisits } from "../../components/dashboard/activity";
-import { toDate, greeting, daysUntil, countdownLabel, formatLong, normalizeItem, endOf, parseLocalDate, isValidYmd, ymd } from "../../components/dashboard/helpers";
+import { toDate, greeting, daysUntil, countdownLabel, formatLong, normalizeItem, endOf, parseLocalDate, isValidYmd } from "../../components/dashboard/helpers";
 
 const QUICK_TOOLS = [
   { label: "Compare universities", icon: "git-compare-outline", route: "/universities/compare" },
@@ -53,16 +53,24 @@ const QUICK_TOOLS = [
 
 const PRIORITY = {
   Urgent: { color: Colors.error, label: "Urgent" },
-  Important: { color: Colors.warning, label: "Important" },
+  Important: { color: Colors.orangeText, label: "Important" },
 };
 const KIND_CAT = { study: "Lesson", test: "Test", exam: "Exam" };
 
-function goalMessage(done, goal, streak) {
+// About the question goal only. The streak has its own line, because reading a note
+// keeps a streak but does not answer a question.
+function goalMessage(done, goal) {
   const left = Math.max(0, goal - done);
-  if (done >= goal) return "You reached today's goal. Well done!" + (streak >= 3 ? ` That is ${streak} days in a row.` : "");
-  if (done === 0) return streak > 0 ? `Practise today to keep your ${streak}-day streak.` : "Start with a few questions. Every day counts.";
+  if (done >= goal) return "You reached today's goal. Well done!";
+  if (done === 0) return "Questions you answer in practice and tests count here.";
   if (done / goal >= 0.5) return `More than halfway. ${left} ${left === 1 ? "question" : "questions"} to go.`;
   return `Good start. ${left} more to reach today's goal.`;
+}
+
+function streakMessage(streak, countedToday) {
+  const days = `${streak}-day streak`;
+  if (countedToday) return `${days}. Today is counted.`;
+  return streak > 0 ? `${days}. Answer a question or open a note today to keep it.` : "No streak yet. Answer a question or open a note to start one.";
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -113,12 +121,12 @@ export default function Dashboard() {
     setSessions(a.status === "fulfilled" ? a.value : []);
     setDeadlines([
       ...(u.status === "fulfilled" ? u.value.map((x) => ({
-        key: "Admission" + x.uniId + x.label + x.end, uniId: x.uniId, title: `${x.name}: ${x.label}${x.tentative ? " (tentative)" : ""}`,
+        key: "Admission" + x.uniId + x.label + x.end, uniId: x.uniId, title: `${x.name}: ${x.label}`, tentative: x.tentative,
         category: "Admission", date: new Date(x.end + "T00:00:00"), route: `/universities/profile?id=${x.uniId}&tab=admission`,
       })) : []),
       ...(sc.status === "fulfilled" ? sc.value.docs.map((d) => ({ key: "S" + d.id, ...d.data() }))
         .filter((d) => d.admissionOpen !== false && !isNaN(Date.parse(d.deadline)))
-        .map((d) => ({ key: d.key, title: d.name || "Scholarship", category: "Scholarship", date: new Date(Date.parse(d.deadline)), route: "/scholarships" })) : []),
+        .map((d) => ({ key: d.key, title: d.name || "Scholarship", category: "Scholarship", date: new Date(isValidYmd(d.deadline) ? d.deadline + "T00:00:00" : Date.parse(d.deadline)), route: "/scholarships" })) : []),
     ]);
     if (v.status === "fulfilled") setVisits(v.value);
     if (t.status === "fulfilled") setTopics(topicList(t.value));
@@ -148,7 +156,7 @@ export default function Dashboard() {
 
   // ---- today, from the activity the server records ----
   const goal = dailyGoalOf(profile);
-  const today = (profile?.activity || {})[ymd(new Date())] || {};
+  const today = (profile?.activity || {})[activityDay()] || {};
   const done = Number(today.questions) || 0;
   const streak = useMemo(() => computeStreakFrom(profile?.activity, []), [profile]);
   const percent = Math.min(100, Math.round((done / goal) * 100));
@@ -218,8 +226,19 @@ export default function Dashboard() {
           <View style={s.track} accessibilityRole="progressbar" accessibilityLabel="Today's goal" accessibilityValue={{ min: 0, max: 100, now: percent }}>
             <View style={[s.fill, { width: `${percent}%`, backgroundColor: percent >= 100 ? Colors.success : Colors.orange }]} />
           </View>
-          <Text style={s.text}>{goalMessage(done, goal, streak)}</Text>
-          {completed.length > 0 && <Text style={[s.text, { marginTop: 2 }]}>Also done today: {completed.join(", ")}.</Text>}
+          <Text style={s.text}>{goalMessage(done, goal)}</Text>
+          <View style={s.facts}>
+            <View style={s.fact}>
+              <Ionicons name="flame-outline" size={18} color={Colors.orange} />
+              <Text style={s.factText}>{streakMessage(streak, countsForStreak(today))}</Text>
+            </View>
+            {completed.length > 0 && (
+              <View style={s.fact}>
+                <Ionicons name="checkmark-circle-outline" size={18} color={Colors.success} />
+                <Text style={s.factText}>Other activity today: {completed.join(", ")}.</Text>
+              </View>
+            )}
+          </View>
         </>
       )}
       {!!saveError && <Text style={s.saveError} accessibilityRole="alert">{saveError}</Text>}
@@ -289,7 +308,7 @@ export default function Dashboard() {
           const created = toDate(u.createdAt);
           return (
             <Pressable key={u.id} onPress={() => open("/notifications")} accessibilityRole="button" accessibilityLabel={u.title} style={({ hovered, focused }) => [s.update, i > 0 && s.line, hovered && { backgroundColor: Colors.hover }, webPress, focused && focusRing]}>
-              <Text style={s.updateTitle} numberOfLines={2}>{u.title}</Text>
+              <Text style={s.updateTitle} numberOfLines={4}>{u.title}</Text>
               <Text style={s.updateMeta}>{!!p && <Text style={{ color: p.color, fontFamily: Fonts.semiBold }}>{p.label}  </Text>}{created ? formatLong(created) : ""}</Text>
             </Pressable>
           );
@@ -352,6 +371,9 @@ const s = StyleSheet.create({
   goalDone: { fontFamily: Fonts.headingBold, fontSize: 28 },
   track: { height: 10, borderRadius: 999, backgroundColor: Colors.track, overflow: "hidden", marginTop: 8, marginBottom: 10 },
   fill: { height: "100%", borderRadius: 999 },
+  facts: { gap: 6, marginTop: 10 },
+  fact: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  factText: { flex: 1, fontFamily: Fonts.regular, fontSize: 14, lineHeight: 20, color: Colors.textPrimary },
   goalActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 18, marginTop: 14 },
   primary: { minHeight: 46, paddingHorizontal: 20, borderRadius: 12, backgroundColor: Colors.action, alignItems: "center", justifyContent: "center" },
   primaryText: { fontFamily: Fonts.semiBold, fontSize: 15, color: "#FFFFFF" },

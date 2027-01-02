@@ -15,7 +15,7 @@ import WeeklyAccuracy from "../../components/learning/WeeklyAccuracy";
 import { subjectLabel } from "../../constants/examProfiles";
 import {
   weeklyReport, weeklyAccuracy, weakTopics, strongTopics, recommendations, dailyMissions,
-  mockAnalytics, daysSinceLastMock, ymdOf, subjectProgress, overallProgress, COVERED_AT,
+  mockAnalytics, daysSinceLastMock, activityDay, subjectProgress, overallProgress, COVERED_AT,
 } from "../../utils/insights";
 import { getTopics, loadTestHistory } from "../../firebase/exam";
 import Performance from "../../components/dashboard/Performance";
@@ -55,7 +55,7 @@ export default function ProgressScreen() {
         .filter((d) => d.questions || d.tests || d.opens).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 7),
       report, weak, strong, lastMockDays, weeks: weeklyAccuracy(activity),
       recs: recommendations(opts),
-      missions: dailyMissions({ ...opts, today: activity[ymdOf(new Date())], dailyGoal: dailyGoalOf(profile) }),
+      missions: dailyMissions({ ...opts, today: activity[activityDay()], dailyGoal: dailyGoalOf(profile) }),
       mocks: mockAnalytics(examResults),
       practisedTopics: topics.filter((t) => t.attempts > 0).length,
     };

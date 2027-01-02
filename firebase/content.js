@@ -2,6 +2,7 @@
 import { addDoc, collection, doc, getDocs, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { db, auth } from "./config";
+import * as read from "./read";
 import { serverCall } from "./server";
 import { markChanged } from "./listChanges";
 
@@ -27,6 +28,18 @@ function list(name) {
 
 export const getNotesList = () => list("notesList").then((d) => d.notes);
 export const getPapersList = () => list("papersList").then((d) => d.papers);
+// The names of the scholarships, for search. Kept for the visit, because every
+// scholarship costs one read.
+let scholarshipNames = null;
+export function getScholarshipNames() {
+  if (!scholarshipNames) {
+    scholarshipNames = read.getDocs(read.query(read.collection(read.rdb, "scholarships"), read.limit(100)))
+      .then((snap) => snap.docs.map((d) => ({ id: d.id, name: d.get("name") || "", organization: d.get("organization") || "", type: d.get("type") || "", deadline: d.get("deadline") || "" })));
+    scholarshipNames.catch(() => { scholarshipNames = null; });
+  }
+  return scholarshipNames;
+}
+
 export const openNote = (id) => serverCall("noteOpen")({ id }).then((r) => r.data.note);
 
 // Adds or updates documents, matched by title, so importing a file twice never

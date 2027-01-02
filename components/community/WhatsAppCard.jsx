@@ -36,11 +36,11 @@ export default function WhatsAppCard({ compact = false, style }) {
         )}
       </View>
       <View style={[s.actions, compact && s.actionsCompact]}>
-        <LinkButton url={CONTACT.whatsappCommunity} label="Join WhatsApp Community" icon="logo-whatsapp" color={GREEN} textColor="#0F2630" />
+        <LinkButton url={CONTACT.whatsappCommunity} label="Open WhatsApp group" icon="logo-whatsapp" color={GREEN} textColor="#0F2630" />
         {!compact && !!CONTACT.whatsappAnnouncements && (
-          <LinkButton url={CONTACT.whatsappAnnouncements} label="Get FWF announcements" icon="megaphone-outline" color="#2B5669" />
+          <LinkButton url={CONTACT.whatsappAnnouncements} label="Follow the official channel" icon="megaphone-outline" color="#2B5669" />
         )}
-        {!compact && <Text style={s.note}>Free and optional. Other members of a WhatsApp group can see your phone number.</Text>}
+        <Text style={s.note}>Free and optional. Other members of the group can see your phone number.</Text>
       </View>
     </View>
   );

@@ -8,6 +8,10 @@
 
 const DAY = 24 * 3600 * 1000;
 const pad = (n) => String(n).padStart(2, "0");
+// The day the server files activity under: the calendar day in Pakistan (UTC+5),
+// whatever the clock of the student's device says (functions/exam/practice.js).
+export const activityDay = (d = new Date()) => new Date(d.getTime() + 5 * 3600 * 1000).toISOString().slice(0, 10);
+
 export const ymdOf = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const ms = (t) => (t && t.toMillis ? t.toMillis() : t instanceof Date ? t.getTime() : typeof t === "number" ? t : 0);
 
@@ -48,7 +52,7 @@ function sumDays(activity, endDate, days) {
   const out = { questions: 0, correct: 0, tests: 0, reviews: 0, opens: 0, activeDays: 0, subjects: {} };
   for (let i = 0; i < days; i++) {
     const d = new Date(endDate.getTime() - i * DAY);
-    const a = (activity || {})[ymdOf(d)];
+    const a = (activity || {})[activityDay(d)];
     if (!a) continue;
     const q = Number(a.questions) || 0;
     out.questions += q;

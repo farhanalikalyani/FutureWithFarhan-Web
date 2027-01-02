@@ -41,12 +41,15 @@ export default function MCQsScreen() {
   const [mcqs, setMcqs] = useState([]);
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
-  // A link to one subject ("practise Physics") looks through every exam.
-  const [category, setCategory, examKnown] = useExamFilter(params.subject ? () => null : toCategory, "All", params.exam);
+  // A link to one subject ("practise Physics") or one search looks through every exam.
+  const [category, setCategory, examKnown] = useExamFilter(params.subject || params.search ? () => null : toCategory, "All", params.exam);
   const [subject, setSubject] = useState(typeof params.subject === "string" ? params.subject : "All");
   // Another exam may not have the subject that was chosen before.
   useEffect(() => { setSubject(typeof params.subject === "string" ? params.subject : "All"); }, [params.subject, category]);
+  // ?search=vectors opens the questions found by the search on Home.
+  const linked = typeof params.search === "string" ? params.search : "";
   const [search, setSearch] = useState("");
+  useEffect(() => { setSearch(linked); }, [linked]);
   const [selected, setSelected] = useState({});
   const [revealed, setRevealed] = useState({}); // id -> { correct, correctOption, explanation }
   const [checking, setChecking] = useState({});

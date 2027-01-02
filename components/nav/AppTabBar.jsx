@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "expo-router";
 import { View, Text, Pressable, ScrollView, Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -11,6 +11,7 @@ import { focusRing, webPress } from "../ui/Cards";
 import Avatar from "../ui/Avatar";
 import Logo from "../ui/Logo";
 import CountBadge from "../ui/CountBadge";
+import NavTip from "./NavTip";
 import { useAnnouncements } from "../../utils/announcements";
 import { recordVisit } from "../dashboard/activity";
 import { SIDEBAR_MAIN, SIDEBAR_MORE, MOBILE_TABS, LEARNING_ROUTES, menuName, resolveMobileTab, routeFor } from "./navItems";
@@ -21,20 +22,26 @@ const MORE_KEY = "fwf_sidebar_more";
 
 const icon = (base, active) => (active ? base : base + "-outline");
 
-function SidebarItem({ item, active, child, collapsed, badge, onPress }) {
-  // When collapsed, show the browser's native tooltip with the item name
-  const setTip = (node) => {
-    if (Platform.OS !== "web" || !node || !node.setAttribute) return;
-    if (collapsed) node.setAttribute("title", item.label);
-    else node.removeAttribute("title");
+// Hover and focus handlers that show a NavTip beside the element. Focus counts
+// only when it comes from the keyboard, so a click does not leave a tip behind.
+function useTip(tips, tip) {
+  const ref = useRef(null);
+  if (Platform.OS !== "web") return {};
+  const show = () => tips.show(ref.current, tip);
+  return {
+    ref, onHoverIn: show, onHoverOut: tips.hide, onBlur: tips.hide,
+    onFocus: () => { if (ref.current?.matches?.(":focus-visible")) show(); },
   };
+}
+
+function SidebarItem({ item, active, child, collapsed, badge, tips, onPress }) {
   return (
     <Pressable
-      ref={setTip}
-      onPress={onPress}
+      {...useTip(tips, item)}
+      onPress={() => { tips.hide(); onPress(); }}
       accessibilityRole="button"
       accessibilityLabel={badge ? `${item.label}, ${badge} new` : item.label}
-      accessibilityState={{ selected: active }}
+      aria-current={active ? "page" : undefined}
       style={({ hovered, pressed, focused }) => [
         s.item,
         child && !collapsed && s.itemChild,
@@ -56,10 +63,30 @@ function SidebarItem({ item, active, child, collapsed, badge, onPress }) {
   );
 }
 
+// A button of the sidebar itself: open the other tools, or change its width.
+function SidebarButton({ tips, tip, icon: name, label, collapsed, style, ...rest }) {
+  return (
+    <Pressable
+      {...useTip(tips, tip)}
+      accessibilityRole="button"
+      accessibilityLabel={tip.label}
+      {...rest}
+      style={({ hovered, focused }) => [s.item, collapsed && s.itemCollapsed, hovered && s.itemHover, focused && focusRing, webPress, style]}
+    >
+      <Ionicons name={name} size={18} color={Colors.textSecondary} />
+      {!collapsed && <Text style={s.itemLabel} numberOfLines={1}>{label}</Text>}
+    </Pressable>
+  );
+}
+
 function Sidebar({ activeName, go }) {
   const { user } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [tip, setTip] = useState(null);
+  const root = useRef(null);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const { badge } = useAnnouncements(user?.uid);
   const name = user?.displayName || user?.email || "Student";
 
@@ -68,13 +95,37 @@ function Sidebar({ activeName, go }) {
     AsyncStorage.getItem(MORE_KEY).then((v) => { if (v === "1") setMoreOpen(true); }).catch(() => {});
   }, []);
 
+  const tips = {
+    hide: () => { clearTimeout(timer.current); setTip(null); },
+    // A short wait, so nothing flashes when the mouse only passes over the menu.
+    show: (node, t) => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => place(node, t), collapsed ? 120 : 450);
+    },
+  };
+  const place = (node, t) => {
+    if (!node?.getBoundingClientRect || !root.current?.getBoundingClientRect) return;
+    const box = node.getBoundingClientRect();
+    const bar = root.current.getBoundingClientRect();
+    // Kept inside the window for the last items of a short screen.
+    setTip({ label: t.label, desc: t.desc, left: bar.width + 8, top: Math.max(8, Math.min(box.top - bar.top, bar.height - 84)) });
+  };
+  useEffect(() => {
+    if (!tip || Platform.OS !== "web") return undefined;
+    const esc = (e) => { if (e.key === "Escape") setTip(null); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [tip]);
+
   const toggle = () => {
+    tips.hide();
     const next = !collapsed;
     setCollapsed(next);
     AsyncStorage.setItem(COLLAPSE_KEY, next ? "1" : "0").catch(() => {});
   };
 
   const toggleMore = () => {
+    tips.hide();
     setMoreOpen(!moreOpen);
     AsyncStorage.setItem(MORE_KEY, moreOpen ? "0" : "1").catch(() => {});
   };
@@ -86,6 +137,7 @@ function Sidebar({ activeName, go }) {
       child={child}
       active={activeName === item.name}
       collapsed={collapsed}
+      tips={tips}
       badge={item.name === "notifications" ? badge : 0}
       onPress={() => go(item.name)}
     />
@@ -96,7 +148,7 @@ function Sidebar({ activeName, go }) {
   const more = moreOpen ? SIDEBAR_MORE : SIDEBAR_MORE.filter((i) => i.name === activeName);
 
   return (
-    <View style={[s.sidebar, { width: collapsed ? 76 : 248 }]}>
+    <View ref={root} accessibilityRole="navigation" accessibilityLabel="Main menu" style={[s.sidebar, { width: collapsed ? 76 : 248 }]}>
       <View style={[s.brandRow, collapsed && { justifyContent: "center", paddingHorizontal: 0 }]}>
         <Logo size={44} />
         {!collapsed && (
@@ -107,7 +159,7 @@ function Sidebar({ activeName, go }) {
         )}
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12 }} showsVerticalScrollIndicator={false} onScroll={tips.hide} scrollEventThrottle={100}>
         <View style={{ height: 12 }} />
         {SIDEBAR_MAIN.map((item) => (
           <View key={item.name}>
@@ -116,17 +168,11 @@ function Sidebar({ activeName, go }) {
           </View>
         ))}
         <View style={s.groupRule} />
-        <Pressable
-          onPress={toggleMore}
-          accessibilityRole="button"
-          accessibilityLabel="More tools"
-          accessibilityState={{ expanded: moreOpen }}
-          aria-expanded={moreOpen}
-          style={({ hovered, focused }) => [s.item, collapsed && s.itemCollapsed, hovered && s.itemHover, focused && focusRing, webPress]}
-        >
-          <Ionicons name={moreOpen ? "chevron-up" : "chevron-down"} size={18} color={Colors.textSecondary} />
-          {!collapsed && <Text style={s.itemLabel}>More tools</Text>}
-        </Pressable>
+        <SidebarButton
+          tips={tips} collapsed={collapsed} onPress={toggleMore} aria-expanded={moreOpen}
+          icon={moreOpen ? "chevron-up" : "chevron-down"} label={moreOpen ? "Fewer tools" : "More tools"}
+          tip={{ label: "More tools", desc: "Planner, scholarships, community, saved items and more" }}
+        />
         {more.map((item) => row(item))}
       </ScrollView>
 
@@ -140,15 +186,13 @@ function Sidebar({ activeName, go }) {
             </View>
           )}
         </View>
-        <Pressable
-          onPress={toggle}
-          accessibilityRole="button"
-          accessibilityLabel={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          style={({ hovered, focused }) => [s.collapseBtn, hovered && s.itemHover, focused && focusRing, webPress]}
-        >
-          <Ionicons name={collapsed ? "chevron-forward" : "chevron-back"} size={18} color={Colors.textSecondary} />
-        </Pressable>
+        <SidebarButton
+          tips={tips} collapsed={collapsed} onPress={toggle} aria-expanded={!collapsed} style={{ marginBottom: 0 }}
+          icon={collapsed ? "chevron-forward" : "chevron-back"} label="Hide labels"
+          tip={collapsed ? { label: "Show labels", desc: "Open the menu with the name of every page" } : { label: "Hide labels", desc: "Show icons only, for more room" }}
+        />
       </View>
+      <NavTip tip={tip} />
     </View>
   );
 }
@@ -203,7 +247,7 @@ export default function AppTabBar({ state, navigation, descriptors }) {
 }
 
 const s = StyleSheet.create({
-  sidebar: { backgroundColor: Colors.white, borderRightWidth: 1, borderRightColor: Colors.border, alignSelf: "stretch" },
+  sidebar: { backgroundColor: Colors.white, borderRightWidth: 1, borderRightColor: Colors.border, alignSelf: "stretch", zIndex: 20 },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, height: 72, borderBottomWidth: 1, borderBottomColor: Colors.border },
   brandName: { fontFamily: Fonts.heading, fontSize: 15, color: Colors.textPrimary },
   brandSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
@@ -220,7 +264,6 @@ const s = StyleSheet.create({
   userRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8 },
   userName: { fontFamily: Fonts.semiBold, fontSize: 13, color: Colors.textPrimary },
   userSub: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textSecondary },
-  collapseBtn: { height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   dock: { flexDirection: "row", backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 6, paddingHorizontal: 4 },
   tab: { flex: 1, minWidth: 0, height: 50, borderRadius: 12, alignItems: "center", justifyContent: "center", gap: 3 },
   tabLabel: { fontFamily: Fonts.medium, fontSize: 11, color: Colors.textSecondary },

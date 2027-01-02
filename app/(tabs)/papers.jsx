@@ -14,10 +14,13 @@ import { focusRing, shadowSm } from "../../components/ui/Cards";
 import { notify } from "../../utils/notify";
 import { useExamFilter } from "../../utils/prep";
 import { TEST_SERIES, seriesId } from "../../constants/testSeries";
+import { findPrepExam } from "../../constants/prepExams";
 
 const CATEGORIES = ["All", "NET", "MDCAT", "ECAT", "FAST", "NTS", "COMSATS", "PIEAS", "Air", "Bahria", "ETEA", "CSS", "PPSC", "FPSC"];
 const CATEGORY_LABEL = { Air: "Air University" };
 const webPress = Platform.OS === "web" ? { cursor: "pointer" } : null;
+
+const ALL_TESTS = TEST_SERIES.reduce((n, s) => n + s.count, 0);
 
 // Exam ids and these categories are the same words.
 const toCategory = (id) => (CATEGORIES.includes(id) ? id : null);
@@ -88,6 +91,11 @@ export default function PastPapersScreen() {
   }, [category, search]);
   const testCount = series.reduce((n, s) => n + s.count, 0);
 
+  // The same total is shown in several places, so say what each number covers.
+  const scopeNote = search.trim() ? "Tests that match your search."
+    : category === "All" ? `${ALL_TESTS} tests in total, across ${new Set(TEST_SERIES.map((s) => s.exam)).size} exams.`
+    : `${testCount} for ${findPrepExam(category)?.name || category}, out of ${ALL_TESTS} across all exams.`;
+
   const grouped = filtered.reduce((acc, paper) => {
     const key = paper.year || "General";
     if (!acc[key]) acc[key] = [];
@@ -149,7 +157,7 @@ export default function PastPapersScreen() {
               <Text style={styles.yearTitle} accessibilityRole="header">Full-length tests</Text>
               <Text style={styles.yearCount}>{testCount} tests</Text>
             </View>
-            <Text style={styles.seriesNote}>Written by FWF in the official test pattern. These are not official past papers.</Text>
+            <Text style={styles.seriesNote}>{scopeNote} Written by FWF in the official test pattern. These are not official past papers.</Text>
             {series.map((s) => {
               const open = series.length === 1 || openSeries === s.key;
               return (

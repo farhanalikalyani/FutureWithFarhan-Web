@@ -9,8 +9,8 @@ import { notify } from "../../utils/notify";
 import ScheduleSection from "../../components/dashboard/ScheduleSection";
 import { useAuth } from "../../context/AuthContext";
 import { useLearningData, dailyGoalOf } from "../../components/learning/useLearningData";
-import { computeStreakFrom } from "../../components/dashboard/activityStats";
-import { weeklyPlan, weakTopics, daysSinceLastMock, ymdOf } from "../../utils/insights";
+import { computeStreakFrom, countsForStreak } from "../../components/dashboard/activityStats";
+import { weeklyPlan, weakTopics, daysSinceLastMock, activityDay } from "../../utils/insights";
 import { subjectLabel } from "../../constants/examProfiles";
 
 // ─── GPA Calculator ───────────────────────────────────────
@@ -335,9 +335,9 @@ function StudyStreak({ activity }) {
   const days = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
-    const a = (activity || {})[ymdOf(d)] || {};
-    const active = (Number(a.questions) || 0) > 0 || (Number(a.tests) || 0) > 0 || (Number(a.reviews) || 0) > 0 || (Number(a.opens) || 0) > 0;
-    days.push({ key: ymdOf(d), label: d.toLocaleDateString(undefined, { weekday: "short" }), active, today: i === 0 });
+    const key = activityDay(d);
+    const active = countsForStreak((activity || {})[key]);
+    days.push({ key, label: new Date(key + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }), active, today: i === 0 });
   }
   return (
     <View style={styles.card}>
@@ -357,7 +357,7 @@ function StudyStreak({ activity }) {
         ))}
       </View>
       <Text style={styles.noteText}>
-        A day counts when you answer questions, finish a test, re-try your notebook or open notes, papers or videos. It is recorded automatically.
+        A day counts when you answer questions, finish a test, re-try your notebook or open notes, papers or videos. It is recorded automatically. Your daily goal is separate: it counts questions only.
       </Text>
     </View>
   );

@@ -41,8 +41,8 @@ export default function ContinueLearning({ visits, sessions, lastResource, loadi
             <Pressable key={r.key} onPress={r.open} accessibilityRole="button" accessibilityLabel={`${r.action}: ${r.title}`} style={({ hovered, focused }) => [s.row, i > 0 && s.line, hovered && { backgroundColor: Colors.hover }, webPress, focused && focusRing]}>
               <View style={[s.icon, { backgroundColor: r.color + "1A" }]}><Ionicons name={r.icon + "-outline"} size={20} color={r.color} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.title} numberOfLines={1}>{r.title}</Text>
-                <Text style={s.meta} numberOfLines={1}>{r.meta}</Text>
+                <Text style={s.title} numberOfLines={4}>{r.title}</Text>
+                <Text style={s.meta} numberOfLines={2}>{r.meta}</Text>
               </View>
               <Text style={s.action}>{r.action}</Text>
             </Pressable>
